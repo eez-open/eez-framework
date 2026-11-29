@@ -1013,12 +1013,19 @@ Value Value::getValue() const {
         using namespace gui;
         Assets *temp = g_widgetCursor.assets;
         flow::FlowState *tempFlowState = g_widgetCursor.flowState;
-        g_widgetCursor.assets = g_mainAssets;
-        // in an expression, the flow of the expression: g_widgetCursor is
-        // the last drawn widget while an action runs, the variable can depend
-        // on the flow (e.g. on the module of its assets)
-        if (flow::g_stack.flowState) {
-            g_widgetCursor.flowState = flow::g_stack.flowState;
+        if (int32Value < 0 && flow::g_stack.flowState) {
+            // a native variable of the external assets of the expression:
+            // their data item without flow (the externalData hook)
+            g_widgetCursor.assets = flow::g_stack.flowState->assets;
+            g_widgetCursor.flowState = nullptr;
+        } else {
+            g_widgetCursor.assets = g_mainAssets;
+            // in an expression, the flow of the expression: g_widgetCursor is
+            // the last drawn widget while an action runs, the variable can
+            // depend on the flow (e.g. on the module of its assets)
+            if (flow::g_stack.flowState) {
+                g_widgetCursor.flowState = flow::g_stack.flowState;
+            }
         }
         auto result = get(g_widgetCursor, int32Value);
         g_widgetCursor.assets = temp;

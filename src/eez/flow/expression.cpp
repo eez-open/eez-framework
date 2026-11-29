@@ -59,7 +59,21 @@ static void evalExpression(FlowState *flowState, const uint8_t *instructions, in
                 }
 			} else {
 				// native variable
-				g_stack.push(Value((int)(instructionArg - flowDefinition->globalVariables.count + 1), VALUE_TYPE_NATIVE_VARIABLE));
+				uint32_t nativeIndex = instructionArg - flowDefinition->globalVariables.count;
+				// External assets with a master project have their own
+				// native variables after the flow variables in variableNames,
+				// then come the variables of the master project (the main
+				// assets). An own one gets the data id of the widgets of the
+				// assets without flow: -(index in variableNames + 1).
+				uint32_t numOwnNativeVariables = 0;
+				if (flowState->assets->external && flowState->assets->variableNames.count > flowDefinition->globalVariables.count) {
+					numOwnNativeVariables = flowState->assets->variableNames.count - flowDefinition->globalVariables.count;
+				}
+				if (nativeIndex < numOwnNativeVariables) {
+					g_stack.push(Value(-(int)(flowDefinition->globalVariables.count + nativeIndex + 1), VALUE_TYPE_NATIVE_VARIABLE));
+				} else {
+					g_stack.push(Value((int)(nativeIndex - numOwnNativeVariables + 1), VALUE_TYPE_NATIVE_VARIABLE));
+				}
 			}
 		} else if (instructionType == EXPR_EVAL_INSTRUCTION_TYPE_PUSH_OUTPUT) {
 			g_stack.push(Value((uint16_t)instructionArg, VALUE_TYPE_FLOW_OUTPUT));

@@ -73,6 +73,13 @@ extern void (*logInfoHook)(FlowState *flowState, unsigned componentIndex, const 
 extern Value (*getModuleFieldHook)(uint32_t moduleFieldId);
 extern void (*setModuleFieldHook)(uint32_t moduleFieldId, const Value &sourceValue);
 
+// A native action of external assets (e.g. the GUI of a BB3+ script, whose
+// script serves its native actions), called by a widget or a CallAction
+// component of their flows. nativeActionIndex: the index among the native
+// actions of the assets. Returns false if the host doesn't run it (then the
+// action of the main assets with that index runs, as for the main assets).
+extern bool (*executeExternalNativeActionHook)(FlowState *flowState, int nativeActionIndex);
+
 // YT history of a DIB field (YTChart widget traces): copies the count values
 // that end before endPosition (YT_HISTORY_NEWEST - up to the newest value) to
 // values, NAN where there is no value. position is the number of values since

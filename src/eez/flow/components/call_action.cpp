@@ -19,6 +19,7 @@
 #include <eez/flow/debugger.h>
 #include <eez/flow/queue.h>
 #include <eez/flow/expression.h>
+#include <eez/flow/hooks.h>
 
 namespace eez {
 namespace flow {
@@ -38,7 +39,11 @@ void executeCallAction(FlowState *flowState, unsigned componentIndex, int flowIn
         g_executeActionFlowState = flowState;
         g_executeActionComponentIndex = componentIndex;
 
-		executeActionFunction(flowIndex - flowState->assets->flowDefinition->flows.count);
+		int nativeActionIndex = flowIndex - flowState->assets->flowDefinition->flows.count;
+		if (!(flowState->assets->external && executeExternalNativeActionHook &&
+		      executeExternalNativeActionHook(flowState, nativeActionIndex))) {
+			executeActionFunction(nativeActionIndex);
+		}
 
         g_executeActionFlowState = savedExecuteActionFlowState;
         g_executeActionComponentIndex = savedExecuteActionComponentIndex;
