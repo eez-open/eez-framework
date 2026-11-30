@@ -596,6 +596,26 @@ void dataOperation(int16_t dataId, DataOperationEnum operation, const WidgetCurs
 		WidgetDataItem *widgetDataItem = flow->widgetDataItems[flowDataId];
 		auto component = flow->components[widgetDataItem->componentIndex];
 
+		// The data of a widget that is an own native variable of its external
+		// assets (a BB3+ Script with flow): the operations other than get and
+		// set (min, max, unit, label, ...) go to the variable, as for the
+		// widget of assets without flow. Get and set already reach it
+		// through the expression.
+		if (
+			operation != DATA_OPERATION_GET && operation != DATA_OPERATION_SET &&
+			flowState->assets->external && dataId == widgetCursor.widget->data &&
+			component->type != WIDGET_TYPE_INPUT
+		) {
+			int16_t nativeVariableId = getNativeVariableId(widgetCursor);
+			if (nativeVariableId < 0) {
+				WidgetCursor nativeWidgetCursor = widgetCursor;
+				nativeWidgetCursor.assets = flowState->assets;
+				nativeWidgetCursor.flowState = nullptr;
+				DATA_OPERATION_FUNCTION(nativeVariableId, operation, nativeWidgetCursor, value);
+				return;
+			}
+		}
+
 		if (operation == DATA_OPERATION_GET) {
 			getValue(flowDataId, operation, widgetCursor, value);
 			if (component->type == WIDGET_TYPE_INPUT && dataId == widgetCursor.widget->data) {
