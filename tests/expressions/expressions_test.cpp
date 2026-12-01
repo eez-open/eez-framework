@@ -18,6 +18,7 @@
 #include <eez/flow/flow.h>
 #include <eez/flow/private.h>
 #include <eez/flow/expression.h>
+#include <eez/flow/operations.h>
 #include <eez/flow/flow_defs_v3.h>
 #include <eez/flow/components/set_variable.h>
 
@@ -331,4 +332,55 @@ TEST("expressions: every case component is in the flow") {
             test::fail(__FILE__, __LINE__, test::format("case %d not found", i));
         }
     }
+}
+
+// BB3Module.checkIndex (operation 97): an index of an element of a BB3 module
+// field group computed at run time, the index itself or an error
+namespace {
+
+// the operation indexes, as Studio has them (project-editor/flow/expression/operations.tsx)
+const int OPERATION_BB3_MODULE_FIELD = 96;
+const int OPERATION_BB3_MODULE_CHECK_INDEX = 97;
+
+EvalStack checkIndexStack;
+
+Value checkIndex(const Value &index, int count) {
+    checkIndexStack.sp = 0;
+    checkIndexStack.errorMessage = nullptr;
+    checkIndexStack.push(Value(count, VALUE_TYPE_INT32));
+    checkIndexStack.push(index);
+    g_evalOperations[OPERATION_BB3_MODULE_CHECK_INDEX](checkIndexStack);
+    CHECK_EQ((int)checkIndexStack.sp, 1);
+    return checkIndexStack.pop();
+}
+
+} // namespace
+
+TEST("expressions: BB3Module.checkIndex gives the index from 0 to count - 1") {
+    for (int i = 0; i < 4; i++) {
+        Value result = checkIndex(Value(i, VALUE_TYPE_INT32), 4);
+        CHECK_EQ((int)result.getType(), (int)VALUE_TYPE_INT32);
+        CHECK_EQ(result.getInt(), i);
+    }
+    // a float index as an array element index
+    Value result = checkIndex(Value(2.0f, VALUE_TYPE_FLOAT), 4);
+    CHECK_EQ((int)result.getType(), (int)VALUE_TYPE_INT32);
+    CHECK_EQ(result.getInt(), 2);
+}
+
+TEST("expressions: BB3Module.checkIndex is an error out of range or without a number") {
+    CHECK(checkIndex(Value(4, VALUE_TYPE_INT32), 4).isError());
+    CHECK(strcmp(checkIndexStack.errorMessage, "Module field group index out of bounds") == 0);
+    CHECK(checkIndex(Value(-1, VALUE_TYPE_INT32), 4).isError());
+    CHECK(checkIndex(Value(), 4).isError());
+    CHECK(strcmp(checkIndexStack.errorMessage, "Integer value expected for module field group index") == 0);
+}
+
+TEST("expressions: BB3Module.field keeps the error of BB3Module.checkIndex") {
+    // the field index as Studio builds it: the first field + checkIndex(...)
+    Value fieldIndex = op_add(Value(10, VALUE_TYPE_INT32), checkIndex(Value(4, VALUE_TYPE_INT32), 4));
+    checkIndexStack.push(fieldIndex);
+    g_evalOperations[OPERATION_BB3_MODULE_FIELD](checkIndexStack);
+    CHECK_EQ((int)checkIndexStack.sp, 1);
+    CHECK(checkIndexStack.pop().isError());
 }

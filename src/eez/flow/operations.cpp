@@ -3036,9 +3036,40 @@ static void do_OPERATION_TYPE_EVENT_GET_ROTARY_DIFF(EvalStack &stack) {
 }
 
 static void do_OPERATION_TYPE_DIB_MODULE_FIELD(EvalStack &stack) {
-    uint16_t globalVariableIndex = stack.pop().getValue().getUInt16();
+    auto fieldIndexValue = stack.pop().getValue();
+    // the error of BB3Module.checkIndex in the field index
+    if (fieldIndexValue.isError()) {
+        stack.push(fieldIndexValue);
+        return;
+    }
+    uint16_t globalVariableIndex = fieldIndexValue.getUInt16();
     uint16_t slotIndex = (uint16_t)stack.flowState->assets->reserved;
     stack.push(Value((slotIndex << 16) | globalVariableIndex, VALUE_TYPE_MODULE_FIELD));
+}
+
+// BB3Module.checkIndex(index, count): an index of an element of a BB3 module
+// field group computed at run time (ain[sel].range, the Studio compiler adds
+// the field index of the element to the index of the group), checked as an
+// array element index, so an index out of range doesn't reach another field.
+static void do_OPERATION_TYPE_BB3_MODULE_CHECK_INDEX(EvalStack &stack) {
+    auto indexValue = stack.pop().getValue();
+    auto countValue = stack.pop().getValue();
+
+    int err;
+    auto index = indexValue.toInt32(&err);
+    if (err) {
+        stack.push(Value::makeError());
+        stack.setErrorMessage("Integer value expected for module field group index");
+        return;
+    }
+
+    if (index < 0 || index >= countValue.getInt()) {
+        stack.push(Value::makeError());
+        stack.setErrorMessage("Module field group index out of bounds");
+        return;
+    }
+
+    stack.push(Value(index, VALUE_TYPE_INT32));
 }
 
 EvalOperation g_evalOperations[] = {
@@ -3139,6 +3170,7 @@ EvalOperation g_evalOperations[] = {
     /* 94 */ do_OPERATION_TYPE_ARRAY_CLONE, // Struct.clone is same as Array.clone (internally, structs are stored as arrays)
     /* 95 */ do_OPERATION_TYPE_ARRAY_IS_EQUAL, // Struct.deepEqual is same as Array.deepEqual
     /* 96 */ do_OPERATION_TYPE_DIB_MODULE_FIELD,
+    /* 97 */ do_OPERATION_TYPE_BB3_MODULE_CHECK_INDEX,
 };
 
 } // namespace flow
