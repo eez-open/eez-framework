@@ -207,7 +207,7 @@ void ContainerWidgetState::enumChildren() {
 	// a scrolling container: clipped to the container, found as a scroll list
 	// by the touch, drawn again when it is moved, the scroll indicator over the
 	// children (as a List, see ScrollableWidgetState)
-	EnumChildrenContext scrollContext;
+	EnumChildrenContext scrollContext = {};
 	if (scroll) {
 		beginEnumChildren(scrollContext);
 	}

@@ -571,89 +571,143 @@ TEST("gui/scrolling: the container keeps the position of scrollIntoView while an
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// scrollPageList: the largest list of the page on the top of the stack
-// scrolls by lines (e.g. for the encoder)
+// scrollList: the list scrolls by lines (e.g. the list with the encoder focus)
 
-static void pageList(int lines) {
-    REQUIRE(scrollPageList(app(), lines));
-    harness::frame(2);
+// the list 400x300 of gui_lists or the container 400x300 of gui_scroll
+static bool isMainList(const WidgetCursor &widgetCursor) {
+    return (widgetCursor.widget->type == WIDGET_TYPE_LIST || widgetCursor.widget->type == WIDGET_TYPE_CONTAINER) &&
+        widgetCursor.widget->width == 400 && widgetCursor.widget->height == 300;
 }
 
-TEST("gui/scrolling: scrollPageList scrolls the largest list of the page by items") {
+static int g_scrollListLines;
+
+static void scrollListStep() {
+    const WidgetCursor &widgetCursor = g_widgetCursor;
+    if (isMainList(widgetCursor) && isTouchScrollableList(widgetCursor)) {
+        scrollList(widgetCursor, g_scrollListLines);
+    }
+}
+
+static void scrollMainList(int lines, int frames = 2) {
+    g_scrollListLines = lines;
+    g_findEnclosingScrollLists.count = 0;
+    g_findClipRect = Rect();
+    forEachWidget(scrollListStep);
+    harness::frame(frames);
+}
+
+TEST("gui/scrolling: scrollList scrolls the list by items") {
     showLists();
-    // the list 400x300 is larger than the grid 360x300 and the horizontal list
-    pageList(2);
+    scrollMainList(2);
     CHECK_EQ(listTop(), 2);
     CHECK_EQ(itemAt(200, 270), 6);
     CHECK_EQ(gridTopLeft(), 0);
 }
 
-TEST("gui/scrolling: scrollPageList scrolls back and stops at the start") {
+TEST("gui/scrolling: scrollList scrolls back and stops at the start") {
     showLists();
-    pageList(3);
-    pageList(-1);
+    scrollMainList(3);
+    scrollMainList(-1);
     CHECK_EQ(listTop(), 2);
-    pageList(-5);
+    scrollMainList(-5);
     CHECK_EQ(listTop(), 0);
 }
 
-TEST("gui/scrolling: scrollPageList doesn't scroll the list beyond its end") {
+TEST("gui/scrolling: scrollList doesn't scroll the list beyond its end") {
     showLists();
     // 20 items, 5 in view
-    pageList(100);
+    scrollMainList(100);
     CHECK_EQ(listTop(), 15);
     CHECK_EQ(itemAt(200, 270), 19);
 }
 
-TEST("gui/scrolling: scrollPageList calls before the next frame add up") {
+TEST("gui/scrolling: scrollList calls before the next frame add up") {
     showLists();
-    REQUIRE(scrollPageList(app(), 1));
-    REQUIRE(scrollPageList(app(), 2));
-    harness::frame(2);
+    scrollMainList(1, 0);
+    scrollMainList(2);
     CHECK_EQ(listTop(), 3);
 }
 
-TEST("gui/scrolling: scrollPageList scrolls a container by 64 px per line") {
+TEST("gui/scrolling: scrollList scrolls a container by 64 px per line") {
     showScroll();
-    pageList(1);
+    scrollMainList(1);
     // row 1 from y = -4 to 55, row 2 from 56
     CHECK_EQ(rowAt(200, 55), 1);
     CHECK_EQ(rowAt(200, 56), 2);
     // 600 px of content in 300 px: the last row at the bottom
-    pageList(10);
+    scrollMainList(10);
     CHECK_EQ(rowAt(200, 270), 9);
     CHECK_EQ(rowAt(200, 5), 5);
 }
 
-TEST("gui/scrolling: scrollPageList moves the list from where touch scroll left it") {
+TEST("gui/scrolling: scrollList moves the list from where touch scroll left it") {
     showLists();
     drag(200, 250, 130);
     settle();
     REQUIRE(listTop() == 2);
-    pageList(1);
+    scrollMainList(1);
     CHECK_EQ(listTop(), 3);
 }
 
-TEST("gui/scrolling: the list keeps the position of scrollPageList while another page is on top of it") {
+TEST("gui/scrolling: the list keeps the position of scrollList while another page is on top of it") {
     showLists();
-    pageList(3);
+    scrollMainList(3);
     pushAndPop();
     CHECK_EQ(listTop(), 3);
 }
 
-TEST("gui/scrolling: scrollPageList finds no list on a page without one") {
-    app()->showPage(PAGE_ID_GUI_PAGE_A);
-    harness::frame(2);
-    CHECK(!scrollPageList(app(), 1));
+////////////////////////////////////////////////////////////////////////////////
+// the focused list: its scroll indicator is twice as thick (6 px instead of
+// 3 px, 2 px from the right edge of the list 400 px wide)
+
+static bool g_mainListFocused;
+
+static bool mainListIsFocusWidget(const WidgetCursor &widgetCursor) {
+    return g_mainListFocused && isMainList(widgetCursor);
 }
 
-TEST("gui/scrolling: scrollPageList doesn't scroll the list of the page under the top page") {
+// the pixel at x is of the scroll indicator (as the pixel in the middle of a
+// thin indicator), near the top of the list (the indicator is at the top)
+static bool isIndicatorPixel(int x) {
+    return (harness::pixel(x, 20) & 0xFFFFFF) == (harness::pixel(396, 20) & 0xFFFFFF);
+}
+
+TEST("gui/scrolling: the scroll indicator of the focused list is twice as thick") {
+    harness::g_appContextOverrides.isFocusWidget = mainListIsFocusWidget;
     showLists();
-    app()->pushPage(PAGE_ID_GUI_PAGE_A);
-    harness::frame(5);
-    CHECK(!scrollPageList(app(), 2));
+    CHECK(isIndicatorPixel(395));
+    CHECK(!isIndicatorPixel(393));
+
+    g_mainListFocused = true;
     harness::frame(2);
-    app()->popPage();
-    harness::frame(5);
-    CHECK_EQ(listTop(), 0);
+    CHECK(isIndicatorPixel(392));
+    CHECK(!isIndicatorPixel(391));
+
+    // thin again without the focus
+    g_mainListFocused = false;
+    harness::frame(2);
+    CHECK(isIndicatorPixel(395));
+    CHECK(!isIndicatorPixel(393));
+}
+
+TEST("gui/scrolling: the scroll indicator of the focused container is twice as thick") {
+    harness::g_appContextOverrides.isFocusWidget = mainListIsFocusWidget;
+    g_mainListFocused = true;
+    showScroll();
+    CHECK(isIndicatorPixel(392));
+    CHECK(!isIndicatorPixel(391));
+}
+
+TEST("gui/scrolling: the scroll indicator of the focused list is in the color of the focused state style") {
+    harness::g_appContextOverrides.isFocusWidget = mainListIsFocusWidget;
+    g_mainListFocused = true;
+    showLists();
+    // gui_list_focused: error #c00000 (0xBBGGRR)
+    CHECK_EQ(harness::pixel(392, 20) & 0xFFFFFF, 0x0000C0u);
+    CHECK_EQ(harness::pixel(397, 20) & 0xFFFFFF, 0x0000C0u);
+
+    // without the focus in the color of gui_list: text #ffffff
+    g_mainListFocused = false;
+    harness::frame(2);
+    CHECK_EQ(harness::pixel(396, 20) & 0xFFFFFF, 0xFFFFFFu);
 }

@@ -33,7 +33,7 @@
 #include <eez/gui/scrolling.h>
 #include <eez/gui/widgets/containers/container.h>
 
-// px a scrolling Container moves for one line of scrollPageList
+// px a scrolling Container moves for one line of scrollList
 #ifndef CONF_GUI_CONTAINER_SCROLL_STEP
 #define CONF_GUI_CONTAINER_SCROLL_STEP 64
 #endif
@@ -71,7 +71,7 @@ int (*g_editorScrollPositionHook)(const WidgetCursor &widgetCursor) = nullptr;
 static int getTouchScrollPixelOffset(const WidgetCursor &widgetCursor, int startPosition);
 static int getTouchScrollLocalPosition(const WidgetCursor &widgetCursor, int startPosition);
 
-// The positions (in items) scrollIntoView and scrollPageList set to the lists
+// The positions (in items) scrollIntoView and scrollList set to the lists
 // with a local position, picked up by ScrollableWidgetState::updateScrollState.
 struct ScrollRequest {
     WidgetCursor list;
@@ -134,6 +134,8 @@ bool ScrollableWidgetState::updateScrollState(const WidgetCursor &widgetCursor, 
 
     pageStackIndex = widgetCursor.appContext->getActivePageStackPointer();
 
+    focused = isFocusWidget(widgetCursor);
+
     int newStartPosition;
     if (localPosition) {
         int lines = (count + itemsPerLine - 1) / itemsPerLine;
@@ -186,17 +188,32 @@ bool ScrollableWidgetState::updateScrollState(const WidgetCursor &widgetCursor, 
 }
 
 // Thin non interactive indicator of the scroll position, on the right side of
-// the vertical list or on the bottom of the horizontal list (in style color).
+// the vertical list or on the bottom of the horizontal list (in style color),
+// thicker while the list has the focus.
 static const int SCROLL_INDICATOR_THICKNESS = 3;
+static const int SCROLL_INDICATOR_FOCUSED_THICKNESS = 6;
 static const int SCROLL_INDICATOR_MARGIN = 2;
 static const int SCROLL_INDICATOR_MIN_LENGTH = 16;
 
-static Rect getScrollIndicatorRect(bool isVertical, const Style *style, int x, int y, int w, int h, int pitch, int maxPosition, int scroll) {
+// The color of the scroll indicator (of the page dot of the position) of the
+// focused list: the color of the focused state style of the list style.
+// false: the style has no focused state style, the list keeps its colors.
+static bool getFocusedListColor(const Style *style, uint16_t &color) {
+    if (styleHasStateStyle(style, STYLE_STATE_FOCUSED)) {
+        color = getStateStyle(style, STYLE_STATE_FLAG(STYLE_STATE_FOCUSED))->color;
+        return true;
+    }
+    return false;
+}
+
+static Rect getScrollIndicatorRect(bool isVertical, bool focused, const Style *style, int x, int y, int w, int h, int pitch, int maxPosition, int scroll) {
     Rect rect = {};
 
     if (maxPosition <= 0 || pitch <= 0 || style->color == TRANSPARENT_COLOR_INDEX) {
         return rect;
     }
+
+    int thickness = focused ? SCROLL_INDICATOR_FOCUSED_THICKNESS : SCROLL_INDICATOR_THICKNESS;
 
     int extent = isVertical ? h : w;
     int track = extent - 2 * SCROLL_INDICATOR_MARGIN;
@@ -219,15 +236,15 @@ static Rect getScrollIndicatorRect(bool isVertical, const Style *style, int x, i
     int position = SCROLL_INDICATOR_MARGIN + (track - length) * scroll / maxScroll;
 
     if (isVertical) {
-        rect.x = x + w - SCROLL_INDICATOR_MARGIN - SCROLL_INDICATOR_THICKNESS;
+        rect.x = x + w - SCROLL_INDICATOR_MARGIN - thickness;
         rect.y = y + position;
-        rect.w = SCROLL_INDICATOR_THICKNESS;
+        rect.w = thickness;
         rect.h = length;
     } else {
         rect.x = x + position;
-        rect.y = y + h - SCROLL_INDICATOR_MARGIN - SCROLL_INDICATOR_THICKNESS;
+        rect.y = y + h - SCROLL_INDICATOR_MARGIN - thickness;
         rect.w = length;
-        rect.h = SCROLL_INDICATOR_THICKNESS;
+        rect.h = thickness;
     }
 
     return rect;
@@ -263,7 +280,9 @@ static int getPageDot(int scroll, int pitch, int maxPosition) {
     return dot < 0 ? 0 : dot > maxPosition ? maxPosition : dot;
 }
 
-static void drawPageDots(const Style *style, const Rect &rect, int pageDot) {
+// focusColor: the color of the dot of the position of the focused list,
+// nullptr if the list doesn't have the focus (or no focus color)
+static void drawPageDots(const Style *style, const Rect &rect, int pageDot, const uint16_t *focusColor) {
     int dotW, dotH;
     getPageDotSize(style, dotW, dotH);
 
@@ -273,12 +292,16 @@ static void drawPageDots(const Style *style, const Rect &rect, int pageDot) {
         auto stateStyle = getWidgetStateStyle(style, false, false, selected ? STYLE_STATE_FLAG(STYLE_STATE_SELECTED) : 0);
         bool active = selected && !styleHasStateStyle(style, STYLE_STATE_SELECTED);
 
+        uint16_t backgroundColor = selected && focusColor
+            ? *focusColor
+            : getStyleBackgroundColor(stateStyle.style, active);
+
         int x1 = x;
         int y1 = rect.y;
         int x2 = x + dotW - 1;
         int y2 = rect.y + dotH - 1;
         // over the items: the backgrounds below the list are not drawn first
-        drawBorderAndBackground(x1, y1, x2, y2, stateStyle.style, getStyleBackgroundColor(stateStyle.style, active), true);
+        drawBorderAndBackground(x1, y1, x2, y2, stateStyle.style, backgroundColor, true);
     }
 }
 
@@ -328,12 +351,14 @@ void ScrollableWidgetState::beginEnumChildren(EnumChildrenContext &context) {
                 context.pageDot = getPageDot(scroll, pitch, maxPosition);
             }
         } else if (touchScrollable && widgetCursor.appContext->isTouchScrollEnabled(widgetCursor)) {
-            context.scrollIndicator = getScrollIndicatorRect(isVertical, style, savedX, savedY, savedW, savedH,
-                pitch, maxPosition, scroll);
+            context.scrollIndicator = getScrollIndicatorRect(isVertical, focused, style,
+                savedX, savedY, savedW, savedH, pitch, maxPosition, scroll);
         }
-        bool scrollIndicatorMoved = context.scrollIndicator != renderedScrollIndicator || context.pageDot != renderedPageDot;
+        bool scrollIndicatorMoved = context.scrollIndicator != renderedScrollIndicator || context.pageDot != renderedPageDot ||
+            focused != renderedFocused;
         renderedScrollIndicator = context.scrollIndicator;
         renderedPageDot = context.pageDot;
+        renderedFocused = focused;
 
         if (context.scrolling || renderedPixelOffset != 0 || scrollIndicatorMoved) {
             // items (or scroll indicator) moved since the previous frame, redraw everything
@@ -407,10 +432,12 @@ void ScrollableWidgetState::endEnumChildren(EnumChildrenContext &context) {
     if (!g_findCallback) {
         auto &scrollIndicator = context.scrollIndicator;
         if (scrollIndicator.w > 0 && (context.drawScrollIndicator || display::isRenderBufferDirty())) {
+            uint16_t focusColor = 0;
+            bool hasFocusColor = renderedFocused && getFocusedListColor(style, focusColor);
             if (pageDotsStyle) {
-                drawPageDots(getStyle(pageDotsStyle), scrollIndicator, context.pageDot);
+                drawPageDots(getStyle(pageDotsStyle), scrollIndicator, context.pageDot, hasFocusColor ? &focusColor : nullptr);
             } else {
-                display::setColor(style->color);
+                display::setColor(hasFocusColor ? focusColor : style->color);
                 display::fillRect(scrollIndicator.x, scrollIndicator.y, scrollIndicator.x + scrollIndicator.w - 1, scrollIndicator.y + scrollIndicator.h - 1);
             }
         }
@@ -898,69 +925,29 @@ void scrollIntoView(const WidgetCursor &widgetCursor) {
     }
 }
 
-static AppContext *g_pageListAppContext;
-static WidgetCursor g_pageList;
-static int g_pageListArea;
-
-static void findPageListStep() {
-    const WidgetCursor &widgetCursor = g_widgetCursor;
-
-    if (widgetCursor.appContext != g_pageListAppContext || !widgetCursor.appContext->isTopPageEnumerated()) {
-        return;
-    }
-
-    if (!isTouchScrollableList(widgetCursor)) {
-        return;
-    }
-
+void scrollList(const WidgetCursor &widgetCursor, int lines) {
     auto state = (ScrollableWidgetState *)widgetCursor.currentState;
     if (state->pitch <= 0 || state->itemsPerLine <= 0) {
         return;
     }
 
-    // the first one of the largest
-    int area = widgetCursor.w * widgetCursor.h;
-    if (area > g_pageListArea) {
-        g_pageList = widgetCursor;
-        g_pageListArea = area;
-    }
-}
-
-bool scrollPageList(AppContext *appContext, int lines) {
-    g_pageListAppContext = appContext;
-    g_pageList = WidgetCursor();
-    g_pageListArea = 0;
-    g_findEnclosingScrollLists.count = 0;
-    g_findClipRect = Rect();
-    forEachWidget(findPageListStep);
-    g_pageListAppContext = nullptr;
-
-    if (!g_pageList) {
-        return false;
-    }
-
-    WidgetCursor list = g_pageList;
-    g_pageList = WidgetCursor();
-
     auto &ts = g_touchScroll;
-    if (ts.phase != TOUCH_SCROLL_IDLE && list == ts.list) {
+    if (ts.phase != TOUCH_SCROLL_IDLE && widgetCursor == ts.list) {
         if (ts.phase != TOUCH_SCROLL_ANIMATING) {
             // the finger is on the list
-            return true;
+            return;
         }
         // from where the list was going
         finishTouchScrollAnimation();
     }
 
-    auto state = (ScrollableWidgetState *)list.currentState;
-
     int step = lines;
-    if (list.widget->type == WIDGET_TYPE_CONTAINER) {
+    if (widgetCursor.widget->type == WIDGET_TYPE_CONTAINER) {
         // lines of 1 px
         step *= CONF_GUI_CONTAINER_SCROLL_STEP;
     }
 
-    int line = getListPosition(list) / state->itemsPerLine;
+    int line = getListPosition(widgetCursor) / state->itemsPerLine;
     int newLine = line + step;
     if (newLine > state->maxPosition) {
         newLine = state->maxPosition;
@@ -969,10 +956,8 @@ bool scrollPageList(AppContext *appContext, int lines) {
         newLine = 0;
     }
     if (newLine != line) {
-        setListPosition(list, newLine * state->itemsPerLine);
+        setListPosition(widgetCursor, newLine * state->itemsPerLine);
     }
-
-    return true;
 }
 
 static bool initTouchScrollList(const WidgetCursor &listWidgetCursor, TouchScrollList &c) {

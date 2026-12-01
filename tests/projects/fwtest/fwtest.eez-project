@@ -39118,6 +39118,16 @@
           "childStyles": []
         },
         {
+          "objID": "230871ac-6d3e-5f91-929a-3dfce047e35d",
+          "name": "gui_list_focused",
+          "tags": "gui",
+          "alwaysBuild": true,
+          "useStyle": "gui_list",
+          "state": "focused",
+          "color": "error",
+          "childStyles": []
+        },
+        {
           "objID": "a687c34b-5037-5c2a-bde6-5598a185ddac",
           "name": "gui_item",
           "tags": "gui",

@@ -27,6 +27,8 @@ export const STYLES = [
     style("gui_keypad_text", { alignHorizontal: "left", padding: "4", borderSize: "1", borderColor: "text" }),
     style("gui_key", { backgroundColor: "accent", activeBackgroundColor: "error", borderSize: "1", borderColor: "text" }),
     style("gui_list", { color: "text" }),
+    // the scroll indicator of the focused list (gui/scrolling_test.cpp)
+    style("gui_list_focused", { useStyle: "gui_list", state: "focused", color: "error" }),
     style("gui_item", { borderSize: "1", borderColor: "backdrop" }),
     // page dots: 8x8 white, the current one accent
     style("gui_dot", { backgroundColor: "text", padding: "4" }),

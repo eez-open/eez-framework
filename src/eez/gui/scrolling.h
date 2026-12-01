@@ -80,10 +80,16 @@ struct ScrollableWidgetState : public WidgetState {
     // position is drawn in the selected state of the style (with the color and
     // the background swapped if it has no selected state style).
     int16_t pageDotsStyle = 0;
+    // The widget has the focus (isFocusWidget): the scroll indicator is drawn
+    // twice as thick in the color of the focused state style of the widget
+    // style, the page dot of the position in that color. A style without a
+    // focused state style keeps its colors.
+    bool focused = false;
     // scroll indicator (the row of the page dots) drawn in the last frame
-    // (w == 0 if not drawn) and the page dot of the position then
+    // (w == 0 if not drawn), the page dot of the position and the focus then
     Rect renderedScrollIndicator = {};
     int renderedPageDot = -1;
+    bool renderedFocused = false;
     // render() was called in this frame
     bool rendered = false;
 
@@ -143,16 +149,14 @@ bool isTouchScrollableList(const WidgetCursor &widgetCursor);
 // the finger is scrolling is not moved.
 void scrollIntoView(const WidgetCursor &widgetCursor);
 
-// Scrolls the list of the page on the top of the page stack of appContext by
-// `lines` lines (> 0: toward the end), as far as it can scroll, e.g. for the
-// encoder on a page without a field to edit. The list is the largest (the
-// first of them) List, Grid or scrolling Container of the page that can be
-// scrolled by touch, with the position in its data or in its state; a line of
-// a Container is CONF_GUI_CONTAINER_SCROLL_STEP px. It moves in the next frame
-// and keeps the new position for the page, as after a touch scroll. A list
-// under the finger is not moved, a list still moving after a flick is moved
-// from where it was going. Returns false if the page has no such list.
-bool scrollPageList(AppContext *appContext, int lines);
+// Scrolls the list (isTouchScrollableList) by `lines` lines (> 0: toward the
+// end), as far as it can scroll, e.g. the list with the encoder focus. Called
+// in the callback of forEachWidget, at the list. The position is in its data
+// or in its state; a line of a Container is CONF_GUI_CONTAINER_SCROLL_STEP px.
+// It moves in the next frame and keeps the new position for the page, as after
+// a touch scroll. A list under the finger is not moved, a list still moving
+// after a flick is moved from where it was going.
+void scrollList(const WidgetCursor &widgetCursor, int lines);
 
 // The Studio page editor scrolls a widget that keeps its position in its
 // state (a List, a Grid or a scrolling Container whose data has no position):
