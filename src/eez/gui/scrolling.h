@@ -143,6 +143,17 @@ bool isTouchScrollableList(const WidgetCursor &widgetCursor);
 // the finger is scrolling is not moved.
 void scrollIntoView(const WidgetCursor &widgetCursor);
 
+// Scrolls the list of the page on the top of the page stack of appContext by
+// `lines` lines (> 0: toward the end), as far as it can scroll, e.g. for the
+// encoder on a page without a field to edit. The list is the largest (the
+// first of them) List, Grid or scrolling Container of the page that can be
+// scrolled by touch, with the position in its data or in its state; a line of
+// a Container is CONF_GUI_CONTAINER_SCROLL_STEP px. It moves in the next frame
+// and keeps the new position for the page, as after a touch scroll. A list
+// under the finger is not moved, a list still moving after a flick is moved
+// from where it was going. Returns false if the page has no such list.
+bool scrollPageList(AppContext *appContext, int lines);
+
 // The Studio page editor scrolls a widget that keeps its position in its
 // state (a List, a Grid or a scrolling Container whose data has no position):
 // its position in lines (px for a Container), -1 for none. Clamped as a

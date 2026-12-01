@@ -569,3 +569,91 @@ TEST("gui/scrolling: the container keeps the position of scrollIntoView while an
     CHECK_EQ(rowAt(200, 299), 7);
     CHECK_EQ(rowAt(200, 0), 3);
 }
+
+////////////////////////////////////////////////////////////////////////////////
+// scrollPageList: the largest list of the page on the top of the stack
+// scrolls by lines (e.g. for the encoder)
+
+static void pageList(int lines) {
+    REQUIRE(scrollPageList(app(), lines));
+    harness::frame(2);
+}
+
+TEST("gui/scrolling: scrollPageList scrolls the largest list of the page by items") {
+    showLists();
+    // the list 400x300 is larger than the grid 360x300 and the horizontal list
+    pageList(2);
+    CHECK_EQ(listTop(), 2);
+    CHECK_EQ(itemAt(200, 270), 6);
+    CHECK_EQ(gridTopLeft(), 0);
+}
+
+TEST("gui/scrolling: scrollPageList scrolls back and stops at the start") {
+    showLists();
+    pageList(3);
+    pageList(-1);
+    CHECK_EQ(listTop(), 2);
+    pageList(-5);
+    CHECK_EQ(listTop(), 0);
+}
+
+TEST("gui/scrolling: scrollPageList doesn't scroll the list beyond its end") {
+    showLists();
+    // 20 items, 5 in view
+    pageList(100);
+    CHECK_EQ(listTop(), 15);
+    CHECK_EQ(itemAt(200, 270), 19);
+}
+
+TEST("gui/scrolling: scrollPageList calls before the next frame add up") {
+    showLists();
+    REQUIRE(scrollPageList(app(), 1));
+    REQUIRE(scrollPageList(app(), 2));
+    harness::frame(2);
+    CHECK_EQ(listTop(), 3);
+}
+
+TEST("gui/scrolling: scrollPageList scrolls a container by 64 px per line") {
+    showScroll();
+    pageList(1);
+    // row 1 from y = -4 to 55, row 2 from 56
+    CHECK_EQ(rowAt(200, 55), 1);
+    CHECK_EQ(rowAt(200, 56), 2);
+    // 600 px of content in 300 px: the last row at the bottom
+    pageList(10);
+    CHECK_EQ(rowAt(200, 270), 9);
+    CHECK_EQ(rowAt(200, 5), 5);
+}
+
+TEST("gui/scrolling: scrollPageList moves the list from where touch scroll left it") {
+    showLists();
+    drag(200, 250, 130);
+    settle();
+    REQUIRE(listTop() == 2);
+    pageList(1);
+    CHECK_EQ(listTop(), 3);
+}
+
+TEST("gui/scrolling: the list keeps the position of scrollPageList while another page is on top of it") {
+    showLists();
+    pageList(3);
+    pushAndPop();
+    CHECK_EQ(listTop(), 3);
+}
+
+TEST("gui/scrolling: scrollPageList finds no list on a page without one") {
+    app()->showPage(PAGE_ID_GUI_PAGE_A);
+    harness::frame(2);
+    CHECK(!scrollPageList(app(), 1));
+}
+
+TEST("gui/scrolling: scrollPageList doesn't scroll the list of the page under the top page") {
+    showLists();
+    app()->pushPage(PAGE_ID_GUI_PAGE_A);
+    harness::frame(5);
+    CHECK(!scrollPageList(app(), 2));
+    harness::frame(2);
+    app()->popPage();
+    harness::frame(5);
+    CHECK_EQ(listTop(), 0);
+}

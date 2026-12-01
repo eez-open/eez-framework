@@ -33,6 +33,11 @@
 #include <eez/gui/scrolling.h>
 #include <eez/gui/widgets/containers/container.h>
 
+// px a scrolling Container moves for one line of scrollPageList
+#ifndef CONF_GUI_CONTAINER_SCROLL_STEP
+#define CONF_GUI_CONTAINER_SCROLL_STEP 64
+#endif
+
 namespace eez {
 namespace gui {
 
@@ -66,24 +71,49 @@ int (*g_editorScrollPositionHook)(const WidgetCursor &widgetCursor) = nullptr;
 static int getTouchScrollPixelOffset(const WidgetCursor &widgetCursor, int startPosition);
 static int getTouchScrollLocalPosition(const WidgetCursor &widgetCursor, int startPosition);
 
-// The positions (in items) scrollIntoView set to the lists with a local
-// position, picked up by ScrollableWidgetState::updateScrollState.
-struct ScrollIntoViewRequest {
+// The positions (in items) scrollIntoView and scrollPageList set to the lists
+// with a local position, picked up by ScrollableWidgetState::updateScrollState.
+struct ScrollRequest {
     WidgetCursor list;
     int position;
 };
-static ScrollIntoViewRequest g_scrollIntoViewRequests[MAX_NESTED_SCROLL_LISTS];
-static int g_numScrollIntoViewRequests;
+static ScrollRequest g_scrollRequests[MAX_NESTED_SCROLL_LISTS];
+static int g_numScrollRequests;
 
-static bool takeScrollIntoViewRequest(const WidgetCursor &widgetCursor, int &position) {
-    for (int i = 0; i < g_numScrollIntoViewRequests; i++) {
-        if (g_scrollIntoViewRequests[i].list == widgetCursor) {
-            position = g_scrollIntoViewRequests[i].position;
-            g_scrollIntoViewRequests[i] = g_scrollIntoViewRequests[--g_numScrollIntoViewRequests];
-            return true;
+static ScrollRequest *findScrollRequest(const WidgetCursor &widgetCursor) {
+    for (int i = 0; i < g_numScrollRequests; i++) {
+        if (g_scrollRequests[i].list == widgetCursor) {
+            return &g_scrollRequests[i];
         }
     }
-    return false;
+    return nullptr;
+}
+
+static bool takeScrollRequest(const WidgetCursor &widgetCursor, int &position) {
+    auto request = findScrollRequest(widgetCursor);
+    if (!request) {
+        return false;
+    }
+    position = request->position;
+    *request = g_scrollRequests[--g_numScrollRequests];
+    return true;
+}
+
+// a new request of the list replaces its request not taken yet, the oldest
+// request is dropped when there is no room
+static void addScrollRequest(const WidgetCursor &list, int position) {
+    auto request = findScrollRequest(list);
+    if (!request) {
+        if (g_numScrollRequests == MAX_NESTED_SCROLL_LISTS) {
+            for (int i = 1; i < MAX_NESTED_SCROLL_LISTS; i++) {
+                g_scrollRequests[i - 1] = g_scrollRequests[i];
+            }
+            g_numScrollRequests--;
+        }
+        request = &g_scrollRequests[g_numScrollRequests++];
+        request->list = list;
+    }
+    request->position = position;
 }
 
 bool ScrollableWidgetState::updateScrollState(const WidgetCursor &widgetCursor, int16_t data, int visibleLines, bool hasPreviousState) {
@@ -121,7 +151,7 @@ bool ScrollableWidgetState::updateScrollState(const WidgetCursor &widgetCursor, 
         }
         newStartPosition = getTouchScrollLocalPosition(widgetCursor, newStartPosition);
         int requestedPosition;
-        if (takeScrollIntoViewRequest(widgetCursor, requestedPosition)) {
+        if (takeScrollRequest(widgetCursor, requestedPosition)) {
             newStartPosition = requestedPosition;
         }
         if (g_editorScrollPositionHook) {
@@ -776,8 +806,37 @@ bool isTouchScrollableList(const WidgetCursor &widgetCursor) {
     return state->touchScrollable && widgetCursor.appContext->isTouchScrollEnabled(widgetCursor);
 }
 
+// Moves the list (its currentState is the list state) to the position (in
+// items) in the next frame, kept for the page as after a touch scroll.
+static void setListPosition(const WidgetCursor &list, int position) {
+    auto state = (ScrollableWidgetState *)list.currentState;
+    if (state->localPosition) {
+        addScrollRequest(list, position);
+        list.appContext->setScrollPosition(state->pageStackIndex, list, position);
+    } else {
+        ytDataSetPosition(list, list.widget->data, position);
+    }
+}
+
+// The position (in items) of the list, also when it was set after the last
+// frame (by touch scroll or setListPosition) and the list didn't move yet.
+static int getListPosition(const WidgetCursor &list) {
+    auto state = (ScrollableWidgetState *)list.currentState;
+    if (!state->localPosition) {
+        return ytDataGetPosition(list, list.widget->data);
+    }
+    auto request = findScrollRequest(list);
+    if (request) {
+        return request->position;
+    }
+    if (g_localPositionList && list == g_localPositionList) {
+        return g_localPosition;
+    }
+    return state->startPosition;
+}
+
 void scrollIntoView(const WidgetCursor &widgetCursor) {
-    g_numScrollIntoViewRequests = 0;
+    g_numScrollRequests = 0;
 
     // the box of the widget as it is drawn, moved with the lists inside of
     // a list as they scroll
@@ -835,16 +894,85 @@ void scrollIntoView(const WidgetCursor &widgetCursor) {
             x -= moved;
         }
 
-        int position = newLine * state->itemsPerLine;
-        if (state->localPosition) {
-            auto &request = g_scrollIntoViewRequests[g_numScrollIntoViewRequests++];
-            request.list = list;
-            request.position = position;
-            list.appContext->setScrollPosition(state->pageStackIndex, list, position);
-        } else {
-            ytDataSetPosition(list, list.widget->data, position);
-        }
+        setListPosition(list, newLine * state->itemsPerLine);
     }
+}
+
+static AppContext *g_pageListAppContext;
+static WidgetCursor g_pageList;
+static int g_pageListArea;
+
+static void findPageListStep() {
+    const WidgetCursor &widgetCursor = g_widgetCursor;
+
+    if (widgetCursor.appContext != g_pageListAppContext || !widgetCursor.appContext->isTopPageEnumerated()) {
+        return;
+    }
+
+    if (!isTouchScrollableList(widgetCursor)) {
+        return;
+    }
+
+    auto state = (ScrollableWidgetState *)widgetCursor.currentState;
+    if (state->pitch <= 0 || state->itemsPerLine <= 0) {
+        return;
+    }
+
+    // the first one of the largest
+    int area = widgetCursor.w * widgetCursor.h;
+    if (area > g_pageListArea) {
+        g_pageList = widgetCursor;
+        g_pageListArea = area;
+    }
+}
+
+bool scrollPageList(AppContext *appContext, int lines) {
+    g_pageListAppContext = appContext;
+    g_pageList = WidgetCursor();
+    g_pageListArea = 0;
+    g_findEnclosingScrollLists.count = 0;
+    g_findClipRect = Rect();
+    forEachWidget(findPageListStep);
+    g_pageListAppContext = nullptr;
+
+    if (!g_pageList) {
+        return false;
+    }
+
+    WidgetCursor list = g_pageList;
+    g_pageList = WidgetCursor();
+
+    auto &ts = g_touchScroll;
+    if (ts.phase != TOUCH_SCROLL_IDLE && list == ts.list) {
+        if (ts.phase != TOUCH_SCROLL_ANIMATING) {
+            // the finger is on the list
+            return true;
+        }
+        // from where the list was going
+        finishTouchScrollAnimation();
+    }
+
+    auto state = (ScrollableWidgetState *)list.currentState;
+
+    int step = lines;
+    if (list.widget->type == WIDGET_TYPE_CONTAINER) {
+        // lines of 1 px
+        step *= CONF_GUI_CONTAINER_SCROLL_STEP;
+    }
+
+    int line = getListPosition(list) / state->itemsPerLine;
+    int newLine = line + step;
+    if (newLine > state->maxPosition) {
+        newLine = state->maxPosition;
+    }
+    if (newLine < 0) {
+        newLine = 0;
+    }
+    if (newLine != line) {
+        setListPosition(list, newLine * state->itemsPerLine);
+    }
+
+    return true;
 }
 
 static bool initTouchScrollList(const WidgetCursor &listWidgetCursor, TouchScrollList &c) {
