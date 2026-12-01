@@ -53,6 +53,10 @@ struct Hooks {
     );
 #endif
     void (*onGuiQueueMessage)(uint8_t type, int16_t param);
+    // Called in the GUI thread for every frame after it is presented (SDL
+    // builds): frame is DISPLAY_WIDTH x DISPLAY_HEIGHT pixels, valid until the
+    // next frame; changed is false if it is the same as the frame before.
+    void (*onDisplayFrame)(VideoBuffer frame, bool changed);
 };
 
 extern Hooks g_hooks;

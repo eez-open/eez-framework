@@ -166,6 +166,9 @@ static void setTouchScreenCalibrationParams(
 static void onGuiQueueMessage(uint8_t type, int16_t param) {
 }
 
+static void onDisplayFrame(VideoBuffer frame, bool changed) {
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 Hooks g_hooks = {
@@ -199,7 +202,8 @@ Hooks g_hooks = {
     getTouchScreenCalibrationParams,
     setTouchScreenCalibrationParams,
 #endif
-    onGuiQueueMessage
+    onGuiQueueMessage,
+    onDisplayFrame
 };
 
 } // namespace gui

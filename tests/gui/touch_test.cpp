@@ -1,9 +1,12 @@
 /*
  * eez-framework tests: the touch pipeline (gui/touch.cpp, gui/event.cpp,
- * findWidget) through the touch screen of the harness.
+ * findWidget) through the touch screen of the harness and the injected touch
+ * (platform::touch::inject).
  */
 
 #include "gui_test.h"
+
+#include <eez/platform/touch.h>
 
 using namespace gui_test;
 
@@ -634,4 +637,66 @@ TEST("gui/hooks: the widget touch function hook gives a touch function to a widg
     harness::advance(400);
     tap(400, 40);
     CHECK_EQ(touches, 1);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// injected touch (platform::touch::inject, e.g. a remote GUI)
+
+TEST("gui/touch: an injected press and release before the next frame is a tap") {
+    showPageA();
+    eez::platform::touch::inject(true, A_BTN1_X, A_BTN1_Y);
+    eez::platform::touch::inject(false, A_BTN1_X, A_BTN1_Y);
+    harness::frame(4);
+    CHECK_EQ(g_actions.clickA, 1);
+    CHECK(g_activeWidget.widget == nullptr);
+}
+
+TEST("gui/touch: two injected taps before the next frame are two taps") {
+    showPageA();
+    eez::platform::touch::inject(true, A_BTN1_X, A_BTN1_Y);
+    eez::platform::touch::inject(false, A_BTN1_X, A_BTN1_Y);
+    eez::platform::touch::inject(true, A_BTN2_X, A_BTN2_Y);
+    eez::platform::touch::inject(false, A_BTN2_X, A_BTN2_Y);
+    harness::frame(8);
+    CHECK_EQ(g_actions.clickA, 1);
+    CHECK_EQ(g_actions.clickB, 1);
+}
+
+TEST("gui/touch: injected moves before the next frame are one move, the release is where it ends") {
+    showPageA();
+    eez::platform::touch::inject(true, A_BTN1_X, A_BTN1_Y);
+    harness::frame(4);
+    CHECK(g_activeWidget == getFoundWidgetAtDown());
+    // out of the button and back: the last position only
+    eez::platform::touch::inject(true, A_EMPTY_X, A_EMPTY_Y);
+    eez::platform::touch::inject(true, A_BTN1_X + 10, A_BTN1_Y);
+    eez::platform::touch::inject(false, A_BTN1_X + 10, A_BTN1_Y);
+    harness::frame(4);
+    CHECK_EQ(g_actions.clickA, 1);
+}
+
+TEST("gui/touch: an injected release outside of the pressed button executes no action") {
+    showPageA();
+    eez::platform::touch::inject(true, A_BTN1_X, A_BTN1_Y);
+    harness::frame(4);
+    eez::platform::touch::inject(true, A_EMPTY_X, A_EMPTY_Y);
+    harness::frame(4);
+    eez::platform::touch::inject(false, A_EMPTY_X, A_EMPTY_Y);
+    harness::frame(4);
+    CHECK_EQ(g_actions.clickA, 0);
+}
+
+TEST("gui/touch: the touch screen comes before the injected touch") {
+    showPageA();
+    // pressed on the touch screen: the injected tap waits
+    press(A_BTN2_X, A_BTN2_Y);
+    eez::platform::touch::inject(true, A_BTN1_X, A_BTN1_Y);
+    eez::platform::touch::inject(false, A_BTN1_X, A_BTN1_Y);
+    harness::frame(4);
+    CHECK_EQ(g_actions.clickA, 0);
+    releaseTouch();
+    harness::advance(400);
+    harness::frame(8);
+    CHECK_EQ(g_actions.clickB, 1);
+    CHECK_EQ(g_actions.clickA, 1);
 }

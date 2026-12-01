@@ -16,6 +16,15 @@ namespace touch {
 
 void read(bool &isPressed, int &x, int &y);
 
+#if defined(EEZ_PLATFORM_SIMULATOR) || defined(__EMSCRIPTEN__) || defined(EEZ_PLATFORM_CM5_RASPI)
+// A touch from elsewhere than the touch screen and the mouse, e.g. a remote
+// GUI, x and y as the mouse (window coordinates); any thread. read takes the
+// states in their order, one per read, so a press and its release are never
+// one read; a move replaces the move before it that is not read yet. While it
+// is pressed it comes before the mouse, the touch screen comes before it.
+void inject(bool pressed, int x, int y);
+#endif
+
 #if defined(EEZ_CUSTOM_TOUCH_MEASURE_CALLBACK)
 extern "C" void eez_custom_touch_measure_callback(int *x, int *y, int *pressed);
 #endif

@@ -14,6 +14,8 @@
 
 #if EEZ_OPTION_GUI
 
+#include <mutex>
+
 #include <eez/platform/touch.h>
 
 #include <eez/platform/simulator/events.h>
@@ -42,6 +44,59 @@ static bool g_touchWasPressed;
 static int g_lastPressedTouchX;
 static int g_lastPressedTouchY;
 #endif
+
+// the injected touch (inject): the states not read yet, the state read last
+// and if its release is not read yet
+struct InjectedState {
+    bool pressed;
+    int x;
+    int y;
+};
+static const int MAX_INJECTED_STATES = 16;
+static std::mutex g_injectedMutex;
+static InjectedState g_injectedStates[MAX_INJECTED_STATES];
+static int g_injectedFirst;
+static int g_numInjectedStates;
+static InjectedState g_injected;
+static bool g_injectedReleasePending;
+
+void inject(bool pressed, int x, int y) {
+    std::lock_guard<std::mutex> lock(g_injectedMutex);
+    if (g_numInjectedStates > 0) {
+        // the same pressed state as the last one not read: only the position
+        // changes; when full, the last one is replaced, the last state stays
+        InjectedState &last = g_injectedStates[(g_injectedFirst + g_numInjectedStates - 1) % MAX_INJECTED_STATES];
+        if (last.pressed == pressed || g_numInjectedStates == MAX_INJECTED_STATES) {
+            last = { pressed, x, y };
+            return;
+        }
+    }
+    g_injectedStates[(g_injectedFirst + g_numInjectedStates) % MAX_INJECTED_STATES] = { pressed, x, y };
+    g_numInjectedStates++;
+}
+
+// the injected touch while it is pressed and its release, false otherwise
+static bool readInjected(bool &isPressed, int &x, int &y) {
+    std::lock_guard<std::mutex> lock(g_injectedMutex);
+    if (g_numInjectedStates > 0) {
+        InjectedState state = g_injectedStates[g_injectedFirst];
+        g_injectedFirst = (g_injectedFirst + 1) % MAX_INJECTED_STATES;
+        g_numInjectedStates--;
+        if (g_injected.pressed && !state.pressed) {
+            g_injectedReleasePending = true;
+        }
+        g_injected = state;
+    }
+
+    if (!g_injected.pressed && !g_injectedReleasePending) {
+        return false;
+    }
+    g_injectedReleasePending = false;
+    isPressed = g_injected.pressed;
+    x = g_injected.x;
+    y = g_injected.y;
+    return true;
+}
 
 void read(bool &isPressed, int &x, int &y) {
     readEvents();
@@ -73,6 +128,11 @@ void read(bool &isPressed, int &x, int &y) {
         return;
     }
 #endif
+
+    // the injected touch, else the mouse
+    if (readInjected(isPressed, x, y)) {
+        return;
+    }
 
 #if OPTION_MOUSE
     if (mouse::isMouseEnabled()) {

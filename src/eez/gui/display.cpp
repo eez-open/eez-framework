@@ -2863,7 +2863,12 @@ static void syncBuffer() {
     if (!g_textureInitialized) {
         g_presentNeeded = true;
     }
+#endif
 
+    // for g_hooks.onDisplayFrame, after the frame is presented
+    bool frameChanged = g_presentNeeded;
+
+#if EEZ_USE_SDL && !defined(__EMSCRIPTEN__)
     // the frame is uploaded only when it changed, if that fails it is uploaded with the next frame
     if (g_presentNeeded) {
         if (SDL_UpdateTexture(g_texture, nullptr, g_syncedBuffer, DISPLAY_WIDTH * sizeof(uint32_t)) == 0) {
@@ -2888,6 +2893,8 @@ static void syncBuffer() {
         g_presentNeeded = false;
     }
 #endif
+
+    g_hooks.onDisplayFrame(g_syncedBuffer, frameChanged);
 
 #if !EEZ_EMSCRIPTEN_NO_THREADS
     waitForFrameInterval();
