@@ -41,7 +41,7 @@ void executeCallAction(FlowState *flowState, unsigned componentIndex, int flowIn
 
 		int nativeActionIndex = flowIndex - flowState->assets->flowDefinition->flows.count;
 		if (!(flowState->assets->external && executeExternalNativeActionHook &&
-		      executeExternalNativeActionHook(flowState, nativeActionIndex))) {
+		      executeExternalNativeActionHook(flowState, nativeActionIndex, inputValue))) {
 			executeActionFunction(nativeActionIndex);
 		}
 

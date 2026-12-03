@@ -76,9 +76,11 @@ extern void (*setModuleFieldHook)(uint32_t moduleFieldId, const Value &sourceVal
 // A native action of external assets (e.g. the GUI of a BB3+ script, whose
 // script serves its native actions), called by a widget or a CallAction
 // component of their flows. nativeActionIndex: the index among the native
-// actions of the assets. Returns false if the host doesn't run it (then the
-// action of the main assets with that index runs, as for the main assets).
-extern bool (*executeExternalNativeActionHook)(FlowState *flowState, int nativeActionIndex);
+// actions of the assets. inputValue: the event of the widget (e.g. the click
+// event with the index of the list element), undefined from a CallAction.
+// Returns false if the host doesn't run it (then the action of the main
+// assets with that index runs, as for the main assets).
+extern bool (*executeExternalNativeActionHook)(FlowState *flowState, int nativeActionIndex, const Value &inputValue);
 
 // YT history of a DIB field (YTChart widget traces): copies the count values
 // that end before endPosition (YT_HISTORY_NEWEST - up to the newest value) to

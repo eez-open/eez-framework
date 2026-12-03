@@ -219,7 +219,7 @@ void (*logInfoHook)(FlowState *flowState, unsigned componentIndex, const char *m
 
 Value (*getModuleFieldHook)(uint32_t moduleFieldId) = nullptr;
 void (*setModuleFieldHook)(uint32_t moduleFieldId, const Value &sourceValue) = nullptr;
-bool (*executeExternalNativeActionHook)(FlowState *flowState, int nativeActionIndex) = nullptr;
+bool (*executeExternalNativeActionHook)(FlowState *flowState, int nativeActionIndex, const Value &inputValue) = nullptr;
 bool (*getModuleFieldYtHistoryHook)(uint32_t moduleFieldId, uint32_t endPosition, float *values, uint32_t count, uint32_t &position, float &period) = nullptr;
 
 
