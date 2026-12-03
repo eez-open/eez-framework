@@ -46,7 +46,10 @@ void executeErrorComponent(FlowState *flowState, unsigned componentIndex);
 void executeCatchErrorComponent(FlowState *flowState, unsigned componentIndex);
 void executeCounterComponent(FlowState *flowState, unsigned componentIndex);
 void executeLoopComponent(FlowState *flowState, unsigned componentIndex);
+#if !defined(EEZ_FOR_LVGL)
+// LVGL projects don't have ShowPage action
 void executeShowPageComponent(FlowState *flowState, unsigned componentIndex);
+#endif
 #if EEZ_OPTION_GUI
 void executeShowMessageBoxComponent(FlowState *flowState, unsigned componentIndex);
 void executeShowKeyboardComponent(FlowState *flowState, unsigned componentIndex);
@@ -104,7 +107,11 @@ static ExecuteComponentFunctionType g_executeComponentFunctions[] = {
 	executeCatchErrorComponent,
 	executeCounterComponent, // COMPONENT_TYPE_COUNTER_ACTION
 	executeLoopComponent,
+#if !defined(EEZ_FOR_LVGL)
 	executeShowPageComponent,
+#else
+	nullptr,
+#endif
 	nullptr, // COMPONENT_TYPE_SCPI_ACTION
 #if EEZ_OPTION_GUI
 	executeShowMessageBoxComponent,
