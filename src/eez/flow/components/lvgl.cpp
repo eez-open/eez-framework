@@ -1333,6 +1333,104 @@ ACTION_END
 
 ////////////////////////////////////////////////////////////////////////////////
 
+#if LV_USE_GIF
+
+static bool checkGifWidget(FlowState *flowState, unsigned componentIndex, lv_obj_t *obj, const char *actionName, const char *propertyName, uint32_t actionIndex) {
+    if (!obj || !lv_obj_check_type(obj, &lv_gif_class)) {
+        char message[128];
+        snprintf(message, sizeof(message), "Widget '%s' in '%s' action #%d is not a Gif widget", propertyName, actionName, (int)actionIndex + 1);
+        throwError(flowState, componentIndex, FlowError::Plain(message));
+        return false;
+    }
+    return true;
+}
+
+// LVGL 8 Gif actions use lv_gif_t members, so the object type is checked
+#define GIF_WIDGET_PROP(NAME) \
+    WIDGET_PROP(NAME) \
+    if (!checkGifWidget(flowState, componentIndex, NAME, actionName, #NAME, actionIndex)) { \
+        return false; \
+    }
+
+#else
+
+#define GIF_WIDGET_PROP(NAME) WIDGET_PROP(NAME)
+
+#endif
+
+ACTION_START(gifPause)
+    GIF_WIDGET_PROP(obj);
+#if LV_USE_GIF
+#if LVGL_VERSION_MAJOR >= 9
+    lv_gif_pause(obj);
+#else
+    lv_timer_pause(((lv_gif_t *)obj)->timer);
+#endif
+#else
+    EEZ_UNUSED(obj);
+#endif
+ACTION_END
+
+ACTION_START(gifResume)
+    GIF_WIDGET_PROP(obj);
+#if LV_USE_GIF
+#if LVGL_VERSION_MAJOR >= 9
+    lv_gif_resume(obj);
+#else
+    // the timer callback needs the decoder, which is not there if the GIF is not loaded
+    if (((lv_gif_t *)obj)->gif) {
+        lv_timer_resume(((lv_gif_t *)obj)->timer);
+    }
+#endif
+#else
+    EEZ_UNUSED(obj);
+#endif
+ACTION_END
+
+ACTION_START(gifRestart)
+    GIF_WIDGET_PROP(obj);
+    BOOL_PROP(repeatInfinite);
+    INT32_PROP(repeatCount);
+#if LV_USE_GIF
+    // the same in gifdec (LVGL 8.4 to 9.3) and AnimatedGIF (LVGL 9.4+): 0 is infinite, n plays the GIF n times
+    int32_t loopCount = repeatInfinite ? 0 : (repeatCount < 1 ? 1 : repeatCount);
+#if LVGL_VERSION_MAJOR >= 9
+    // lv_gif_restart changes the loop count, gifdec reads it again from the GIF file and
+    // since LVGL 9.4 it is set to -1 (play once)
+    lv_gif_restart(obj);
+    lv_gif_set_loop_count(obj, loopCount);
+#else
+    // lv_gif_restart of LVGL 8 doesn't check if the GIF is loaded and there is no lv_gif_set_loop_count
+    lv_gif_t *gif = (lv_gif_t *)obj;
+    if (gif->gif) {
+        lv_gif_restart(obj);
+        gif->gif->loop_count = loopCount;
+    }
+#endif
+#else
+    EEZ_UNUSED(obj);
+    EEZ_UNUSED(repeatInfinite);
+    EEZ_UNUSED(repeatCount);
+#endif
+ACTION_END
+
+ACTION_START(gifSetSrc)
+    GIF_WIDGET_PROP(obj);
+    STR_PROP(src);
+    const void *imgSrc = getLvglImageByNameHook(src);
+    if (!imgSrc) {
+        throwError(flowState, componentIndex, FlowError::NotFoundInAction("Image", src, "gifSetSrc", actionIndex));
+        return false;
+    }
+#if LV_USE_GIF
+    lv_gif_set_src(obj, imgSrc);
+#else
+    EEZ_UNUSED(obj);
+#endif
+ACTION_END
+
+////////////////////////////////////////////////////////////////////////////////
+
 typedef bool (*ActionType)(FlowState *flowState, unsigned componentIndex, const ListOfAssetsPtr<Property> &properties, uint32_t actionIndex);
 
 static ActionType actions[] = {
@@ -1399,8 +1497,12 @@ static ActionType actions[] = {
     /* 60 */ &tabviewSetActiveTab,
     /* 61 */ &tabviewGetActiveTab,
     /* 62 */ &arcRotateObjToAngle,
-    /* 61 */ &objGetDisplayX,
-    /* 62 */ &objGetDisplayY
+    /* 63 */ &objGetDisplayX,
+    /* 64 */ &objGetDisplayY,
+    /* 65 */ &gifPause,
+    /* 66 */ &gifResume,
+    /* 67 */ &gifRestart,
+    /* 68 */ &gifSetSrc
 };
 
 ////////////////////////////////////////////////////////////////////////////////
