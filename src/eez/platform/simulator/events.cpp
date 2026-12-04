@@ -16,6 +16,8 @@
 
 #include <math.h>
 
+#include <mutex>
+
 #if EEZ_USE_SDL && !defined(__EMSCRIPTEN__)
 #include <SDL.h>
 #endif
@@ -38,27 +40,60 @@ int g_mouseX;
 int g_mouseY;
 bool g_mouseButton1IsPressed;
 
-static int g_simulatedTouchX;
-static int g_simulatedTouchY;
-static int g_simulatedTouchEndX;
-static int g_simulatedTouchEndY;
-static uint32_t g_simulatedTouchStart;
-static uint32_t g_simulatedTouchDuration;
-static volatile bool g_simulatedTouch;
+// The simulated touches: simulateDrag (any thread, e.g. the SCPI thread) puts
+// them in the queue, readEvents (the GUI thread) plays them one after the
+// other. The duration of a touch counts from the read that starts it, not from
+// simulateDrag: when the GUI thread reads the events late, the press is still
+// seen, it is pressed in that read and released in a later one.
+struct SimulatedTouch {
+    int x1;
+    int y1;
+    int x2;
+    int y2;
+    uint32_t durationMs;
+};
+
+static const int MAX_QUEUED_TOUCHES = 8;
+static std::mutex g_queuedTouchesMutex;
+static SimulatedTouch g_queuedTouches[MAX_QUEUED_TOUCHES];
+static int g_firstQueuedTouch;
+static int g_numQueuedTouches;
 
 void simulateTouch(int x, int y, uint32_t durationMs) {
     simulateDrag(x, y, x, y, durationMs);
 }
 
 void simulateDrag(int x1, int y1, int x2, int y2, uint32_t durationMs) {
-    g_simulatedTouchX = x1;
-    g_simulatedTouchY = y1;
-    g_simulatedTouchEndX = x2;
-    g_simulatedTouchEndY = y2;
-    g_simulatedTouchStart = millis();
-    g_simulatedTouchDuration = durationMs;
-    g_simulatedTouch = true;
+    std::lock_guard<std::mutex> lock(g_queuedTouchesMutex);
+    // when the queue is full, the last touch is replaced
+    if (g_numQueuedTouches < MAX_QUEUED_TOUCHES) {
+        g_numQueuedTouches++;
+    }
+    g_queuedTouches[(g_firstQueuedTouch + g_numQueuedTouches - 1) % MAX_QUEUED_TOUCHES] = { x1, y1, x2, y2, durationMs };
 }
+
+#if EEZ_USE_SDL && !defined(__EMSCRIPTEN__)
+
+// the touch being played (readEvents only)
+static SimulatedTouch g_simulatedTouch;
+static bool g_simulatedTouchActive;
+static uint32_t g_simulatedTouchStart;
+
+// the next touch of the queue, when the touch played before it is released
+static bool startQueuedTouch() {
+    std::lock_guard<std::mutex> lock(g_queuedTouchesMutex);
+    if (g_simulatedTouchActive || g_numQueuedTouches == 0) {
+        return false;
+    }
+    g_simulatedTouch = g_queuedTouches[g_firstQueuedTouch];
+    g_firstQueuedTouch = (g_firstQueuedTouch + 1) % MAX_QUEUED_TOUCHES;
+    g_numQueuedTouches--;
+    g_simulatedTouchActive = true;
+    g_simulatedTouchStart = millis();
+    return true;
+}
+
+#endif
 
 void readEvents() {
 #if EEZ_USE_SDL && !defined(__EMSCRIPTEN__)
@@ -101,16 +136,18 @@ void readEvents() {
 
     SDL_GetMouseState(&g_mouseX, &g_mouseY);
 
-    // simulated touch: pressed for the given duration (moving from the start
-    // to the end point), then released
-    if (g_simulatedTouch) {
+    // simulated touch: pressed for its duration from the read that starts it
+    // (moving from the start to the end point), then released
+    bool started = startQueuedTouch();
+    if (g_simulatedTouchActive) {
+        const SimulatedTouch &touch = g_simulatedTouch;
         uint32_t elapsed = millis() - g_simulatedTouchStart;
-        float t = g_simulatedTouchDuration > 0 && elapsed < g_simulatedTouchDuration ? (float)elapsed / g_simulatedTouchDuration : 1.0f;
-        g_mouseX = g_simulatedTouchX + (int)((g_simulatedTouchEndX - g_simulatedTouchX) * t);
-        g_mouseY = g_simulatedTouchY + (int)((g_simulatedTouchEndY - g_simulatedTouchY) * t);
-        g_mouseButton1IsPressed = elapsed < g_simulatedTouchDuration;
+        float t = touch.durationMs > 0 && elapsed < touch.durationMs ? (float)elapsed / touch.durationMs : 1.0f;
+        g_mouseX = touch.x1 + (int)((touch.x2 - touch.x1) * t);
+        g_mouseY = touch.y1 + (int)((touch.y2 - touch.y1) * t);
+        g_mouseButton1IsPressed = started || elapsed < touch.durationMs;
         if (!g_mouseButton1IsPressed) {
-            g_simulatedTouch = false;
+            g_simulatedTouchActive = false;
         }
     }
 

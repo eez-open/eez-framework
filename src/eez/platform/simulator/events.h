@@ -27,7 +27,10 @@ bool isMiddleButtonPressed();
 // touch at x, y pressed for durationMs (e.g. from a SCPI command for the GUI
 // tests)
 void simulateTouch(int x, int y, uint32_t durationMs);
-// touch moving from (x1, y1) to (x2, y2) during durationMs, e.g. a swipe
+// touch moving from (x1, y1) to (x2, y2) during durationMs, e.g. a swipe.
+// From any thread. The touches are played in their order, each one released
+// before the next one starts; the duration counts from the first read of the
+// events that sees the touch (readEvents, the GUI thread).
 void simulateDrag(int x1, int y1, int x2, int y2, uint32_t durationMs);
 
 } // namespace simulator

@@ -9,6 +9,7 @@
 #include "gui_test.h"
 
 #include <eez/platform/touch.h>
+#include <eez/platform/simulator/events.h>
 
 using namespace gui_test;
 
@@ -95,6 +96,29 @@ TEST("gui/event: a tap executes the action when another thread asks for a screen
     releaseTouch();
     harness::g_onTouchRead = nullptr;
     CHECK_EQ(g_actions.clickA, 1);
+}
+
+TEST("gui/event: a simulated tap executes the action also when the events are read after its duration") {
+    // the 150 ms count from the first read of the events: a GUI thread that
+    // reads them late still sees the press
+    showPageA();
+    std::thread thread([]() { platform::simulator::simulateTouch(A_BTN1_X, A_BTN1_Y, 150); });
+    thread.join();
+    harness::advance(500);
+    harness::frame(1);
+    CHECK(getFoundWidgetAtDown().widget != nullptr);
+    harness::frame(15);
+    CHECK_EQ(g_actions.clickA, 1);
+}
+
+TEST("gui/event: simulated taps sent at once are played one after the other") {
+    showPageA();
+    platform::simulator::simulateTouch(A_BTN1_X, A_BTN1_Y, 50);
+    platform::simulator::simulateTouch(A_BTN2_X, A_BTN2_Y, 50);
+    platform::simulator::simulateTouch(A_BTN1_X, A_BTN1_Y, 50);
+    harness::frame(30);
+    CHECK_EQ(g_actions.clickA, 2);
+    CHECK_EQ(g_actions.clickB, 1);
 }
 
 TEST("gui/event: release outside of the pressed button executes no action") {
