@@ -61,6 +61,9 @@ WidgetCursor &getFoundWidgetAtDown();
 void setFoundWidgetAtDown(WidgetCursor &widgetCursor);
 void clearFoundWidgetAtDown();
 bool isFocusWidget(const WidgetCursor &widgetCursor);
+// The next update of the screen frees the widget states and draws all the
+// widgets again. From any thread: the request of another thread goes to the
+// GUI thread as a message (GUI_QUEUE_MESSAGE_REFRESH_SCREEN).
 void refreshScreen();
 inline bool isPageInternal(int pageId) { return pageId > FIRST_INTERNAL_PAGE_ID; }
 

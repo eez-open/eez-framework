@@ -18,6 +18,7 @@
 #include <eez/core/os.h>
 
 #include <eez/gui/gui.h>
+#include <eez/gui/thread.h>
 #include <eez/gui/widgets/containers/app_view.h>
 
 namespace eez {
@@ -36,6 +37,16 @@ WidgetCursor g_widgetCursor;
 alignas(8) EXTRAM_DATA uint8_t tmp_GUI_STATE_BUFFER[GUI_STATE_BUFFER_SIZE];
 
 void refreshScreen() {
+	if (!isGuiThread()) {
+		// The GUI thread sets the flag between two frames. Set here, it could
+		// come in the middle of a frame, after the screen is updated and
+		// before the touch read in that frame is processed: the widgets are
+		// not enumerated while a refresh waits (enumRootWidget), so a touch
+		// down would find no widget.
+		sendMessageToGuiThread(GUI_QUEUE_MESSAGE_REFRESH_SCREEN);
+		return;
+	}
+
 	g_refreshScreen = true;
 }
 

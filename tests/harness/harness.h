@@ -50,6 +50,9 @@ uint32_t pixel(int x, int y);
 // touch screen state, read by the touch pipeline in the next frames
 void touch(int x, int y);
 void release();
+// called when the touch pipeline reads the touch screen: in a frame after the
+// screen is updated and before the touch is processed (nullptr: no call)
+extern void (*g_onTouchRead)();
 
 // keypad pages besides PAGE_ID_NUMERIC_KEYPAD: getActiveKeypad() returns the
 // active page if its id is registered (numeric: getActiveNumericKeypad() too)

@@ -4,6 +4,8 @@
  * (platform::touch::inject).
  */
 
+#include <thread>
+
 #include "gui_test.h"
 
 #include <eez/platform/touch.h>
@@ -76,6 +78,23 @@ TEST("gui/event: two taps on two buttons execute both actions") {
     tap(A_BTN1_X, A_BTN1_Y);
     CHECK_EQ(g_actions.clickA, 2);
     CHECK_EQ(g_actions.clickB, 1);
+}
+
+TEST("gui/event: a tap executes the action when another thread asks for a screen refresh in the frame of the touch") {
+    // The widgets are not enumerated while a refresh waits for the next update
+    // of the screen. The request of another thread comes in the middle of a
+    // frame, here in every frame when the touch is read: the GUI thread takes
+    // it between two frames, so the touch down finds the button.
+    showPageA();
+    harness::g_onTouchRead = []() {
+        std::thread thread([]() { refreshScreen(); });
+        thread.join();
+    };
+    press(A_BTN1_X, A_BTN1_Y);
+    CHECK(getFoundWidgetAtDown().widget != nullptr);
+    releaseTouch();
+    harness::g_onTouchRead = nullptr;
+    CHECK_EQ(g_actions.clickA, 1);
 }
 
 TEST("gui/event: release outside of the pressed button executes no action") {

@@ -196,6 +196,9 @@ static int g_touchY;
 static bool g_touchPressed;
 
 extern "C" void eez_custom_touch_measure_callback(int *x, int *y, int *pressed) {
+    if (harness::g_onTouchRead) {
+        harness::g_onTouchRead();
+    }
     *x = g_touchX;
     *y = g_touchY;
     *pressed = g_touchPressed ? 1 : 0;
@@ -205,6 +208,8 @@ extern "C" void eez_custom_touch_measure_callback(int *x, int *y, int *pressed) 
 }
 
 namespace harness {
+
+void (*g_onTouchRead)();
 
 void touch(int x, int y) {
     g_touchX = x;
