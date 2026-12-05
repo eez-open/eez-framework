@@ -581,6 +581,13 @@ const EnumItem *SelectFromEnumPage::getActiveSelectEnumDefinition() {
     return nullptr;
 }
 
+SelectFromEnumPage::EnumDefinitionFunc SelectFromEnumPage::getActiveSelectEnumDefinitionFunc() {
+    if (g_selectFromEnumPage.appContext && g_selectFromEnumPage.appContext->getActivePage() == &g_selectFromEnumPage) {
+        return g_selectFromEnumPage.enumDefinitionFunc;
+    }
+    return nullptr;
+}
+
 void SelectFromEnumPage::selectEnumItem() {
     g_selectFromEnumPage.doSelectEnumItem();
 }

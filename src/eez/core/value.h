@@ -41,13 +41,6 @@ namespace gui {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-struct EnumValue {
-    uint16_t enumValue;
-    uint16_t enumDefinition;
-};
-
-////////////////////////////////////////////////////////////////////////////////
-
 #define VALUE_OPTIONS_REF (1 << 0)
 #define VALUE_OPTIONS_PERSISTENT (1 << 1)
 
@@ -553,15 +546,8 @@ struct Value {
     //////////
 
 	int getInt() const {
-		if (type == VALUE_TYPE_ENUM) {
-			return enumValue.enumValue;
-		}
 		return int32Value;
 	}
-
-    const EnumValue &getEnum() const {
-        return enumValue;
-    }
 
     int16_t getScpiError() const {
         return int16Value;
@@ -709,8 +695,6 @@ struct Value {
 		void *pVoidValue;
 		Value *pValueValue;
 
-		EnumValue enumValue;
-
 		PairOfUint8Value pairOfUint8Value;
 		PairOfUint16Value pairOfUint16Value;
 		PairOfInt16Value pairOfInt16Value;
@@ -816,7 +800,6 @@ uint16_t getNumPagesFromValue(const Value &value);
 ////////////////////////////////////////////////////////////////////////////////
 
 Value MakeRangeValue(uint16_t from, uint16_t to);
-Value MakeEnumDefinitionValue(uint8_t enumValue, uint8_t enumDefinition);
 
 ////////////////////////////////////////////////////////////////////////////////
 

@@ -17,7 +17,9 @@ namespace gui {
 // style. With a label the widget is a row in the label style: its background
 // and border are those of the row, the label is at the left, the box at the
 // right inside the padding of the label style, in the box width (0: half of
-// the row). The whole widget opens the list.
+// the row). With an icon the widget is only the icon, in the widget style,
+// without the selected option and the arrow (e.g. a button of a status bar).
+// The whole widget opens the list.
 struct DropDownListWidget : public Widget {
 	int16_t options;
 	// the text left of the box (a flow expression, 0: none) and its style (0:
@@ -26,6 +28,9 @@ struct DropDownListWidget : public Widget {
 	int16_t label;
 	int16_t labelStyle;
 	int16_t boxWidth;
+	// the icon instead of the box (a flow expression, 0: none); the label is
+	// not drawn then
+	int16_t icon;
 };
 
 struct DropDownListWidgetState : public WidgetState {
@@ -33,6 +38,7 @@ struct DropDownListWidgetState : public WidgetState {
 	Value data;
 	Value options;
 	Value label;
+	Value icon;
 
 	bool updateState() override;
     void render() override;

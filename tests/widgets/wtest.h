@@ -160,6 +160,9 @@ struct Native {
     int clicks2 = 0;
     int counterArrGets = 0;
     int counterArrSize = 2;
+    // the DropDownList of w_ddl_sel: the selected index, the active page at its SET
+    int ddlSel = 0;
+    int ddlSetPageId = 0;
 };
 
 extern Native g_native;

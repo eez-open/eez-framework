@@ -168,6 +168,8 @@ private:
 
 class SelectFromEnumPage : public InternalPage {
 public:
+    typedef void (*EnumDefinitionFunc)(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value);
+
     static void pushSelectFromEnumPage(
         AppContext *appContext,
         const EnumItem *enumItems,
@@ -189,6 +191,8 @@ public:
     );
 
     static const EnumItem *getActiveSelectEnumDefinition();
+    // the function of the items, if the page is active and has one
+    static EnumDefinitionFunc getActiveSelectEnumDefinitionFunc();
     static void selectEnumItem();
     static void popSelectFromEnumPage();
 

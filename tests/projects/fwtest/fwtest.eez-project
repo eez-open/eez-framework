@@ -724,6 +724,13 @@
         "tags": "widgets",
         "type": "array:integer",
         "native": true
+      },
+      {
+        "objID": "9e227555-9660-5539-b7c9-1ad9daeef1ed",
+        "name": "w_ddl_sel",
+        "tags": "widgets",
+        "type": "integer",
+        "native": true
       }
     ],
     "structures": [
@@ -36839,6 +36846,33 @@
             "useStyle": "w_txt"
           },
           "data": "w_int",
+          "options": "w_a"
+        },
+        {
+          "type": "DropDownListWidget",
+          "objID": "938a398a-bb33-58d8-b4ba-d0816c8c769d",
+          "left": 10,
+          "top": 60,
+          "width": 60,
+          "height": 40,
+          "style": {
+            "useStyle": "w_txt"
+          },
+          "data": "w_int",
+          "options": "w_a",
+          "icon": "w_str"
+        },
+        {
+          "type": "DropDownListWidget",
+          "objID": "3e8f431c-4a32-504b-ac0f-4193a70fea60",
+          "left": 10,
+          "top": 110,
+          "width": 200,
+          "height": 40,
+          "style": {
+            "useStyle": "w_txt"
+          },
+          "data": "w_ddl_sel",
           "options": "w_a"
         }
       ],

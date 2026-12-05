@@ -43,7 +43,7 @@
     VALUE_TYPE(ERROR)                              /* 27 */ \
     VALUE_TYPE(RANGE)                              /* 28 */ \
     VALUE_TYPE(POINTER)                            /* 29 */ \
-    VALUE_TYPE(ENUM)                               /* 30 */ \
+    VALUE_TYPE(RESERVED)                           /* 30, not used: the numbers are those of EEZ Studio */ \
     VALUE_TYPE(IP_ADDRESS)                         /* 31 */ \
     VALUE_TYPE(TIME_ZONE)                          /* 32 */ \
     VALUE_TYPE(YT_DATA_GET_VALUE_FUNCTION_POINTER) /* 33 */ \

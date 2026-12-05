@@ -125,6 +125,7 @@ export const GLOBALS = [
     variable("w_rol", "integer", null, { native: true }),
     variable("w_probe", "any", null, { native: true }),
     variable("w_counter_arr", "array:integer", null, { native: true }),
+    variable("w_ddl_sel", "integer", null, { native: true }),
 ];
 
 export const ACTIONS = ["w_on_click", "w_on_click2"].map(name => nativeAction(name));
@@ -508,6 +509,10 @@ PAGES.push(addPage("w_switch", [
 // DropDownList
 PAGES.push(addPage("w_ddl", [
     w("DropDownListWidget", "ddl", 10, 10, 200, 40, "w_txt", { data: "w_int", options: "w_a" }),
+    // only the icon (w_str), without the selected option and the arrow
+    w("DropDownListWidget", "ddl/icon", 10, 60, 60, 40, "w_txt", { data: "w_int", options: "w_a", icon: "w_str" }),
+    // native data, its SET records the active page
+    w("DropDownListWidget", "ddl/native", 10, 110, 200, 40, "w_txt", { data: "w_ddl_sel", options: "w_a" }),
 ]));
 
 // QRCode

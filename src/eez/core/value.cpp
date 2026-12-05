@@ -802,50 +802,22 @@ static const char *POINTER_value_type_name(const Value &value) {
     return "internal";
 }
 
-#if EEZ_OPTION_GUI
-using namespace gui;
-static bool compare_ENUM_value(const Value &a, const Value &b) {
-    return a.type == b.type && a.getEnum().enumDefinition == b.getEnum().enumDefinition &&
-           a.getEnum().enumValue == b.getEnum().enumValue;
-}
-
-static void ENUM_value_to_text(const Value &value, char *text, int count) {
-    const EnumItem *enumDefinition = g_enumDefinitions[value.getEnum().enumDefinition];
-    for (int i = 0; enumDefinition[i].menuLabel; ++i) {
-        if (value.getEnum().enumValue == enumDefinition[i].value) {
-            if (enumDefinition[i].widgetLabel) {
-                stringCopy(text, count, enumDefinition[i].widgetLabel);
-            } else {
-                stringCopy(text, count, enumDefinition[i].menuLabel);
-            }
-            break;
-        }
-    }
-}
-
-static const char *ENUM_value_type_name(const Value &value) {
-    return "internal";
-}
-#else
-
-static bool compare_ENUM_value(const Value &a, const Value &b) {
+static bool compare_RESERVED_value(const Value &a, const Value &b) {
     EEZ_UNUSED(a);
     EEZ_UNUSED(b);
     return false;
 }
 
-static void ENUM_value_to_text(const Value &value, char *text, int count) {
+static void RESERVED_value_to_text(const Value &value, char *text, int count) {
     EEZ_UNUSED(value);
     EEZ_UNUSED(count);
     *text = 0;
 }
 
-static const char *ENUM_value_type_name(const Value &value) {
+static const char *RESERVED_value_type_name(const Value &value) {
     EEZ_UNUSED(value);
     return "internal";
 }
-
-#endif // EEZ_OPTION_GUI
 
 static bool compare_YT_DATA_GET_VALUE_FUNCTION_POINTER_value(const Value &a, const Value &b) {
     return a.type == b.type && a.getUInt32() == b.getUInt32();
@@ -991,14 +963,6 @@ Value MakeRangeValue(uint16_t from, uint16_t to) {
     value.type = VALUE_TYPE_RANGE;
     value.pairOfUint16Value.first = from;
     value.pairOfUint16Value.second = to;
-    return value;
-}
-
-Value MakeEnumDefinitionValue(uint8_t enumValue, uint8_t enumDefinition) {
-    Value value;
-    value.type = VALUE_TYPE_ENUM;
-    value.enumValue.enumValue = enumValue;
-    value.enumValue.enumDefinition = enumDefinition;
     return value;
 }
 

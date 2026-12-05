@@ -54,6 +54,7 @@ bool DropDownListWidgetState::updateState() {
 		options = newOptions;
 	}
 	WIDGET_STATE(label, widget->label ? get(widgetCursor, widget->label) : Value());
+	WIDGET_STATE(icon, widget->icon ? get(widgetCursor, widget->icon) : Value());
 
     WIDGET_STATE_END()
 }
@@ -68,6 +69,16 @@ void DropDownListWidgetState::render() {
     int y1 = widgetCursor.y;
     int x2 = widgetCursor.x + widgetCursor.w - 1;
     int y2 = widgetCursor.y + widgetCursor.h - 1;
+
+    // only the icon, as a Text widget draws its text
+    if (widget->icon) {
+        char iconText[64] = { 0 };
+        if (icon.getType() != VALUE_TYPE_UNDEFINED) {
+            icon.toText(iconText, sizeof(iconText));
+        }
+        drawText(iconText, -1, x1, y1, widgetCursor.w, widgetCursor.h, style, stateStyle.active);
+        return;
+    }
 
     // a row in the label style: the label at the left, the box at the right
     // inside the padding of the label style
@@ -177,11 +188,13 @@ static void enumDefinitionFunc(DataOperationEnum operation, const WidgetCursor &
 	}
 }
 
+// The list is closed before the data is set: a page that the data handler or
+// the action opens (e.g. an error message) stays open.
 static void onSet(uint16_t value) {
     int intValue = (int)value;
 	auto widget = (const DropDownListWidget *)g_dropDownListWidgetCursor.widget;
-	set(g_dropDownListWidgetCursor, widget->data, intValue);
 	g_dropDownListWidgetCursor.appContext->popPage();
+	set(g_dropDownListWidgetCursor, widget->data, intValue);
     executeAction(g_dropDownListWidgetCursor, widget->action, &intValue);
 }
 

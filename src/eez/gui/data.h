@@ -43,8 +43,6 @@ struct EnumItem {
     const char *widgetLabel;
 };
 
-extern const EnumItem *g_enumDefinitions[];
-
 const char *getWidgetLabel(EnumItem *enumDefinition, uint16_t value);
 
 extern WidgetCursor g_widgetCursor;

@@ -198,16 +198,11 @@ TEST("core/value: type predicates") {
     CHECK(Value(0, VALUE_TYPE_WIDGET).isWidget());
 }
 
-TEST("core/value: range and enum values") {
+TEST("core/value: range values") {
     Value range = MakeRangeValue(3, 7);
     CHECK_EQ(range.getType(), VALUE_TYPE_RANGE);
     CHECK_EQ((int)range.getRangeFrom(), 3);
     CHECK_EQ((int)range.getRangeTo(), 7);
-
-    Value e = MakeEnumDefinitionValue(2, 1);
-    CHECK_EQ(e.getType(), VALUE_TYPE_ENUM);
-    CHECK_EQ(e.getInt(), 2);
-    CHECK_EQ((int)e.getEnum().enumDefinition, 1);
 }
 
 TEST("core/value: page index and count from a pair of uint16") {

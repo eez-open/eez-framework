@@ -44,6 +44,10 @@ const int SL[] = { 10, 100, 300, 40 };
 
 // w_ddl
 const int DL[] = { 10, 10, 200, 40 };
+// only the icon (w_str)
+const int DL_ICON[] = { 10, 60, 60, 40 };
+// native data (w_ddl_sel)
+const int DL_NAT[] = { 10, 110, 200, 40 };
 
 // w_check: check boxes and radio buttons (white on black, left aligned)
 const int CB[] = { 10, 10, 200, 40 };
@@ -555,6 +559,39 @@ TEST("widgets/ddl: a tap opens the options, a tap on an option selects it") {
     tapPopupItem(2);
     CHECK_EQ(harness::appContext()->getActivePageId(), (int)PAGE_ID_W_DDL);
     CHECK_EQ(get(V_INT).getInt(), 2);
+}
+
+TEST("widgets/ddl: with an icon only the icon is drawn, a tap opens the options") {
+    set(V_A, stringArray({ "one", "two", "three" }));
+    set(V_INT, intValue(1));
+    set(V_STR, str(""));
+    show(PAGE_ID_W_DDL);
+    // neither the selected option nor the arrow
+    CHECK_EQ(count(RECT(DL_ICON), YELLOW), 0);
+    set(V_STR, str("X"));
+    harness::frame();
+    CHECK(count(RECT(DL_ICON), YELLOW) > 0);
+    auto icon = block(RECT(DL_ICON));
+    // another selected option, the same icon
+    set(V_INT, intValue(2));
+    harness::frame();
+    CHECK_EQ(diffBlock(icon, RECT(DL_ICON)), 0);
+    tap(CENTER(DL_ICON));
+    CHECK_EQ(harness::appContext()->getActivePageId(), (int)INTERNAL_PAGE_ID_SELECT_FROM_ENUM);
+    tapPopupItem(0);
+    CHECK_EQ(harness::appContext()->getActivePageId(), (int)PAGE_ID_W_DDL);
+    CHECK_EQ(get(V_INT).getInt(), 0);
+}
+
+TEST("widgets/ddl: the options are closed before the data is set") {
+    // a page that the data handler or the action opens stays open
+    set(V_A, stringArray({ "one", "two", "three" }));
+    show(PAGE_ID_W_DDL);
+    tap(CENTER(DL_NAT));
+    REQUIRE(harness::appContext()->getActivePageId() == (int)INTERNAL_PAGE_ID_SELECT_FROM_ENUM);
+    tapPopupItem(1);
+    CHECK_EQ(g_native.ddlSel, 1);
+    CHECK_EQ(g_native.ddlSetPageId, (int)PAGE_ID_W_DDL);
 }
 
 TEST_BUG("widgets/ddl: the open options survive a restart of the flow", "W15@san") {

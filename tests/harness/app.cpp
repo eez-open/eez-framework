@@ -79,10 +79,6 @@ const int EEZ_COLOR_ID_BOOKMARK = COLOR_ID_BOOKMARK;
 const int EEZ_COLOR_ID_BACKDROP = COLOR_ID_BACKDROP;
 const int EEZ_FONT_ID_SHADOW = FONT_ID_NONE;
 
-// native enums (ENUM values), none in the tests yet
-static const EnumItem g_noEnumItems[] = { { 0, nullptr, nullptr } };
-const EnumItem *g_enumDefinitions[] = { g_noEnumItems };
-
 class TestAppContext : public AppContext {
 public:
     TestAppContext() {

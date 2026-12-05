@@ -185,6 +185,15 @@ void data_w_counter_arr(DataOperationEnum operation, const WidgetCursor &, Value
     }
 }
 
+void data_w_ddl_sel(DataOperationEnum operation, const WidgetCursor &, Value &value) {
+    if (operation == DATA_OPERATION_GET) {
+        value = Value(g_native.ddlSel, VALUE_TYPE_INT32);
+    } else if (operation == DATA_OPERATION_SET) {
+        g_native.ddlSel = value.getInt();
+        g_native.ddlSetPageId = harness::appContext()->getActivePageId();
+    }
+}
+
 void action_w_on_click() {
     g_native.clicks++;
 }
