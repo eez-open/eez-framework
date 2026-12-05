@@ -3173,6 +3173,8 @@ EvalOperation g_evalOperations[] = {
     /* 97 */ do_OPERATION_TYPE_BB3_MODULE_CHECK_INDEX,
 };
 
+const size_t g_numEvalOperations = sizeof(g_evalOperations) / sizeof(g_evalOperations[0]);
+
 } // namespace flow
 } // namespace eez
 
