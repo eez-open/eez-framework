@@ -197,7 +197,8 @@ TEST("gui/app_context: a page pushed over the async operation page replaces it")
     CHECK(!app()->isPageOnStack(PAGE_ID_ASYNC_OPERATION_IN_PROGRESS));
 }
 
-TEST_BUG("gui/app_context: a toast pushed over the async operation page doesn't remove it", "G12") {
+TEST("gui/app_context: a toast pushed over the async operation page doesn't remove it") {
+    // the toast goes above it (G12: it replaced it)
     app()->pushPage(PAGE_ID_ASYNC_OPERATION_IN_PROGRESS);
     app()->errorMessage("error event");
     CHECK(app()->isPageOnStack(PAGE_ID_ASYNC_OPERATION_IN_PROGRESS));
@@ -250,9 +251,10 @@ TEST("gui/app_context: getPageRect of a toast is the toast rect") {
     CHECK_EQ(h, toast->height);
 }
 
-TEST_BUG("gui/app_context: getPageRect of a toast is the toast rect when the app context is not at 0, 0", "G16") {
+TEST("gui/app_context: getPageRect of a toast is the toast rect when the app context is not at 0, 0") {
     // e.g. the device app context inside the simulator front panel; the frame
-    // rendering sets the rect from the AppView, so no frame runs here
+    // rendering sets the rect from the AppView, so no frame runs here (G16: the
+    // app context position was added to the toast position, which has it)
     app()->rect.x = 100;
     app()->rect.y = 50;
     app()->infoMessage("info");
@@ -293,9 +295,9 @@ TEST("gui/app_context: a page under a full screen page is not drawn") {
     CHECK_EQ(harness::pixel(60, 85) & 0xFFFFFF, 0u);
 }
 
-TEST_BUG("gui/app_context: a page whose assets are gone is not rendered", "G16") {
+TEST("gui/app_context: a page whose assets are gone is not rendered") {
     // BB3+: external (module) page whose assets were unloaded, the hook
-    // resolves it to no assets
+    // resolves it to no assets (G16: its page asset, nullptr, was read)
     g_hooks.resolveExternalPage = [](int pageId, Assets **assets) -> int {
         *assets = nullptr;
         return 0;
@@ -303,6 +305,8 @@ TEST_BUG("gui/app_context: a page whose assets are gone is not rendered", "G16")
     app()->pushPage(-1);
     harness::frame(2);
     CHECK_EQ(activePageId(), -1);
+    // it covers nothing: the main page box (10, 60, 100x50) is drawn
+    CHECK((harness::pixel(60, 85) & 0xFFFFFF) != 0u);
 }
 
 // the 4x4 pixels in the corners of the box

@@ -67,7 +67,10 @@ void ProgressWidgetState::render() {
         float fmax = max.toFloat();
         float value = data.toFloat();
         percentFrom = 0;
-        percentTo = (value - fmin) * 100.0f / (fmax - fmin);
+        // limited before the conversion to int: a value far outside of the
+        // range doesn't fit in an int, NaN is 0
+        float percent = (value - fmin) * 100.0f / (fmax - fmin);
+        percentTo = percent >= 100.0f ? 100 : percent > 0.0f ? (int)percent : 0;
     } else {
         if (data.getType() == VALUE_TYPE_RANGE) {
             percentFrom = data.getRangeFrom();

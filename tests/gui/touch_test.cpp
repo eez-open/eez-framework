@@ -430,8 +430,7 @@ TEST("gui/app_context: a tap outside of a popup doesn't click the widget below i
 }
 
 TEST("gui/app_context: a tap inside of a popup, not on a widget, doesn't close it") {
-    // onPageTouch checks the popup rect for every event type (G11), the release
-    // is at the position of the touch, inside of the popup
+    // a page is closed only at touch down
     showPageA();
     app()->pushPage(PAGE_ID_GUI_POPUP);
     harness::frame(2);
@@ -459,7 +458,9 @@ TEST("gui/app_context: a tap outside of a page without the close flag doesn't cl
     CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_DIALOG);
 }
 
-TEST_BUG("gui/app_context: a tap outside of two stacked popups closes only the top one", "G11") {
+TEST("gui/app_context: a tap outside of two stacked popups closes only the top one") {
+    // a page is closed only at touch down (G11: the move after it closed the
+    // popup below)
     showPageA();
     app()->pushPage(PAGE_ID_GUI_POPUP);
     app()->pushPage(PAGE_ID_GUI_POPUP2);
@@ -469,11 +470,12 @@ TEST_BUG("gui/app_context: a tap outside of two stacked popups closes only the t
     CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_POPUP);
 }
 
-TEST_BUG("gui/app_context: the action below a closed popup is executed when the app context allows it", "G11") {
+TEST("gui/app_context: the action below a closed popup is executed when the app context allows it") {
     // canExecuteActionWhenTouchedOutsideOfActivePage: the touch that closes
-    // the popup also goes to the widget under it
+    // the popup also goes to the widget under it, in the next frame, when the
+    // page below is drawn (G11: it was looked for at once and never found)
     harness::g_appContextOverrides.canExecuteActionWhenTouchedOutsideOfActivePage = [](int pageId, int action) {
-        return action == ACTION_ID_GUI_CLICK_A;
+        return pageId == PAGE_ID_GUI_POPUP && action == ACTION_ID_GUI_CLICK_A;
     };
     showPageA();
     app()->pushPage(PAGE_ID_GUI_POPUP);

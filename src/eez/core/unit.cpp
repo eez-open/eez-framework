@@ -35,12 +35,12 @@ const char *g_unitNames[] = {
     DEGREE_SYMBOL"C", // UNIT_CELSIUS
     "rpm", // UNIT_RPM
     "\u03A9", // UNIT_OHM
-    "K\u03A9", // UNIT_KOHM
+    "k\u03A9", // UNIT_KOHM
     "M\u03A9", // UNIT_MOHM
     "%", // UNIT_PERCENT
     "Hz", // UNIT_HERTZ
     "mHz", // UNIT_MILLI_HERTZ
-    "KHz", // UNIT_KHERTZ
+    "kHz", // UNIT_KHERTZ
     "MHz", // UNIT_MHERTZ
     "J", // UNIT_JOULE
     "F", // UNIT_FARAD

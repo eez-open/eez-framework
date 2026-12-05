@@ -71,10 +71,10 @@ void animateOpenCloseCallback(float t, VideoBuffer bufferOld, VideoBuffer buffer
 
         int dy = MAX(g_animationStateDstRect.y - g_animationStateSrcRect.y,
             g_animationStateSrcRect.y + g_animationStateSrcRect.h -
-            g_animationStateDstRect.y + g_animationStateDstRect.h);
+            (g_animationStateDstRect.y + g_animationStateDstRect.h));
 
         srcX1 = g_animationStateDstRect.x - dx;
-        srcY1 = g_animationStateDstRect.y - dx;
+        srcY1 = g_animationStateDstRect.y - dy;
         srcX2 = g_animationStateDstRect.x + g_animationStateDstRect.w + dx;
         srcY2 = g_animationStateDstRect.y + g_animationStateDstRect.h + dy;
 
@@ -129,7 +129,8 @@ void animateOpenCloseCallback(float t, VideoBuffer bufferOld, VideoBuffer buffer
     }
 
     bitBlt(bufferOld, bufferDst, 0, 0, getDisplayWidth() - 1, getDisplayHeight() - 1);
-    bitBlt(bufferNew, bufferDst, x1, y1, x2, y2);
+    // x2 and y2 are exclusive, bitBlt takes the last column and row
+    bitBlt(bufferNew, bufferDst, x1, y1, x2 - 1, y2 - 1);
 }
 
 void animateOpenClose(const Rect &srcRect, const Rect &dstRect, bool direction) {
@@ -218,10 +219,12 @@ void animateRectsStep(float t, VideoBuffer bufferOld, VideoBuffer bufferNew, Vid
             }
 
             if (y + h > g_clipRect.y + g_clipRect.h) {
-                h -= (y + h) - (g_clipRect.y + g_clipRect.y);
+                h -= (y + h) - (g_clipRect.y + g_clipRect.h);
             }
 
-            fillRect(bufferDst, x, y, x + w - 1, y + h - 1);
+            if (w > 0 && h > 0) {
+                fillRect(bufferDst, x, y, x + w - 1, y + h - 1);
+            }
 
             setOpacity(savedOpacity);
         } else {
@@ -322,10 +325,12 @@ void animateRectsStep(float t, VideoBuffer bufferOld, VideoBuffer bufferNew, Vid
             }
 
             if (sy + sh > g_clipRect.y + g_clipRect.h) {
-                sy -= (sy + sh) - (g_clipRect.y + g_clipRect.h);
+                sh -= (sy + sh) - (g_clipRect.y + g_clipRect.h);
             }
 
-            bitBlt(buffer, bufferDst, sx, sy, sw, sh, dx, dy, opacity);
+            if (sw > 0 && sh > 0) {
+                bitBlt(buffer, bufferDst, sx, sy, sw, sh, dx, dy, opacity);
+            }
         }
     }
 }
@@ -342,7 +347,7 @@ void prepareRect(AppContext *appContext, Rect &rect) {
 void animateRects(AppContext *appContext, Buffer startBuffer, int numRects, float duration, const Rect *clipRect) {
     display::animate(startBuffer, animateRectsStep, duration);
 
-    g_numRects = numRects;
+    g_numRects = MIN(numRects, MAX_ANIM_RECTS);
 
     if (clipRect) {
         g_clipRect.x = clipRect->x;
@@ -357,7 +362,7 @@ void animateRects(AppContext *appContext, Buffer startBuffer, int numRects, floa
         g_clipRect.h = appContext->rect.h;
     }
 
-    for (int i = 0; i < numRects; i++) {
+    for (int i = 0; i < g_numRects; i++) {
         prepareRect(appContext, g_animRects[i].srcRect);
         prepareRect(appContext, g_animRects[i].dstRect);
     }

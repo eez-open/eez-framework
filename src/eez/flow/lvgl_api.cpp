@@ -302,7 +302,8 @@ void eez_flow_delete_screen_on_unload(int screenIndex) {
 
 // Called for a flow error that nothing catches (throwError has logged it) and
 // for an End component in a page flow. The flow keeps running.
-static void stopScript() {
+static void stopScript(eez::flow::FlowState *flowState) {
+    EEZ_UNUSED(flowState);
     LV_LOG_ERROR("EEZ-FLOW: uncaught error or End component, the flow keeps running");
 }
 

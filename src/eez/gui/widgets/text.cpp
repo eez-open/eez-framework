@@ -443,17 +443,15 @@ bool TextWidgetState::updateState() {
             refreshRate = getTextRefreshRate(widgetCursor, widget->data);
         }
 
-        bool refreshData = true;
+        // a change after a stable period is shown at once, the next one when
+        // the refresh rate has passed since the last shown change
         auto newData = getTextWidgetValue(widgetCursor, widget);
-        auto currentTime = millis();
-        if (hasPreviousState && data != newData) {
-            if (refreshRate != 0 && currentTime - dataRefreshLastTime < refreshRate) {
-                refreshData = false;
+        if (data != newData) {
+            auto currentTime = millis();
+            if (!hasPreviousState || refreshRate == 0 || currentTime - dataRefreshLastTime >= refreshRate) {
+                WIDGET_STATE(data, newData);
+                dataRefreshLastTime = currentTime;
             }
-        }
-        if (refreshData) {
-            WIDGET_STATE(data, newData);
-            dataRefreshLastTime = currentTime;
         }
     } else {
         WIDGET_STATE(data, 0);

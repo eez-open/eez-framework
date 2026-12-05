@@ -97,8 +97,15 @@ static bool g_touchIgnored;
 static bool g_lastTouchUpValid;
 static Event g_lastTouchUpEvent;
 
-// processTouchEvent is reentered when the page touched outside is closed
-static int g_processTouchEventDepth;
+// the touch down that closed the page touched outside of it, sent to the page
+// below in the next GUI tick (sendTouchDownBelowClosedPage)
+static bool g_closedPageTouchDownPending;
+static Event g_closedPageTouchDownEvent;
+static AppContext *g_closedPageAppContext;
+static int g_closedPageId;
+
+// the touch down sent again to the page below the closed page is not accidental
+static bool g_touchDownResent;
 
 // touch events read on the GUI thread, in their order (postTouchEvent): at most
 // one per frame from touch::tick in the display update, the room for more is
@@ -110,7 +117,6 @@ static int g_numPostedTouchEvents;
 ////////////////////////////////////////////////////////////////////////////////
 
 static void processTouchEvent(EventType type, Event &touchEvent);
-static void doProcessTouchEvent(Event &touchEvent);
 static bool isAccidentalTouchDown(const Event &touchEvent);
 static void onPageTouch(const WidgetCursor &foundWidget, Event &touchEvent);
 static void onWidgetDefaultTouch(const WidgetCursor &widgetCursor, Event &touchEvent);
@@ -154,7 +160,7 @@ void onTouchEvent(bool pressed, int x, int y, Event &lastEvent) {
 	}
 }
 
-static void doProcessTouchEvent(Event &touchEvent) {
+void processTouchEvent(Event &touchEvent) {
 	if (g_hooks.isEventHandlingDisabled()) {
 		return;
 	}
@@ -207,12 +213,6 @@ static void doProcessTouchEvent(Event &touchEvent) {
     }
 }
 
-void processTouchEvent(Event &touchEvent) {
-    g_processTouchEventDepth++;
-    doProcessTouchEvent(touchEvent);
-    g_processTouchEventDepth--;
-}
-
 static bool isPageChangedRecently(AppContext *appContext, uint32_t timeMs) {
     // also true if the page has changed after the touch has started
     return appContext && int32_t(timeMs - appContext->getShowPageTime()) < CONF_GUI_IGNORE_TOUCH_AFTER_PAGE_CHANGE_MS;
@@ -224,7 +224,7 @@ static bool isAccidentalTouchDown(const Event &touchEvent) {
     }
 
     // touch down sent again after the page touched outside is closed
-    if (g_processTouchEventDepth > 1) {
+    if (g_touchDownResent) {
         return false;
     }
 
@@ -393,10 +393,32 @@ static void processTouchEvent(EventType type, Event &touchEvent) {
 }
 
 void processPostponedTouchEvents() {
+    // before the touch up of a tap that closed the page, so the widget below
+    // gets it
+    if (g_closedPageTouchDownPending) {
+        g_closedPageTouchDownPending = false;
+        auto widgetCursor = findWidget(g_closedPageTouchDownEvent.x, g_closedPageTouchDownEvent.y, false);
+        if (widgetCursor.widget) {
+            auto action = getWidgetAction(widgetCursor);
+            if (action != EEZ_ACTION_ID_NONE && g_closedPageAppContext->canExecuteActionWhenTouchedOutsideOfActivePage(g_closedPageId, action)) {
+                g_touchDownResent = true;
+                processTouchEvent(EVENT_TYPE_TOUCH_DOWN, g_closedPageTouchDownEvent);
+                g_touchDownResent = false;
+            }
+        }
+    }
+
     if (g_touchUpPending) {
         g_touchUpPending = false;
         processTouchEvent(EVENT_TYPE_TOUCH_UP, g_pendingTouchUpEvent);
     }
+}
+
+void sendTouchDownBelowClosedPage(AppContext *appContext, int closedPageId, const Event &touchEvent) {
+    g_closedPageTouchDownPending = true;
+    g_closedPageTouchDownEvent = touchEvent;
+    g_closedPageAppContext = appContext;
+    g_closedPageId = closedPageId;
 }
 
 void postTouchEvent(const Event &touchEvent) {

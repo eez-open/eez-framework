@@ -144,15 +144,16 @@ TEST("core/value refs: a string asset copies into a STRING") {
     CHECK(copy == Value("asset text"));
 }
 
-TEST_BUG("core/value refs: a string asset copy has an unknown unit", "CK1") {
-    // operator= sets unit = 0 (UNIT_NONE) for STRING_ASSET, not UNIT_UNKNOWN
+TEST("core/value refs: a string asset copy has an unknown unit") {
+    // as any other string (CK1: the copy got unit 0, UNIT_NONE)
     StringAsset asset("a");
     Value copy = asset.value;
     CHECK_EQ(copy.getUnit(), UNIT_UNKNOWN);
 }
 
-TEST_BUG("core/value refs: assigning a string asset replaces dstValueType", "CK1") {
-    // operator= keeps the destination's old dstValueType for STRING_ASSET
+TEST("core/value refs: assigning a string asset replaces dstValueType") {
+    // as the assignment of any other value (CK1: the destination kept its old
+    // dstValueType)
     StringAsset asset("a");
     Value dst;
     dst.dstValueType = VALUE_TYPE_INT32;
@@ -482,22 +483,23 @@ TEST("core/value refs: typed array helpers store and read elements") {
     CHECK(!notArray);
 }
 
-TEST_BUG("core/value refs: ArrayOfFloat is a float array", "C12") {
+TEST("core/value refs: ArrayOfFloat is a float array") {
+    // (C12: the typed array helpers made integer arrays)
     ArrayOfFloat arr(1);
     CHECK_EQ(arr.value.getArray()->arrayType, (uint32_t)ARRAY_TYPE_FLOAT);
 }
 
-TEST_BUG("core/value refs: ArrayOfDouble is a double array", "C12") {
+TEST("core/value refs: ArrayOfDouble is a double array") {
     ArrayOfDouble arr(1);
     CHECK_EQ(arr.value.getArray()->arrayType, (uint32_t)ARRAY_TYPE_DOUBLE);
 }
 
-TEST_BUG("core/value refs: ArrayOfBoolean is a boolean array", "C12") {
+TEST("core/value refs: ArrayOfBoolean is a boolean array") {
     ArrayOfBoolean arr(1);
     CHECK_EQ(arr.value.getArray()->arrayType, (uint32_t)ARRAY_TYPE_BOOLEAN);
 }
 
-TEST_BUG("core/value refs: ArrayOfString is a string array", "C12") {
+TEST("core/value refs: ArrayOfString is a string array") {
     ArrayOfString arr(1);
     CHECK_EQ(arr.value.getArray()->arrayType, (uint32_t)ARRAY_TYPE_STRING);
 }

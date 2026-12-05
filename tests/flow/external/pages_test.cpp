@@ -154,8 +154,9 @@ TEST("external/pages: the page flow state stays after the page is closed") {
     CHECK_EQ(ext::getGlobal(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_OPENED).getInt(), 2);
 }
 
-TEST_BUG("external/pages: an external page of unloaded assets on the stack does not crash", "G16") {
-    // getPageAsset returns nullptr, updatePage reads page->flags
+TEST("external/pages: an external page of unloaded assets on the stack does not crash") {
+    // the page is not drawn (G16: getPageAsset returned nullptr, the page rect
+    // and updatePage read page->flags)
     Assets *assets = ext::setup();
     showModMain(assets);
     ext::forgetExternalAssets(assets);
@@ -163,9 +164,9 @@ TEST_BUG("external/pages: an external page of unloaded assets on the stack does 
     CHECK(true);
 }
 
-TEST_BUG("external/pages: a negative page id with the default resolveExternalPage hook gives no page", "C14") {
-    // the default hook returns page 0 with the main assets, getPageAsset then
-    // reads pages[-1]: the Settings object before the list (800, 480) taken
-    // as an offset
+TEST("external/pages: a negative page id with the default resolveExternalPage hook gives no page") {
+    // the default hook returns page 0 with the main assets, an id out of the
+    // range of the pages (C14: getPageAsset read pages[-1], the Settings
+    // object before the list, 800 and 480 taken as an offset)
     CHECK(getPageAsset(-1) == nullptr);
 }

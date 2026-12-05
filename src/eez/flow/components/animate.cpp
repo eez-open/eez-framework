@@ -11,6 +11,7 @@
 #include <eez/conf-internal.h>
 
 #include <eez/core/os.h>
+#include <eez/core/util.h>
 
 #include <eez/flow/components.h>
 #include <eez/flow/flow_defs_v3.h>
@@ -61,9 +62,26 @@ void executeAnimateComponent(FlowState *flowState, unsigned componentIndex) {
         float to = toValue.toFloat();
         float speed = speedValue.toFloat();
 
+        if (isNaN(from)) {
+            throwError(flowState, componentIndex, FlowError::PropertyInvalid("Animate", "From"));
+            return;
+        }
+
+        if (isNaN(to)) {
+            throwError(flowState, componentIndex, FlowError::PropertyInvalid("Animate", "To"));
+            return;
+        }
+
+        // the position moves toward "to" at the speed: a negative speed would
+        // move it away and the animation would never end
+        if (isNaN(speed) || speed < 0) {
+            throwError(flowState, componentIndex, FlowError::PropertyInvalid("Animate", "Speed"));
+            return;
+        }
+
         if (speed == 0) {
             timelineFlowState->timelinePosition = to;
-            onFlowStateTimelineChanged(flowState);
+            onFlowStateTimelineChanged(timelineFlowState);
 
             propagateValueThroughSeqout(flowState, componentIndex);
         } else {
@@ -94,7 +112,7 @@ void executeAnimateComponent(FlowState *flowState, unsigned componentIndex) {
         }
 
         timelineFlowState->timelinePosition = currentTime;
-        onFlowStateTimelineChanged(flowState);
+        onFlowStateTimelineChanged(timelineFlowState);
 
         if (currentTime == state->endPosition) {
             deallocateComponentExecutionState(flowState, componentIndex);

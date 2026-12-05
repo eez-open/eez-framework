@@ -111,7 +111,7 @@ TEST("widgets/linechart: a plot lower than one y label is drawn") {
     CHECK_EQ(harness::appContext()->getActivePageId(), (int)PAGE_ID_W_LCHART_SMALL);
 }
 
-TEST_BUG("widgets/linechart: the legend is drawn also lower on the page", "W16") {
+TEST("widgets/linechart: the legend is drawn also lower on the page") {
     chartPoints();
     show(PAGE_ID_W_LCHART_LEGEND);
     harness::frame(3);
@@ -119,7 +119,7 @@ TEST_BUG("widgets/linechart: the legend is drawn also lower on the page", "W16")
     int top = count(LC_TOP[0] + 362, LC_TOP[1], 24, LC_TOP[3], RED);
     int low = count(LC_LOW[0] + 362, LC_LOW[1], 24, LC_LOW[3], RED);
     CHECK(top > 0);
-    // the legend y (absolute) is compared with the grid bottom (relative)
+    // (W16: the legend y, absolute, was compared with the grid bottom, relative)
     CHECK_EQ(low, top);
 }
 

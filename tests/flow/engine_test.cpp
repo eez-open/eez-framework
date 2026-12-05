@@ -10,6 +10,7 @@
 #include <eez/flow/components.h>
 #include <eez/flow/components/call_action.h>
 #include <eez/flow/expression.h>
+#include <eez/flow/operations.h>
 
 #include <string.h>
 
@@ -68,9 +69,6 @@ Component *patchEvalExpr() {
     }
     return nullptr;
 }
-
-// number of entries of g_evalOperations (flow/operations.cpp) today
-const uint16_t NUM_EVAL_OPERATIONS = 97;
 
 } // namespace
 
@@ -223,12 +221,14 @@ TEST("flow/components: registerComponent ignores a type past the table") {
     CHECK(true);
 }
 
-TEST_BUG("flow/expression: an operation index past the table is an evaluation error", "F13") {
+TEST("flow/expression: an operation index past the table is an evaluation error") {
+    // the evaluator checks the operation index and the indexes of the
+    // constants, inputs, local variables and outputs (F13)
     auto evalExpr = patchEvalExpr();
     REQUIRE(evalExpr != nullptr);
     auto instruction = findOperationInstruction(evalExpr->properties[0]->evalInstructions);
     REQUIRE(instruction != nullptr);
-    uint16_t patched = EXPR_EVAL_INSTRUCTION_TYPE_OPERATION | NUM_EVAL_OPERATIONS;
+    uint16_t patched = EXPR_EVAL_INSTRUCTION_TYPE_OPERATION | g_numEvalOperations;
     instruction[0] = patched & 0xFF;
     instruction[1] = patched >> 8;
     runPage(PAGE_ID_FLOW_PATCH);
@@ -257,12 +257,13 @@ void waitingComponent(FlowState *flowState, unsigned componentIndex) {
 
 } // namespace
 
-TEST_BUG("flow/components: a custom component state the engine did not count is not uncounted", "F7") {
-    // the error of the action is caught by the page: the tick frees the state of
-    // the waiting component and decrements the ref counters, which were never
-    // incremented for it (TRACK_REF_COUNTER_FOR_COMPONENT_STATE counts every
-    // type not on its exclusion list); the counter of the action wraps and it
-    // is never freed
+TEST("flow/components: a custom component state the engine did not count is not uncounted") {
+    // the error of the action is caught by the page: the tick frees the state
+    // of the waiting component, deallocateComponentExecutionState uncounts
+    // only a state that allocateComponentExecutionState counted (F7: it
+    // decremented the ref counters of every type not on the exclusion list of
+    // TRACK_REF_COUNTER_FOR_COMPONENT_STATE, the counter of the action wrapped
+    // and it was never freed)
     auto pageFlow = g_mainAssets->flowDefinition->flows[PAGE_ID_FLOW_CUSTOM_ERR - 1];
     int actionFlowIndex = -1;
     for (uint32_t i = 0; i < pageFlow->components.count; i++) {
@@ -363,8 +364,9 @@ TEST("flow/data: the float list of an array of numbers") {
     CHECK_NEAR(values[2], 4.25, 1e-6);
 }
 
-TEST_BUG("flow/data: the float list length is not more than the float list holds", "F16") {
-    // the list holds 256 floats, the length is the array size (300)
+TEST("flow/data: the float list length is not more than the float list holds") {
+    // the list holds 256 floats, the array has 300 (F16: the length was the
+    // array size)
     auto flowState = runPage(PAGE_ID_FLOW_FLOATLIST);
     auto widgetCursor = floatListCursor(flowState);
     REQUIRE(widgetCursor.widget != nullptr);
@@ -413,9 +415,9 @@ TEST("flow/data: a widget assigns its variable through dataOperation SET") {
     CHECK_EQ(read.getInt(), 1);
 }
 
-TEST_BUG("flow/data: a widget of a flow state in error does not assign its variable", "F17") {
+TEST("flow/data: a widget of a flow state in error does not assign its variable") {
     // BB3+ marks a flow that must not execute anything more with the error
-    // flag; dataOperation SET -> setValue -> assignValue ignores it
+    // flag (F17: dataOperation SET -> setValue -> assignValue ignored it)
     auto flowState = pageFlowState(PAGE_ID_FLOW_DROPDOWN);
     auto widgetCursor = dropDownCursor(flowState);
     REQUIRE(widgetCursor.widget != nullptr);

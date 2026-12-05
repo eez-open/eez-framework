@@ -101,9 +101,11 @@ extern "C" DMA2D_HandleTypeDef hdma2d_eval;
 #define COLOR_BLUE 0xFFFF0000
 #endif
 
-#define RGB565_COLOR_TO_R(C) (uint8_t(((C) >> 11) << 3))
-#define RGB565_COLOR_TO_G(C) (uint8_t((((C) >> 5) << 2) & 0xFF))
-#define RGB565_COLOR_TO_B(C) (uint8_t(((C) << 3) & 0xFF))
+// 8 bits of a channel of an RGB565 color: the bits of the channel, then its
+// high bits again, so the maximum is 255
+#define RGB565_COLOR_TO_R(C) (uint8_t((((C) >> 8) & 0xF8) | (((C) >> 13) & 0x07)))
+#define RGB565_COLOR_TO_G(C) (uint8_t((((C) >> 3) & 0xFC) | (((C) >> 9) & 0x03)))
+#define RGB565_COLOR_TO_B(C) (uint8_t((((C) << 3) & 0xF8) | (((C) >> 2) & 0x07)))
 
 #if DISPLAY_BPP == 16
 // C: rrrrrggggggbbbbb
@@ -440,7 +442,7 @@ static uint32_t color16to32(uint16_t color, uint8_t opacity = 255) {
 #if DISPLAY_BPP == 16
 static uint16_t color32to16(uint32_t color) {
     auto pcolor = (uint8_t *)&color;
-    return RGB_TO_COLOR(pcolor[0], pcolor[1], pcolor[1]);
+    return RGB_TO_COLOR(pcolor[0], pcolor[1], pcolor[2]);
 }
 #endif
 
@@ -1755,19 +1757,13 @@ void drawFocusFrame(int x, int y, int w, int h) {
 ////////////////////////////////////////////////////////////////////////////////////////////////
 
 // The target of the antialiased drawing (raster.h): the render buffer inside
-// the clip rectangle and the optional clip rectangle (clip_x1 != -1).
+// the clip rectangle and the optional clip rectangle.
 struct RenderBufferTarget : raster::Target {
-    RenderBufferTarget(int clip_x1 = -1, int clip_y1 = -1, int clip_x2 = -1, int clip_y2 = -1) {
-        clipX1 = g_clipRect.x1;
-        clipY1 = g_clipRect.y1;
-        clipX2 = g_clipRect.x2;
-        clipY2 = g_clipRect.y2;
-        if (clip_x1 != -1) {
-            clipX1 = MAX(clipX1, clip_x1);
-            clipY1 = MAX(clipY1, clip_y1);
-            clipX2 = MIN(clipX2, clip_x2);
-            clipY2 = MIN(clipY2, clip_y2);
-        }
+    RenderBufferTarget(int clip_x1 = INT_MIN, int clip_y1 = INT_MIN, int clip_x2 = INT_MAX, int clip_y2 = INT_MAX) {
+        clipX1 = MAX(g_clipRect.x1, clip_x1);
+        clipY1 = MAX(g_clipRect.y1, clip_y1);
+        clipX2 = MIN(g_clipRect.x2, clip_x2);
+        clipY2 = MIN(g_clipRect.y2, clip_y2);
         startPixelsDraw();
     }
 
@@ -2116,10 +2112,7 @@ static const utf8_int32_t FONT_START_EXTERNAL_CHAR = 0xE002;
 
 // fontIndex as in getFontData: > 0 main assets font, < 0 external assets font
 static gui::font::Font getFontByIndex(int fontIndex, gui::font::Font &defaultFont) {
-    const gui::FontData *fontData = nullptr;
-    if (fontIndex < 0 || (g_mainAssets && fontIndex <= (int)g_mainAssets->fonts.count)) {
-        fontData = getFontData(fontIndex);
-    }
+    const gui::FontData *fontData = getFontData(fontIndex);
     return fontData ? gui::font::Font(fontData) : defaultFont;
 }
 

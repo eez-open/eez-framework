@@ -170,15 +170,16 @@ bool DropDownListWidgetState::hasOnTouch() {
     return true;
 }
 
+// The drop down list whose options are open and the options at the time they
+// were opened (the popup shows them, it doesn't evaluate the options of the
+// widget again).
 static WidgetCursor g_dropDownListWidgetCursor;
+static Value g_dropDownListOptions;
 
 static void enumDefinitionFunc(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value) {
-	auto widget = (const DropDownListWidget *)g_dropDownListWidgetCursor.widget;
-	auto options = get(g_dropDownListWidgetCursor, widget->options);
-
-	if (options.isArray()) {
-        auto array = options.getArray();
-		if (widgetCursor.cursor >= 0 && widgetCursor.cursor < (int)options.getArray()->arraySize) {
+	if (g_dropDownListOptions.isArray()) {
+        auto array = g_dropDownListOptions.getArray();
+		if (widgetCursor.cursor >= 0 && widgetCursor.cursor < (int)array->arraySize) {
 			if (operation == DATA_OPERATION_GET_LABEL) {
 				value = array->values[widgetCursor.cursor];
 			} else if (operation == DATA_OPERATION_GET_VALUE) {
@@ -188,14 +189,36 @@ static void enumDefinitionFunc(DataOperationEnum operation, const WidgetCursor &
 	}
 }
 
+static WidgetCursor g_foundDropDownList;
+
+static void findDropDownListStep() {
+	if (!g_foundDropDownList && g_widgetCursor == g_dropDownListWidgetCursor && g_widgetCursor.appContext == g_dropDownListWidgetCursor.appContext) {
+		g_foundDropDownList = g_widgetCursor;
+	}
+}
+
 // The list is closed before the data is set: a page that the data handler or
-// the action opens (e.g. an error message) stays open.
+// the action opens (e.g. an error message) stays open. The data is set and the
+// action is executed with the cursor of the drop down list as it is now: its
+// flow state from the time the options were opened can be freed (a restart of
+// the flow, e.g. after a flow error of a module). Nothing is set when the drop
+// down list is not shown anymore.
 static void onSet(uint16_t value) {
     int intValue = (int)value;
-	auto widget = (const DropDownListWidget *)g_dropDownListWidgetCursor.widget;
+
+	g_foundDropDownList = WidgetCursor();
+	forEachWidget(findDropDownListStep);
+	WidgetCursor widgetCursor = g_foundDropDownList;
+	g_foundDropDownList = WidgetCursor();
+
 	g_dropDownListWidgetCursor.appContext->popPage();
-	set(g_dropDownListWidgetCursor, widget->data, intValue);
-    executeAction(g_dropDownListWidgetCursor, widget->action, &intValue);
+	g_dropDownListOptions = Value();
+
+	if (widgetCursor) {
+		auto widget = (const DropDownListWidget *)widgetCursor.widget;
+		set(widgetCursor, widget->data, intValue);
+		executeAction(widgetCursor, widget->action, &intValue);
+	}
 }
 
 WidgetTouchKind DropDownListWidgetState::getTouchKind() {
@@ -205,6 +228,7 @@ WidgetTouchKind DropDownListWidgetState::getTouchKind() {
 void DropDownListWidgetState::onTouch(const WidgetCursor &widgetCursor, Event &touchEvent) {
 	if (touchEvent.type == EVENT_TYPE_TOUCH_UP) {
 		g_dropDownListWidgetCursor = widgetCursor;
+		g_dropDownListOptions = options;
         sound::playClick();
 		SelectFromEnumPage::pushSelectFromEnumPage(widgetCursor.appContext, enumDefinitionFunc, data.getInt(), nullptr, onSet, false, false);
 	}

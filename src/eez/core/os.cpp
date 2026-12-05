@@ -52,12 +52,19 @@ uint32_t millis() {
 #if defined(EEZ_PLATFORM_STM32)
 	return HAL_GetTick();
 #elif defined(__EMSCRIPTEN__)
-	// with threads it is the time since 1970, more than 32 bits: only the low
-	// 32 bits are taken (a conversion of the double to uint32_t would saturate)
-	return (uint32_t)(uint64_t)emscripten_get_now();
+	// from the first call (the start of the program), like the tick of a
+	// device from its boot: with threads the time is since 1970; the low 32
+	// bits of the difference (a conversion of the double to uint32_t would
+	// saturate)
+	static const double start = emscripten_get_now();
+	return (uint32_t)(uint64_t)(emscripten_get_now() - start);
 #elif defined(EEZ_PLATFORM_SIMULATOR) || defined(EEZ_PLATFORM_CM5_RASPI)
+	// from the first call (the start of the program), like the tick of a
+	// device from its boot: the epoch of the steady clock is the boot of the
+	// OS, so its low 32 bits wrap at any time while the program runs
     using namespace std::chrono;
-    return (uint32_t)duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+    static const steady_clock::time_point start = steady_clock::now();
+    return (uint32_t)duration_cast<milliseconds>(steady_clock::now() - start).count();
 #elif defined(EEZ_PLATFORM_ESP32)
 	return (unsigned long) (esp_timer_get_time() / 1000ULL);
 #elif defined(EEZ_PLATFORM_PICO)

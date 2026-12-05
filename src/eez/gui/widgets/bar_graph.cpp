@@ -32,8 +32,17 @@ namespace gui {
 #define BAR_GRAPH_ORIENTATION_MASK 0x0F
 #define BAR_GRAPH_DO_NOT_DISPLAY_VALUE (1 << 4)
 
+// the position of the value in the bar of d pixels: -1 below the bar (also
+// for NaN), d above it (also a value too large for an int)
 int calcValuePosInBarGraphWidget(Value &value, float min, float max, int d) {
-    return (int)roundf((value.toFloat() - min) * d / (max - min));
+    float p = roundf((value.toFloat() - min) * d / (max - min));
+    if (!(p >= 0.0f)) {
+        return -1;
+    }
+    if (p >= (float)d) {
+        return d;
+    }
+    return (int)p;
 }
 
 int calcValuePosInBarGraphWidgetWithClamp(Value &value, float min, float max, int d) {
@@ -84,18 +93,15 @@ bool BarGraphWidgetState::updateState() {
         WIDGET_STATE(line1Label, widget->line1Label ? get(widgetCursor, widget->line1Label) : Value());
     }
 
-    bool refreshTextData = true;
-    auto currentTime = millis();
-    if (!textData.isUndefinedOrNull() || textData != data) {
+    // the value text: a change after a stable period is shown at once, the next
+    // one when the refresh rate has passed since the last shown change
+    if (textData != data) {
+        auto currentTime = millis();
         uint32_t refreshRateMs = widgetCursor.flowState ? refreshRate.toInt32(nullptr) : getTextRefreshRate(widgetCursor, widget->data);
-        if (refreshRateMs != 0 && currentTime - textDataRefreshLastTime < refreshRateMs) {
-            refreshTextData = false;
+        if (!widgetCursor.hasPreviousState || refreshRateMs == 0 || currentTime - textDataRefreshLastTime >= refreshRateMs) {
+            WIDGET_STATE(textData, data);
+            textDataRefreshLastTime = currentTime;
         }
-    }
-
-    if (refreshTextData) {
-        WIDGET_STATE(textData, data);
-        textDataRefreshLastTime = currentTime;
     }
 
     WIDGET_STATE_END()
@@ -171,8 +177,10 @@ void BarGraphWidgetState::render() {
     uint16_t bg = backgroundColor;
     swapColorsIfActive(flags.active, fg, bg);
 
+    // the value is drawn in the text style, not without it (as in the track)
+    bool displayValue = !(widget->orientation & BAR_GRAPH_DO_NOT_DISPLAY_VALUE) && widget->textStyle;
     Style textStyle;
-    memcpy(&textStyle, widget->textStyle ? getStyle(widget->textStyle) : style, sizeof(Style));
+    memcpy(&textStyle, getStyle(widget->textStyle), sizeof(Style));
     if (style->color != color) {
         textStyle.color = fg;
     }
@@ -182,25 +190,23 @@ void BarGraphWidgetState::render() {
         char valueText[64];
         int pText = 0;
         int wText = 0;
-        if (!(widget->orientation & BAR_GRAPH_DO_NOT_DISPLAY_VALUE)) {
-            if (widget->textStyle) {
-                font::Font font = styleGetFont(&textStyle);
+        if (displayValue) {
+            font::Font font = styleGetFont(&textStyle);
 
-                textData.toText(valueText, sizeof(valueText));
-                wText = display::measureStr(valueText, -1, font, w);
+            textData.toText(valueText, sizeof(valueText));
+            wText = display::measureStr(valueText, -1, font, w);
 
-                int padding = textStyle.paddingLeft;
+            int padding = textStyle.paddingLeft;
+            wText += padding;
+
+            if (pValue + wText <= d) {
+                textStyle.backgroundColor = bg;
+                pText = pValue;
+            } else {
+                textStyle.color = textStyle.backgroundColor;
+                textStyle.backgroundColor = fg;
                 wText += padding;
-
-                if (pValue + wText <= d) {
-                    textStyle.backgroundColor = bg;
-                    pText = pValue;
-                } else {
-                    textStyle.color = textStyle.backgroundColor;
-                    textStyle.backgroundColor = fg;
-                    wText += padding;
-                    pText = MAX(pValue - wText, 0);
-                }
+                pText = MAX(pValue - wText, 0);
             }
         } else {
             pText = pValue;
@@ -213,7 +219,7 @@ void BarGraphWidgetState::render() {
                 display::fillRect(x, y, x + pText - 1, y + h - 1);
             }
 
-            if (!(widget->orientation & BAR_GRAPH_DO_NOT_DISPLAY_VALUE)) {
+            if (displayValue) {
                 drawText(valueText, -1, x + pText, y, wText, h, &textStyle);
             }
 
@@ -252,7 +258,7 @@ void BarGraphWidgetState::render() {
                 display::fillRect(x - (pText - 1), y, x, y + h - 1);
             }
 
-            if (!(widget->orientation & BAR_GRAPH_DO_NOT_DISPLAY_VALUE)) {
+            if (displayValue) {
                 drawText(valueText, -1, x - (pText + wText - 1), y, wText, h, &textStyle);
             }
 
@@ -295,7 +301,7 @@ void BarGraphWidgetState::render() {
         char valueText[64];
         int pText = 0;
         int hText = 0;
-        if (widget->textStyle) {
+        if (displayValue) {
             font::Font font = styleGetFont(&textStyle);
 
             textData.toText(valueText, sizeof(valueText));
@@ -313,6 +319,8 @@ void BarGraphWidgetState::render() {
                 hText += padding;
                 pText = MAX(pValue - hText, 0);
             }
+        } else {
+            pText = pValue;
         }
 
         if ((widget->orientation & BAR_GRAPH_ORIENTATION_MASK) == BAR_GRAPH_ORIENTATION_TOP_BOTTOM) {
@@ -322,7 +330,9 @@ void BarGraphWidgetState::render() {
                 display::fillRect(x, y, x + w - 1, y + pText - 1);
             }
 
-            drawText(valueText, -1, x, y + pText, w, hText, &textStyle);
+            if (displayValue) {
+                drawText(valueText, -1, x, y + pText, w, hText, &textStyle);
+            }
 
             // draw background, but do not draw over line 1 and line 2
             display::setColor(bg);
@@ -359,7 +369,9 @@ void BarGraphWidgetState::render() {
                 display::fillRect(x, y - (pText - 1), x + w - 1, y);
             }
 
-            drawText(valueText, -1, x, y - (pText + hText - 1), w, hText, &textStyle);
+            if (displayValue) {
+                drawText(valueText, -1, x, y - (pText + hText - 1), w, hText, &textStyle);
+            }
 
             // draw background, but do not draw over line 1 and line 2
             display::setColor(bg);

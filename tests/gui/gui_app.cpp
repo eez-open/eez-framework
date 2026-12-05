@@ -158,7 +158,7 @@ bool isPageFullyCovered(AppContext *appContext, int stackIndex) {
 }
 
 void getPageRect(AppContext *appContext, int pageId, const Page *page, int &x, int &y, int &w, int &h) {
-    void (AppContext::*f)(int, const Page *, int &, int &, int &, int &) = &AppContextAccess::getPageRect;
+    bool (AppContext::*f)(int, const Page *, int &, int &, int &, int &) = &AppContextAccess::getPageRect;
     (appContext->*f)(pageId, page, x, y, w, h);
 }
 

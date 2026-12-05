@@ -659,7 +659,8 @@ uint16_t SelectFromEnumPage::getValue(int i) {
 		WidgetCursor widgetCursor;
 		widgetCursor.cursor = i;
         enumDefinitionFunc(DATA_OPERATION_GET_VALUE, widgetCursor, value);
-        return value.getUInt8();
+        // the enum values are uint16_t, given as a uint8, uint16 or int value
+        return (uint16_t)value.toInt32();
     }
 
     return enumDefinition[i].value;

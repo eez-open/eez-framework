@@ -138,15 +138,42 @@ TEST("external/flow: after a restart the page flow state is new") {
     CHECK_EQ(result.getInt(), 7);
 }
 
-TEST_BUG("external/flow: after a restart the external global variables have their initial values", "F18") {
-    // the global variables of external assets live in the assets blob and
-    // start() does not initialize them (initGlobalVariables returns at once)
+TEST("external/flow: after a restart the external global variables have their initial values") {
+    // the global variables of external assets live in the assets memory, the
+    // end of the stop puts back the values they had at the start (F18: start()
+    // did not initialize them)
     Assets *assets = ext::setup();
     ext::setGlobal(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_COUNTER, Value(42, VALUE_TYPE_INT32));
     flow::stop(assets);
     harness::frame(2);
     flow::start(assets);
     CHECK_EQ(globalInt(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_COUNTER), 0);
+}
+
+TEST("external/flow: stop(assets) without flow states puts back the initial values at once") {
+    // the host can free the assets right after the stop (BB3+
+    // freeRetiredScriptAssets), the values the flows assigned are released
+    Assets *assets = ext::setup();
+    ext::setGlobal(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_COUNTER, Value(42, VALUE_TYPE_INT32));
+    flow::stop(assets);
+    CHECK_EQ(globalInt(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_COUNTER), 0);
+}
+
+TEST("external/flow: a restart before the next tick gets new flow states") {
+    // the flow states of the stop are freed in the next tick, they are not
+    // used again
+    Assets *assets = ext::setup();
+    showPage(assets, fwtest_ext::PAGE_ID_MOD_MAIN);
+    local(ext::topLevelFlowState(assets, MOD_MAIN_INDEX), MOD_LOCAL) = Value(99, VALUE_TYPE_INT32);
+    ext::setGlobal(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_COUNTER, Value(42, VALUE_TYPE_INT32));
+    flow::stop(assets);
+    CHECK_EQ(flow::start(assets), 1u);
+    CHECK_EQ(globalInt(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_COUNTER), 0);
+    harness::frame(2);
+    CHECK_EQ(ext::countFlowStates(assets, false), 1);
+    auto flowState = ext::topLevelFlowState(assets, MOD_MAIN_INDEX);
+    REQUIRE(flowState != nullptr);
+    CHECK_EQ(local(flowState, MOD_LOCAL).getInt(), 7);
 }
 
 TEST("external/flow: stop(nullptr) for unloaded script assets does not stop the main flow") {
@@ -184,9 +211,9 @@ TEST("external/flow: starting external assets does not restart a stopped engine"
     CHECK(flow::isFlowStopped());
 }
 
-TEST_BUG("external/flow: deletePageFlowState of a main page does not delete an external page flow state", "FK1") {
-    // deletePageFlowState ignores its assets argument and marks the first flow
-    // state with the page index (used only by the LVGL API)
+TEST("external/flow: deletePageFlowState of a main page does not delete an external page flow state") {
+    // (FK1: deletePageFlowState ignored its assets argument and marked the
+    // first flow state with the page index; used only by the LVGL API)
     Assets *assets = ext::setup();
     showPage(assets, fwtest_ext::PAGE_ID_MOD_MAIN);
     harness::appContext()->popPage();
@@ -227,12 +254,14 @@ TEST("external/flow: an error in an external action reaches onFlowErrorHook with
 }
 
 TEST("external/flow: an uncaught error in an external flow also calls stopScriptHook") {
-    // the framework calls stopScriptHook after every uncaught error, the BB3+
-    // ignores the call after an error of a module flow (src/bb3/flow/flow.cpp)
+    // the framework calls stopScriptHook after every uncaught error, with the
+    // flow state of the error: the host decides by its assets what stops (the
+    // BB3+ stops the app for the app assets, not for a module)
     Assets *assets = ext::setup();
     showPage(assets, fwtest_ext::PAGE_ID_MOD_MAIN);
     click(FAIL_X, FAIL_Y);
-    CHECK_EQ(harness::stopScriptCount(), 1);
+    REQUIRE(harness::stopScriptCount() == 1);
+    CHECK(harness::stopScriptAssets()[0] == assets);
 }
 
 TEST("external/flow: Catch Error of an external page catches the error of an external action") {
@@ -270,9 +299,10 @@ TEST("external/flow: setExternalFlowError drops the queued tasks of the external
     CHECK_EQ(globalInt(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_OPENED), 1);
 }
 
-TEST_BUG("external/flow: after setExternalFlowError a click does not run an external action", "F17") {
-    // executeFlowAction ignores the error flag of the page flow state: the
-    // action gets a new flow state without the flag
+TEST("external/flow: after setExternalFlowError a click does not run an external action") {
+    // executeFlowAction does nothing for a flow state in error, a child flow
+    // state of one is in error too (F17: the action got a new flow state
+    // without the flag)
     Assets *assets = ext::setup();
     showPage(assets, fwtest_ext::PAGE_ID_MOD_MAIN);
     ext::setExternalFlowError(assets);
@@ -280,10 +310,11 @@ TEST_BUG("external/flow: after setExternalFlowError a click does not run an exte
     CHECK_EQ(globalInt(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_COUNTER), 0);
 }
 
-TEST_BUG("external/flow: stop(assets) deletes the flow state of a shown external page", "NEW-external-2") {
-    // stop() sets deleteOnNextTick, but a frame renders (display::update)
-    // before the flow tick and getPageFlowState of the shown page clears the
-    // flag again: the old flow state stays (a new one has mod_local 7)
+TEST("external/flow: stop(assets) deletes the flow state of a shown external page") {
+    // getPageFlowState gives no flow state of stopped assets, until they are
+    // started again a new one has mod_local 7 (NEW-external-2: a frame
+    // rendered before the flow tick and getPageFlowState of the shown page
+    // cleared deleteOnNextTick again, the old flow state stayed)
     Assets *assets = ext::setup();
     showPage(assets, fwtest_ext::PAGE_ID_MOD_MAIN);
     local(ext::topLevelFlowState(assets, MOD_MAIN_INDEX), MOD_LOCAL) = Value(99, VALUE_TYPE_INT32);
@@ -324,9 +355,10 @@ TEST("external/flow: Flow.isPageActive in a main page that is not shown") {
     CHECK(!result.getBoolean());
 }
 
-TEST_BUG("external/flow: Flow.isPageActive in an active external page", "O14") {
-    // the operation looks for -(pageIndex + 1), the BB3+ pushes
-    // -(((i + 1) << 16) | pageId)
+TEST("external/flow: Flow.isPageActive in an active external page") {
+    // the page ids on the stack are resolved with resolveExternalPage (O14:
+    // the operation looked for -(pageIndex + 1), the BB3+ pushes
+    // -(((i + 1) << 16) | pageId))
     Assets *assets = ext::setup();
     showPage(assets, fwtest_ext::PAGE_ID_MOD_MAIN);
     Value result;
@@ -334,7 +366,9 @@ TEST_BUG("external/flow: Flow.isPageActive in an active external page", "O14") {
     CHECK(result.getBoolean());
 }
 
-TEST_BUG("external/flow: Flow.getBitmapIndex in an external flow finds an external bitmap", "O14") {
+TEST("external/flow: Flow.getBitmapIndex in an external flow finds an external bitmap") {
+    // its own bitmap has a negative id (O14: only the main bitmaps were
+    // searched)
     Assets *assets = ext::setup();
     showPage(assets, fwtest_ext::PAGE_ID_MOD_MAIN);
     Value result;
@@ -342,8 +376,12 @@ TEST_BUG("external/flow: Flow.getBitmapIndex in an external flow finds an extern
     CHECK(result.getInt() != 0);
 }
 
-TEST_BUG("external/flow: End in an external page flow does not stop the script", "O14") {
+TEST("external/flow: End in an external page flow calls stopScriptHook with the external flow state") {
+    // the host decides by the assets what stops: the BB3+ stops the app for
+    // an End in the flow of the app assets, not in the flow of a module (O14:
+    // the hook had no argument, the BB3+ could not tell them apart)
     Assets *assets = ext::setup();
     showPage(assets, fwtest_ext::PAGE_ID_MOD_END);
-    CHECK_EQ(harness::stopScriptCount(), 0);
+    REQUIRE(harness::stopScriptCount() == 1);
+    CHECK(harness::stopScriptAssets()[0] == assets);
 }

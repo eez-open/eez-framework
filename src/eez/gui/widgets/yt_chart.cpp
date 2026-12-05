@@ -131,12 +131,20 @@ static bool getTraceValues(const WidgetCursor &widgetCursor, const flow::YTChart
     return true;
 }
 
-// y of the value, INT_MIN if there is no value, can be outside the canvas
+// y of the value, INT_MIN if there is no value, can be outside the canvas: a
+// value far outside of it one pixel above or below it (it fits in an int, the
+// trace is clipped the same)
 static int getY(float value, float min, float max, int h) {
     if (isNaN(value) || !(max > min)) {
         return INT_MIN;
     }
-    return h - 1 - (int)roundf((h - 1) * (value - min) / (max - min));
+    float y = roundf((h - 1) * (value - min) / (max - min));
+    if (y < -1.0f) {
+        y = -1.0f;
+    } else if (y > (float)h) {
+        y = (float)h;
+    }
+    return h - 1 - (int)y;
 }
 
 // Column of a trace: the value and the line from the value in the previous

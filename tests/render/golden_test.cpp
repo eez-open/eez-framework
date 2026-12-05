@@ -206,17 +206,18 @@ TEST("render/golden: style opacity blends the background over what is below") {
 TEST("render/golden: 32 bpp bitmap alpha over the widget background") {
     render::showPage(PAGE_ID_RENDER_BITMAPS);
     // bitmap 4 (render_bmp32, 24 x 16) at (260, 20, 60, 40) on gray, centered
-    // at x 260 + (59 - 24) / 2 = 277, y 20 + (39 - 16) / 2 = 31: the transparent
+    // at x 260 + (60 - 24) / 2 = 278, y 20 + (40 - 16) / 2 = 32: the transparent
     // hole (8 .. 15, 10 .. 13) shows the gray background
-    CHECK_EQ(px(277 + 10, 31 + 11), rgb(0x80, 0x80, 0x80));
+    CHECK_EQ(px(278 + 10, 32 + 11), rgb(0x80, 0x80, 0x80));
     // opaque checkers
-    uint32_t c = px(277 + 1, 31 + 9);
+    uint32_t c = px(278 + 1, 32 + 9);
     CHECK(c == rgb(255, 0, 0) || c == rgb(0, 0, 255));
 }
 
-TEST_BUG("render/golden: a centered bitmap has equal margins", "DK2") {
-    // render_bm dk2: box (20, 240, 44, 36), bitmap 24 x 16: margins 10 and 10;
-    // drawBitmap centers with (x2 - x1) - width, one pixel to the left and up
+TEST("render/golden: a centered bitmap has equal margins") {
+    // render_bm dk2: box (20, 240, 44, 36), bitmap 24 x 16: margins 10 and 10
+    // (DK2: drawBitmap centered with (x2 - x1) - width, one pixel to the left
+    // and up)
     render::showPage(PAGE_ID_RENDER_BITMAPS);
     uint32_t gray = rgb(0x80, 0x80, 0x80);
     CHECK_EQ(px(29, 255), gray);

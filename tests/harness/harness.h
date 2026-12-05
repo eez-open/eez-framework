@@ -18,6 +18,7 @@
 
 namespace eez {
 struct Value;
+struct Assets;
 namespace gui {
 class AppContext;
 struct WidgetCursor;
@@ -80,6 +81,8 @@ struct FlowErrorRecord {
 };
 std::vector<FlowErrorRecord> &flowErrors();
 int stopScriptCount();
+// the assets of the flow state of every stopScriptHook call
+std::vector<eez::Assets *> &stopScriptAssets();
 std::vector<std::string> &logMessages();
 void clearFlowRecords();
 

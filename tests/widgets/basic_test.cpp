@@ -133,18 +133,19 @@ TEST("widgets/timeline: opacity at the end of the keyframe") {
     CHECK_EQ(countOther(RECT(TL_FADE), BLACK), 0);
 }
 
-TEST_BUG("widgets/timeline: opacity overshoot of the easing function is clamped", "W18") {
-    // easeOutBack(0.6) = 1.0994: opacity 1 + 1.0994 * (0 - 1) = -0.0994, which
-    // (uint8_t)roundf(255 * opacity) turns into 231 instead of 0
+TEST("widgets/timeline: opacity overshoot of the easing function is clamped") {
+    // easeOutBack(0.6) = 1.0994: opacity 1 + 1.0994 * (0 - 1) = -0.0994 is 0
+    // (W18: (uint8_t)roundf(255 * opacity) turned it into 231)
     setTimelinePosition(PAGE_ID_W_TIMELINE, 0.6f);
     show(PAGE_ID_W_TIMELINE);
     CHECK_EQ(countOther(RECT(TL_FADE), BLACK), 0);
 }
 
-TEST_BUG("widgets/timeline: a page with a timeline is drawn while the flow is stopped", "W18") {
+TEST("widgets/timeline: a page with a timeline is drawn while the flow is stopped") {
     show(PAGE_ID_W_TIMELINE);
     flow::stop();
-    // the flow stops in the next tick, then the page has no flow state
+    // the flow stops in the next tick, then the page has no flow state: the
+    // widgets are at the start of the timeline (W18: a null flow state was read)
     harness::frame(3);
     CHECK(flow::isFlowStopped());
     CHECK_EQ(harness::appContext()->getActivePageId(), (int)PAGE_ID_W_TIMELINE);
@@ -153,8 +154,9 @@ TEST_BUG("widgets/timeline: a page with a timeline is drawn while the flow is st
 ////////////////////////////////////////////////////////////////////////////////
 // widget type from the assets
 
-TEST_BUG("widgets/widget: a widget type unknown to the framework is ignored", "W17") {
-    // e.g. module assets built with a newer Studio
+TEST("widgets/widget: a widget type unknown to the framework is ignored") {
+    // e.g. module assets built with a newer Studio (W17: the tables of the
+    // widget types were read past their end)
     pageWidget(PAGE_ID_W_BADTYPE, 0)->type = 35;
     show(PAGE_ID_W_BADTYPE);
     CHECK_EQ(countOther(10, 10, 100, 50, BLACK), 0);

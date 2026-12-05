@@ -200,8 +200,9 @@ TEST("core/assets: decompressAssetsData with a wrong decompressed size") {
     ::free(buffer);
 }
 
-TEST_BUG("core/assets: decompressAssetsData checks the size before it reads the header", "C14@san") {
-    // 4 bytes (only the tag): the header is read past the end of the data
+TEST("core/assets: decompressAssetsData checks the size before it reads the header") {
+    // 4 bytes (only the tag) are rejected without reading the rest of the
+    // header (C14: it was read past the end of the data)
     uint8_t *data = (uint8_t *)malloc(4);
     memcpy(data, &HEADER_TAG_COMPRESSED, 4);
     uint32_t size = decompressedBufferSize();
@@ -212,7 +213,7 @@ TEST_BUG("core/assets: decompressAssetsData checks the size before it reads the 
     ::free(data);
 }
 
-TEST_BUG("core/assets: decompressAssetsData rejects data without the compressed tag", "C14") {
+TEST("core/assets: decompressAssetsData rejects data without the compressed tag") {
     uint8_t *data = assetsCopy();
     ((Header *)data)->tag = 0x12345678;
     uint32_t size = decompressedBufferSize();
@@ -366,8 +367,9 @@ TEST("core/assets: getPageAsset of an external page") {
     CHECK((const void *)getPageAsset(-1) == (const void *)str);
 }
 
-TEST_BUG("core/assets: getPageAsset of an external page index out of range", "C14@san") {
-    // the index the hook returns is not checked against the page count
+TEST("core/assets: getPageAsset of an external page index out of range") {
+    // the index the hook returns is checked against the page count (C14: it
+    // read past the pages)
     g_externalAssets = assetsWithOneItem(&Assets::pages);
     g_externalPageIndex = 2;
     g_hooks.resolveExternalPage = resolveExternalPage;
@@ -393,8 +395,8 @@ TEST("core/assets: getActionName of external assets") {
     CHECK_STR(getActionName(widgetCursor, -1), "name");
 }
 
-TEST_BUG("core/assets: getActionName of an action id out of range", "C14@san") {
-    // no bounds check: reads past the action names
+TEST("core/assets: getActionName of an action id out of range") {
+    // no name (C14: it read past the action names)
     WidgetCursor widgetCursor;
     widgetCursor.assets = assetsWithOneItem(&Assets::actionNames);
     const char *name = getActionName(widgetCursor, 2);

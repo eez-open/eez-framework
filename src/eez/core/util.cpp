@@ -94,8 +94,13 @@ void stringCopy(char *dst, size_t maxStrLength, const char *src) {
     dst[maxStrLength - 1] = 0;
 }
 
+// maxStrLength is the size of the buffer, as in stringCopy: the terminating 0
+// is in it
 void stringCopyLength(char *dst, size_t maxStrLength, const char *src, size_t length) {
-	size_t n = MIN(length, maxStrLength);
+	if (maxStrLength == 0) {
+		return;
+	}
+	size_t n = MIN(length, maxStrLength - 1);
 	strncpy(dst, src, n);
 	dst[n] = 0;
 }
@@ -154,6 +159,113 @@ void stringAppendDouble(char *str, size_t maxStrLength, double value, int numDec
     snprintf(str + n, maxStrLength - n, "%.*f", numDecimalPlaces, value);
 }
 
+// The fewest decimal digits of a positive number that read back as the same
+// number (as a float with isFloat): the digits without trailing zeros and the
+// decimal exponent of the first digit. 17 digits are enough for any double, 9
+// for any float.
+static void getShortestDigits(double value, bool isFloat, char *digits, int &numDigits, int &exponent) {
+    char buffer[32];
+    int maxPrecision = isFloat ? 9 : 17;
+    for (int precision = 1; ; precision++) {
+        // "d.ddde+xx", correctly rounded to the precision
+        snprintf(buffer, sizeof(buffer), "%.*e", precision - 1, value);
+        if (precision == maxPrecision) {
+            break;
+        }
+        if (isFloat ? strtof(buffer, nullptr) == (float)value : strtod(buffer, nullptr) == value) {
+            break;
+        }
+    }
+
+    const char *p = buffer;
+    numDigits = 0;
+    for (; *p && *p != 'e'; p++) {
+        if (*p != '.') {
+            digits[numDigits++] = *p;
+        }
+    }
+    exponent = *p == 'e' ? atoi(p + 1) : 0;
+
+    while (numDigits > 1 && digits[numDigits - 1] == '0') {
+        numDigits--;
+    }
+}
+
+// Number::toString of ECMAScript (radix 10) with the digits of getShortestDigits
+static void numberToString(double value, bool isFloat, char *text, size_t count) {
+    if (isNaN(value)) {
+        stringCopy(text, count, "NaN");
+        return;
+    }
+    if (isinf(value)) {
+        stringCopy(text, count, value < 0 ? "-Infinity" : "Infinity");
+        return;
+    }
+    if (value == 0) {
+        // also -0
+        stringCopy(text, count, "0");
+        return;
+    }
+
+    char result[40];
+    int i = 0;
+    if (value < 0) {
+        result[i++] = '-';
+        value = -value;
+    }
+
+    char digits[20];
+    int k;
+    int exponent;
+    getShortestDigits(value, isFloat, digits, k, exponent);
+
+    // the position of the decimal point after the first n digits
+    int n = exponent + 1;
+
+    if (k <= n && n <= 21) {
+        // an integer: the digits and n - k zeros
+        memcpy(result + i, digits, k);
+        i += k;
+        for (int j = k; j < n; j++) {
+            result[i++] = '0';
+        }
+    } else if (0 < n && n <= 21) {
+        memcpy(result + i, digits, n);
+        i += n;
+        result[i++] = '.';
+        memcpy(result + i, digits + n, k - n);
+        i += k - n;
+    } else if (-6 < n && n <= 0) {
+        // 0.000001 (n = -5) without an exponent
+        result[i++] = '0';
+        result[i++] = '.';
+        for (int j = n; j < 0; j++) {
+            result[i++] = '0';
+        }
+        memcpy(result + i, digits, k);
+        i += k;
+    } else {
+        result[i++] = digits[0];
+        if (k > 1) {
+            result[i++] = '.';
+            memcpy(result + i, digits + 1, k - 1);
+            i += k - 1;
+        }
+        i += snprintf(result + i, sizeof(result) - i, "e%c%d", n - 1 < 0 ? '-' : '+', abs(n - 1));
+    }
+    result[i] = 0;
+
+    stringCopy(text, count, result);
+}
+
+void doubleToString(double value, char *text, size_t count) {
+    numberToString(value, false, text, count);
+}
+
+void floatToString(float value, char *text, size_t count) {
+    numberToString(value, true, text, count);
+}
+
 void stringAppendVoltage(char *str, size_t maxStrLength, float value) {
     auto n = strlen(str);
     snprintf(str + n, maxStrLength - n, "%g V", value);
@@ -183,7 +295,7 @@ void stringAppendLoad(char *str, size_t maxStrLength, float value) {
     if (value < 1000) {
         snprintf(str + n, maxStrLength - n, "%g ohm", value);
     } else if (value < 1000000) {
-        snprintf(str + n, maxStrLength - n, "%g Kohm", value / 1000);
+        snprintf(str + n, maxStrLength - n, "%g kohm", value / 1000);
     } else {
         snprintf(str + n, maxStrLength - n, "%g Mohm", value / 1000000);
     }
@@ -403,7 +515,8 @@ bool parseIpAddress(const char *ipAddressStr, size_t ipAddressStrLength, uint32_
             return false;
         }
 
-        if ((i < 3 && *p++ != '.') || (i == 3 && p != q)) {
+        // the '.' after the part, also after three digits, only inside the length
+        if ((i < 3 && (p == q || *p++ != '.')) || (i == 3 && p != q)) {
             return false;
         }
 

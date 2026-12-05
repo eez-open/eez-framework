@@ -328,8 +328,18 @@ void ContainerWidgetState::enumChildren() {
                     widgetCursor.h = 0;
                 }
 
+                // the opacity at the position of the timeline of the child (its
+                // size is in the layout)
+                auto savedOpacity = widgetCursor.opacity;
+                if (widgetCursor.widget->timeline.count > 0) {
+                    Rect timelineRect;
+                    applyTimeline(widgetCursor, timelineRect);
+                }
+
                 g_layoutPlacedWidget = widgetCursor.widget;
                 enumWidget();
+
+                widgetCursor.opacity = savedOpacity;
             }
 
             g_layoutPlacedWidget = savedLayoutPlacedWidget;

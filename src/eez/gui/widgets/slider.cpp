@@ -21,6 +21,19 @@
 namespace eez {
 namespace gui {
 
+// the position of the value between min and max, 0 to 1 (0 for NaN, e.g. when
+// min is equal to max)
+static double getKnobRelativePosition(const Value &value, const Value &minValue, const Value &maxValue) {
+    double knobRelativePosition = (value.toDouble() - minValue.toDouble()) / (maxValue.toDouble() - minValue.toDouble());
+    if (!(knobRelativePosition > 0)) {
+        return 0;
+    }
+    if (knobRelativePosition > 1.0) {
+        return 1.0;
+    }
+    return knobRelativePosition;
+}
+
 bool SliderWidgetState::updateState() {
     WIDGET_STATE_START(SliderWidget);
 
@@ -49,9 +62,7 @@ void SliderWidgetState::render() {
 	auto barY = y + (h - barH) / 2;
 	auto barBorderRadius = barH / 2;
 
-    double knobRelativePosition = (value.toDouble() - minValue.toDouble()) / (maxValue.toDouble() - minValue.toDouble());
-    if (knobRelativePosition < 0) knobRelativePosition = 0;
-    else if (knobRelativePosition > 1.0f) knobRelativePosition = 1.0f;
+    double knobRelativePosition = getKnobRelativePosition(value, minValue, maxValue);
 
 	int knobPosition = (int)round(barX + knobRelativePosition * (barW - 1));
 
@@ -92,9 +103,7 @@ void SliderWidgetState::onTouch(const WidgetCursor &widgetCursor, Event &touchEv
     double barW = w - h;
 
     if (touchEvent.type == EVENT_TYPE_TOUCH_DOWN) {
-		double knobRelativePosition = (value.toDouble() - minValue.toDouble()) / (maxValue.toDouble() - minValue.toDouble());
-		if (knobRelativePosition < 0) knobRelativePosition = 0;
-		else if (knobRelativePosition > 1.0f) knobRelativePosition = 1.0f;
+		double knobRelativePosition = getKnobRelativePosition(value, minValue, maxValue);
 
 		double knobPosition = barX + knobRelativePosition * (barW - 1);
 

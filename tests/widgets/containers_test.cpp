@@ -110,10 +110,11 @@ TEST("widgets/container: horizontal and vertical layout close the place of a hid
     CHECK_EQ(diffWithFullRedraw(), 0);
 }
 
-TEST_BUG("widgets/container: horizontal layout uses the animated width of a child", "W19") {
+TEST("widgets/container: horizontal layout uses the animated width of a child") {
     timelineAtEnd(PAGE_ID_W_CONT_TL);
     show(PAGE_ID_W_CONT_TL);
-    // the red child is 100 px wide at the end of its timeline
+    // the red child is 100 px wide at the end of its timeline (W19: the row
+    // was laid out with its width without the timeline)
     CHECK_EQ(countOther(CT_CHILD[0], CT_CHILD[1], 100, 50, RED), 0);
     CHECK_EQ(countOther(CT_CHILD[0] + 100, CT_CHILD[1], 50, 50, GREEN), 0);
 }
@@ -156,10 +157,11 @@ TEST("widgets/list: fewer items clear the place of the removed ones") {
     CHECK_EQ(diffWithFullRedraw(), 0);
 }
 
-TEST_BUG("widgets/list: an empty list with a gap fills itself and only itself", "W11") {
+TEST("widgets/list: an empty list with a gap fills itself and only itself") {
     set(V_A, intArray({}));
     show(PAGE_ID_W_LIST);
-    // offset = n * h + (n - 1) * gap = -5 for n == 0
+    // (W11: the background after the items started at n * h + (n - 1) * gap,
+    // -5 for n == 0)
     CHECK_EQ(countOther(L_V[0], L_V[1], 200, 100, BLUE), 0);
     CHECK_EQ(countOther(L_V[0], L_V[1] - 5, 200, 5, BLACK), 0);
 }
@@ -266,12 +268,13 @@ TEST("widgets/userwidget: a tap on a button in the layout executes its action") 
     CHECK_EQ(g_native.clicks, 1);
 }
 
-TEST_BUG("widgets/userwidget: only the pressed instance is drawn as active", "W21") {
+TEST("widgets/userwidget: only the pressed instance is drawn as active") {
     show(PAGE_ID_W_UW);
     press(CENTER(UW_B1));
     harness::frame();
     CHECK_EQ(rgb(UW_B1[0] + 2, UW_B1[1] + 2), RED);
-    // the same layout widget, cursor and iterators: equal WidgetCursors
+    // the same layout widget, cursor and iterators, another user widget
+    // (WidgetCursor::userWidgetPath; W21: the WidgetCursors were equal)
     CHECK_EQ(rgb(UW_B0[0] + 2, UW_B0[1] + 2), BLUE);
     release();
 }
@@ -288,7 +291,7 @@ int resolveExternalPage(int pageId, Assets **assets) {
 
 } // namespace
 
-TEST_BUG("widgets/userwidget: the widgets after a user widget with an external layout use their own assets", "W9") {
+TEST("widgets/userwidget: the widgets after a user widget with an external layout use their own assets") {
     auto header = (Header *)assets;
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Winvalid-offsetof"
@@ -305,6 +308,7 @@ TEST_BUG("widgets/userwidget: the widgets after a user widget with an external l
     show(PAGE_ID_W_UW);
     REQUIRE(g_native.probeCalls > 0);
     // the probe text after the user widgets is a widget of the main assets
+    // (W9: the user widget left its external assets in the cursor)
     CHECK(g_native.probeAssets == g_mainAssets);
 }
 

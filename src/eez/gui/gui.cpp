@@ -165,6 +165,7 @@ void setOverrideStyleRule(int16_t fromStyle, int16_t toStyle) {
         if (g_overrideStyleRules[i].fromStyle == EEZ_STYLE_ID_NONE) {
             g_overrideStyleRules[i].fromStyle = fromStyle;
             g_overrideStyleRules[i].toStyle = toStyle;
+            break;
         } else if (g_overrideStyleRules[i].fromStyle == fromStyle) {
             g_overrideStyleRules[i].toStyle = toStyle;
             break;

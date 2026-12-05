@@ -22,8 +22,12 @@
 namespace eez {
 namespace flow {
 
+// The time is counted with the differences of millis(), so a delay across the
+// 32-bit wrap of millis() waits too (also longer than the wrap period).
 struct DelayComponenentExecutionState : public ComponenentExecutionState {
-	uint32_t waitUntil;
+	uint32_t lastMillis;
+	// milliseconds left to wait
+	double remaining;
 };
 
 void executeDelayComponent(FlowState *flowState, unsigned componentIndex) {
@@ -38,7 +42,8 @@ void executeDelayComponent(FlowState *flowState, unsigned componentIndex) {
 		double milliseconds = value.toDouble();
 		if (!isNaN(milliseconds)) {
 			delayComponentExecutionState = allocateComponentExecutionState<DelayComponenentExecutionState>(flowState, componentIndex);
-			delayComponentExecutionState->waitUntil = millis() + (uint32_t)floor(milliseconds);
+			delayComponentExecutionState->lastMillis = millis();
+			delayComponentExecutionState->remaining = floor(milliseconds);
 		} else {
 			throwError(flowState, componentIndex, FlowError::PropertyInvalid("Delay", "Milliseconds"));
 			return;
@@ -48,7 +53,10 @@ void executeDelayComponent(FlowState *flowState, unsigned componentIndex) {
 			return;
 		}
 	} else {
-		if (millis() >= delayComponentExecutionState->waitUntil) {
+		uint32_t now = millis();
+		delayComponentExecutionState->remaining -= now - delayComponentExecutionState->lastMillis;
+		delayComponentExecutionState->lastMillis = now;
+		if (delayComponentExecutionState->remaining <= 0) {
 			deallocateComponentExecutionState(flowState, componentIndex);
 			propagateValueThroughSeqout(flowState, componentIndex);
 		} else {

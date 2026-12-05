@@ -80,7 +80,8 @@ void visitWatchList() {
     for (auto node = g_watchList.first; node; ) {
         auto nextNode = node->next;
 
-        if (canExecuteStep(node->flowState, node->componentIndex)) {
+        // a flow state in error executes nothing more
+        if (!node->flowState->error && canExecuteStep(node->flowState, node->componentIndex)) {
             executeWatchVariableComponent(node->flowState, node->componentIndex);
         }
 

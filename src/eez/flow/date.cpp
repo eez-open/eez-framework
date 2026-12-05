@@ -99,7 +99,17 @@ void toLocaleString(Date time, char *str, uint32_t strLen) {
 
 Date fromString(const char *str) {
     int year = 0, month = 0, day = 0, hours = 0, minutes = 0, seconds = 0, milliseconds = 0;
-    sscanf(str, "%d-%d-%dT%d:%d:%d.%d", &year, &month, &day, &hours, &minutes, &seconds, &milliseconds);
+    int secondsEnd = 0;
+    int n = sscanf(str, "%d-%d-%dT%d:%d:%d%n", &year, &month, &day, &hours, &minutes, &seconds, &secondsEnd);
+    if (n == 6 && str[secondsEnd] == '.') {
+        // a decimal fraction of a second (ISO 8601, JavaScript's Date): ".5"
+        // is 500 ms, the digits after the milliseconds are dropped
+        int scale = 100;
+        for (const char *p = str + secondsEnd + 1; *p >= '0' && *p <= '9'; p++) {
+            milliseconds += (*p - '0') * scale;
+            scale /= 10;
+        }
+    }
     return makeDate(year, month, day, hours, minutes, seconds, milliseconds);
 }
 

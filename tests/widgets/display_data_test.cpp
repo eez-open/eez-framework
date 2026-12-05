@@ -191,10 +191,11 @@ TEST("widgets/dd: refresh rate delays a change that follows a shown change") {
     CHECK(diffBlock(shown2, RECT(DD_REFRESH)) > 0);
 }
 
-TEST_BUG("widgets/dd: refresh rate does not delay the first change after a stable period", "W20") {
+TEST("widgets/dd: refresh rate does not delay the first change after a stable period") {
     set(V_C, intValue(1));
     show(PAGE_ID_W_DD);
-    // stable for 2 s, longer than the refresh rate
+    // stable for 2 s, longer than the refresh rate (W20: the refresh time was
+    // set in every frame, not when a change was shown)
     harness::frame(125);
     auto shown1 = block(RECT(DD_REFRESH));
     set(V_C, intValue(2));

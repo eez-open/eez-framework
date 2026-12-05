@@ -15,6 +15,7 @@
 #include <string.h>
 #include <inttypes.h>
 #include <ctype.h>
+#include <errno.h>
 #include <assert.h>
 #include <limits.h>
 #include <stdint.h>
@@ -333,7 +334,7 @@ static void DOUBLE_value_to_text(const Value &value, char *text, int count) {
         }
 
         if (fixedDecimals) {
-            stringAppendFloat(text, count, doubleValue, FLOAT_OPTIONS_GET_NUM_FIXED_DECIMALS(options));
+            stringAppendDouble(text, count, doubleValue, FLOAT_OPTIONS_GET_NUM_FIXED_DECIMALS(options));
         } else {
             if (unit == UNIT_WATT || unit == UNIT_MILLI_WATT) {
                 stringAppendDouble(text, count, doubleValue, 2);
@@ -511,7 +512,7 @@ static bool compare_BLOB_REF_value(const Value &a, const Value &b) {
 }
 
 static void BLOB_REF_value_to_text(const Value &value, char *text, int count) {
-    snprintf(text, count, "blob (size=%d)", value.getInt());
+    snprintf(text, count, "blob (size=%u)", (unsigned)value.getBlob()->len);
 }
 
 static const char *BLOB_REF_value_type_name(const Value &value) {
@@ -625,7 +626,8 @@ static bool compare_VERSIONED_STRING_value(const Value &a, const Value &b) {
 }
 
 static void VERSIONED_STRING_value_to_text(const Value &value, char *text, int count) {
-    const char *str = value.getString();
+    // getString() takes only the string types (isString), its string is strValue
+    const char *str = value.strValue;
     if (str) {
         stringCopy(text, count, str);
     } else {
@@ -652,7 +654,7 @@ static void VALUE_PTR_value_to_text(const Value &value, char *text, int count) {
 
 static const char *VALUE_PTR_value_type_name(const Value &value) {
 	if (value.pValueValue) {
-		return g_valueTypeNames[value.pValueValue->type](value.pValueValue);
+		return g_valueTypeNames[value.pValueValue->type](*value.pValueValue);
 	} else {
 		return "null";
 	}
@@ -1134,6 +1136,29 @@ ArrayValue *Value::getArray() {
     return nullptr;
 }
 
+// The integer of a string: decimal digits with an optional sign, spaces around
+// them. false for anything else and for a number out of the int64 range
+// (strtoll, a long has only 32 bits on Windows and STM32).
+static bool stringToInt64(const char *str, int64_t &result) {
+    if (!str) {
+        return false;
+    }
+    char *end;
+    errno = 0;
+    long long value = strtoll(str, &end, 10);
+    if (errno == ERANGE) {
+        return false;
+    }
+    while (isspace((unsigned char)*end)) {
+        end++;
+    }
+    if (*end != '\0') {
+        return false;
+    }
+    result = (int64_t)value;
+    return true;
+}
+
 double Value::toDouble(int *err) const {
 	if (isIndirectValueType()) {
 		return getValue().toDouble(err);
@@ -1210,7 +1235,8 @@ float Value::toFloat(int *err) const {
 		*err = 0;
 	}
 
-	if (type == VALUE_TYPE_DOUBLE) {
+	// a date is its milliseconds, as in toDouble
+	if (type == VALUE_TYPE_DOUBLE || type == VALUE_TYPE_DATE) {
 		return (float)doubleValue;
 	}
 
@@ -1307,7 +1333,8 @@ int32_t Value::toInt32(int *err) const {
 		return pValueValue->toInt32(err);
 	}
 
-	if (type == VALUE_TYPE_DOUBLE) {
+	// a date is its milliseconds, as in toDouble
+	if (type == VALUE_TYPE_DOUBLE || type == VALUE_TYPE_DATE) {
 		return (int32_t)doubleValue;
 	}
 
@@ -1316,14 +1343,10 @@ int32_t Value::toInt32(int *err) const {
 	}
 
 	if (isString()) {
-        const char *pStart = getString();
-        char *pEnd;
-		int value = strtol(pStart, &pEnd, 10);
-        while (isspace(*pEnd)) {
-            pEnd++;
-        }
-        if (*pEnd == '\0') {
-            return value;
+        // a number out of the int32 range is an error
+        int64_t value;
+        if (stringToInt64(getString(), value) && value >= INT32_MIN && value <= INT32_MAX) {
+            return (int32_t)value;
         }
 	}
 
@@ -1342,7 +1365,8 @@ int64_t Value::toInt64(int *err) const {
 		*err = 0;
 	}
 
-	if (type == VALUE_TYPE_DOUBLE) {
+	// a date is its milliseconds, as in toDouble
+	if (type == VALUE_TYPE_DOUBLE || type == VALUE_TYPE_DATE) {
 		return (int64_t)doubleValue;
 	}
 	if (type == VALUE_TYPE_FLOAT) {
@@ -1378,13 +1402,8 @@ int64_t Value::toInt64(int *err) const {
 	}
 
 	if (isString()) {
-        const char *pStart = getString();
-        char *pEnd;
-		int64_t value = strtol(pStart, &pEnd, 10);
-        while (isspace(*pEnd)) {
-            pEnd++;
-        }
-        if (*pEnd == '\0') {
+        int64_t value;
+        if (stringToInt64(getString(), value)) {
             return value;
         }
 	}
@@ -1408,11 +1427,12 @@ bool Value::toBool(int *err) const {
 		return false;
 	}
 
+	// NaN is false, like in JavaScript
 	if (type == VALUE_TYPE_DOUBLE) {
-		return doubleValue != 0;
+		return doubleValue != 0 && !isNaN(doubleValue);
 	}
 	if (type == VALUE_TYPE_FLOAT) {
-		return floatValue != 0;
+		return floatValue != 0 && !isNaN(floatValue);
 	}
 
 	if (type == VALUE_TYPE_INT8) {
@@ -1498,10 +1518,12 @@ Value Value::toString(uint32_t id) const {
 #pragma warning(disable : 4474)
 #endif
 
+    // a number as JavaScript writes it, with all its digits (a date in ms as
+    // a double, 0.1 + 0.2), without the unit
     if (type == VALUE_TYPE_DOUBLE) {
-        snprintf(tempStr, sizeof(tempStr), "%g", doubleValue);
+        doubleToString(doubleValue, tempStr, sizeof(tempStr));
     } else if (type == VALUE_TYPE_FLOAT) {
-        snprintf(tempStr, sizeof(tempStr), "%g", floatValue);
+        floatToString(floatValue, tempStr, sizeof(tempStr));
     } else if (type == VALUE_TYPE_INT8) {
         snprintf(tempStr, sizeof(tempStr), "%" PRId8 "", int8Value);
     } else if (type == VALUE_TYPE_UINT8) {

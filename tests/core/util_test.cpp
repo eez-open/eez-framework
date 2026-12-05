@@ -132,7 +132,8 @@ TEST("core/util: stringAppend of quantities") {
     CHECK_STR(buffer, "470 ohm");
     buffer[0] = 0;
     stringAppendLoad(buffer, sizeof(buffer), 4700.0f);
-    CHECK_STR(buffer, "4.7 Kohm");
+    // the SI prefix k (CK3)
+    CHECK_STR(buffer, "4.7 kohm");
     buffer[0] = 0;
     stringAppendLoad(buffer, sizeof(buffer), 2000000.0f);
     CHECK_STR(buffer, "2 Mohm");
@@ -413,9 +414,9 @@ TEST("core/util: parseIpAddress rejects bad input") {
     CHECK_EQ(ip, 12345u);
 }
 
-TEST_BUG("core/util: parseIpAddress reads only the given length", "CK3@san") {
-    // after a three-digit octet it reads the next character to look for '.',
-    // also past the end: the input is a buffer of exactly 3 characters
+TEST("core/util: parseIpAddress reads only the given length") {
+    // the '.' after a three-digit octet is looked for only inside the length:
+    // the input is a buffer of exactly 3 characters (CK3: it read past it)
     char *buffer = (char *)malloc(3);
     memcpy(buffer, "192", 3);
     uint32_t ip;
@@ -487,13 +488,17 @@ TEST("core/util: Interval") {
     CHECK(interval.test(100));
 }
 
-TEST_BUG("core/util: Interval waits across the millis() wrap", "C13") {
-    // lastTime + interval wraps to a small number, so the test passes at once
+TEST("core/util: Interval waits across the millis() wrap") {
+    // the elapsed time is the difference of the times (C13: lastTime +
+    // interval wrapped to a small number, so the test passed at once)
     harness::advance(0xFFFFFFFFu - harness::now() - 20);
     Interval interval;
     CHECK(interval.test(100));
     harness::advance(10);
     CHECK(!interval.test(100));
+    // 100 ms later, after the wrap
+    harness::advance(90);
+    CHECK(interval.test(100));
 }
 
 TEST("core/util: MovingAverage") {
@@ -512,8 +517,9 @@ TEST("core/util: MovingAverage") {
     CHECK_EQ((int)average, 1);
 }
 
-TEST_BUG("core/util: MovingAverage of uint32 samples with a uint64 total", "CK2") {
-    // sample - oldest wraps in uint32 when the new sample is smaller
+TEST("core/util: MovingAverage of uint32 samples with a uint64 total") {
+    // the oldest sample is taken out of the total in the type of the total
+    // (CK2: sample - oldest wrapped in uint32 when the new sample was smaller)
     MovingAverage<uint32_t, uint64_t, 2> average;
     average(10);
     average(10);

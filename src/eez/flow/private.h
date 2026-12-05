@@ -29,7 +29,18 @@ struct GlobalVariables {
 
 extern struct GlobalVariables *g_globalVariables;
 
+// main assets in ROM: copies the global variables to g_globalVariables (the
+// other assets keep them in the assets memory)
 void initGlobalVariables(Assets *assets);
+
+// The initial values of the global variables of external assets, which the
+// flows change in the assets memory, also in place (an element of an array).
+struct InitialValues;
+// nullptr if there are no global variables (or out of memory), free it with
+// free()
+InitialValues *saveInitialValues(Assets *assets);
+// puts the initial values back, the values the flows assigned are released
+void restoreInitialValues(InitialValues *initialValues);
 
 static const int UNDEFINED_VALUE_INDEX = 0;
 static const int NULL_VALUE_INDEX = 1;
@@ -44,40 +55,42 @@ static const int NULL_VALUE_INDEX = 1;
 
 struct ComponenentExecutionState {
 	virtual ~ComponenentExecutionState() {}
+
+    // allocateComponentExecutionState counted it in the ref counters of the
+    // flow state, deallocateComponentExecutionState uncounts only such a state
+    // (a component can keep a state it allocated itself)
+    bool refCounted = false;
 };
 
-// The messages of the errors a CatchError component has to handle, oldest first.
-// Every error is handled: the component is queued once per message.
-struct CatchErrorComponenentExecutionState : public ComponenentExecutionState {
-    static const int MAX_MESSAGES = 16;
+// The values a component has to handle, oldest first (the error messages of a
+// CatchError, the event values of an OnEvent). Every value is handled: the
+// component is queued when the first value is pushed, then
+// propagateQueuedValue handles one value per run.
+struct ValueQueueComponenentExecutionState : public ComponenentExecutionState {
+    static const int MAX_VALUES = 16;
 
-	Value messages[MAX_MESSAGES];
-    int firstMessage = 0;
-    int numMessages = 0;
+	Value values[MAX_VALUES];
+    int firstValue = 0;
+    int numValues = 0;
 
-    bool pushMessage(const Value &message) {
-        if (numMessages == MAX_MESSAGES) {
+    bool push(const Value &value) {
+        if (numValues == MAX_VALUES) {
             return false;
         }
-        messages[(firstMessage + numMessages++) % MAX_MESSAGES] = message;
+        values[(firstValue + numValues++) % MAX_VALUES] = value;
         return true;
     }
 
-    // undoes the last pushMessage
-    void removeLastMessage() {
-        if (numMessages > 0) {
-            messages[(firstMessage + --numMessages) % MAX_MESSAGES] = Value();
-        }
-    }
-
-    Value popMessage() {
-        Value message = messages[firstMessage];
-        messages[firstMessage] = Value();
-        firstMessage = (firstMessage + 1) % MAX_MESSAGES;
-        numMessages--;
-        return message;
+    Value pop() {
+        Value value = values[firstValue];
+        values[firstValue] = Value();
+        firstValue = (firstValue + 1) % MAX_VALUES;
+        numValues--;
+        return value;
     }
 };
+
+struct CatchErrorComponenentExecutionState : public ValueQueueComponenentExecutionState {};
 
 struct FlowState {
 	Assets *assets;
@@ -91,8 +104,14 @@ struct FlowState {
 	Flow *flow;
 	uint16_t flowIndex;
 	bool isAction;
+    // the flow state executes nothing more: its queued tasks are dropped, its
+    // Watch components and widgets do nothing (an error that a CatchError of a
+    // parent caught, BB3+ setExternalFlowError, stop of external assets)
 	bool error;
     bool deleteOnNextTick;
+    // stop(assets) of its external assets: it is in error and freed at the end
+    // of the next tick, getPageFlowState doesn't return it
+    bool stopped;
 
     // Used for freeing flow state. While this is greater than 0, flow state cannot be freed
     // because it is still active. It is active if:
@@ -117,7 +136,6 @@ struct FlowState {
 #if defined(EEZ_FOR_LVGL)
     int32_t lvglWidgetStartIndex;
 #endif
-    Value eventValue;
 
     FlowState *firstChild;
     FlowState *lastChild;
@@ -218,6 +236,7 @@ T *allocateComponentExecutionState(FlowState *flowState, unsigned componentIndex
     auto component = flowState->flow->components[componentIndex];
     if (TRACK_REF_COUNTER_FOR_COMPONENT_STATE(component)) {
         incRefCounterForFlowState(flowState);
+        executionState->refCounted = true;
     }
 
     onComponentExecutionStateChanged(flowState, componentIndex);
@@ -229,6 +248,10 @@ void resetSequenceInputs(FlowState *flowState);
 void propagateValue(FlowState *flowState, unsigned componentIndex, unsigned outputIndex, const Value &value);
 void propagateValue(FlowState *flowState, unsigned componentIndex, unsigned outputIndex); // propagates null value
 void propagateValueThroughSeqout(FlowState *flowState, unsigned componentIndex); // propagates null value through @seqout (0-th output)
+// The oldest value of the ValueQueueComponenentExecutionState of the component
+// goes to output 1, then @seqout fires. The component is queued again for the
+// next value, after the components its outputs queued (so they see this value).
+void propagateQueuedValue(FlowState *flowState, unsigned componentIndex);
 
 #if EEZ_OPTION_GUI
 void getValue(uint16_t dataId, DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value);

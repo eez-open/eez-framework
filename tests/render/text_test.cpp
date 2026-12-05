@@ -555,20 +555,21 @@ TEST("render/text: the gap of a group of digits is an empty space of a part of t
     CHECK_EQ(ax2, bx2 + 4);
 }
 
-TEST_BUG("render/text: multiline layout does not break a line at a font index '\\n'", "D10") {
-    // font index 10 is the code point '\n', the byte scanner sees a paragraph end
+TEST("render/text: multiline layout does not break a line at a font index '\\n'") {
+    // font index 10 is the code point '\n' (D10: the byte scanner saw a
+    // paragraph end)
     auto style = render::style(STYLE_ID_RENDER_ML);
     CHECK_EQ(measureMultilineText("ab" TAG_START "\n" "cd", 0, 0, 400, 300, style, 0, 0), 26);
 }
 
-TEST_BUG("render/text: getCursorXPosition with a style without a font does not crash", "D7") {
+TEST("render/text: getCursorXPosition with a style without a font does not crash") {
     Style style = *render::style(STYLE_ID_RENDER_LEFT_TOP);
     style.font = 0;
     int x = getCursorXPosition(1, "abc", 3, 100, 0, 100, 30, &style);
     CHECK(x >= 100);
 }
 
-TEST_BUG("render/text: measureMultilineText with a style without a font does not crash", "D7") {
+TEST("render/text: measureMultilineText with a style without a font does not crash") {
     Style style = *render::style(STYLE_ID_RENDER_ML);
     style.font = 0;
     CHECK_EQ(measureMultilineText("abc", 0, 0, 100, 100, &style, 0, 0), 0);

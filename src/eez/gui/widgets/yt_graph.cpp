@@ -31,6 +31,22 @@ static display::Color getValueColor(const WidgetCursor &widgetCursor, uint8_t va
     return display::getColorFromIndex(ytDataGetColor(widgetCursor, widgetCursor.widget->data, valueIndex, style));
 }
 
+// The row (0 at the top) of y, in pixels from the bottom of the graph of the
+// height h, INT_MIN for NaN (no value). A y far outside of the graph is taken
+// one pixel above or below it, so it fits in an int and the trace is clipped
+// the same.
+static int getGraphRow(float y, int h) {
+    if (isNaN(y)) {
+        return INT_MIN;
+    }
+    if (y < -1.0f) {
+        y = -1.0f;
+    } else if (y > (float)h) {
+        y = (float)h;
+    }
+    return h - 1 - (int)y;
+}
+
 // Pixels of the graph drawn with YT_GRAPH_UPDATE_METHOD_SCROLL and
 // YT_GRAPH_UPDATE_METHOD_SCAN_LINE. Graph is drawn incrementally (only the new
 // values) into this buffer and then the whole buffer is copied to the display,
@@ -125,12 +141,7 @@ struct YTGraphDrawHelper {
 
         float value = ytDataGetValue(position, valueIndex, nullptr);
 
-        if (isNaN(value)) {
-            return INT_MIN;
-        }
-
-        int y = (int)round((canvas.h - 1) * (value - min[valueIndex]) / (max[valueIndex] - min[valueIndex]));
-        return canvas.h - 1 - y;
+        return getGraphRow(roundf((canvas.h - 1) * (value - min[valueIndex]) / (max[valueIndex] - min[valueIndex])), canvas.h);
     }
 
     void drawValue(int valueIndex) {
@@ -139,6 +150,11 @@ struct YTGraphDrawHelper {
 
 		if (yValue == INT_MIN) {
             return;
+        }
+
+        // after a gap (no previous value) only the point of the value
+        if (yPrevValue == INT_MIN) {
+            yPrevValue = yValue;
         }
 
 		// clipping
@@ -158,7 +174,7 @@ struct YTGraphDrawHelper {
 
         canvas.setColor(dataColor[valueIndex]);
 
-        if (yPrevValue == INT_MIN || abs(yPrevValue - yValue) <= 1) {
+        if (abs(yPrevValue - yValue) <= 1) {
             canvas.drawPixel(x, yValue);
         } else {
             int y1;
@@ -176,8 +192,13 @@ struct YTGraphDrawHelper {
         }
     }
 
+    // the value is drawn as a point, without a line from the previous value
+    bool isPoint(int valueIndex) {
+        return yPrev[valueIndex] == INT_MIN || abs(yPrev[valueIndex] - y[valueIndex]) <= 1;
+    }
+
     void drawStep() {
-        if (y[0] != INT_MIN && y[1] != INT_MIN && abs(yPrev[0] - y[0]) <= 1 && abs(yPrev[1] - y[1]) <= 1 && y[0] == y[1]) {
+        if (y[0] != INT_MIN && y[0] == y[1] && isPoint(0) && isPoint(1)) {
 			if (y[0] >= 0 && y[0] < canvas.h) {
 				canvas.setColor(position % 2 ? dataColor[1] : dataColor[0]);
 				canvas.drawPixel(x, y[0]);
@@ -295,17 +316,9 @@ struct YTGraphStaticDrawHelper {
             float fMax;
             float fMin = ytDataGetValue(position, m_valueIndex, &fMax);
 
-            if (isNaN(fMin)) {
-                max = INT_MIN;
-            } else {
-                max = widgetCursor.h - 1 - (int)floor(widgetCursor.h / 2.0f + (fMin + offset) * scale);
-            }
-
-            if (isNaN(fMax)) {
-                min = INT_MIN;
-            } else {
-                min = widgetCursor.h - 1 - (int)floor(widgetCursor.h / 2.0f + (fMax + offset) * scale);
-            }
+            // (no value also with a NaN div)
+            max = getGraphRow(floorf(widgetCursor.h / 2.0f + (fMin + offset) * scale), widgetCursor.h);
+            min = getGraphRow(floorf(widgetCursor.h / 2.0f + (fMax + offset) * scale), widgetCursor.h);
         }
     }
 

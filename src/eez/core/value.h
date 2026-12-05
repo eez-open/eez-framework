@@ -110,6 +110,9 @@ struct Value {
     // The integer and float constructors set the whole 8-byte payload: an
     // integer is sign or zero extended to 64 bits (so int32Value of any integer
     // type up to 32 bits is the value itself), a float leaves the upper bytes 0.
+    // A number is stored in the member of the type, not of its C++ type:
+    // Value(2.5f, VALUE_TYPE_DOUBLE) is the double 2.5, Value(1,
+    // VALUE_TYPE_FLOAT) the float 1 (setInteger, setUnsigned).
 
     Value()
         : type(VALUE_TYPE_UNDEFINED), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED), uint64Value(0)
@@ -145,48 +148,57 @@ struct Value {
     }
 
     Value(int value, ValueType type_)
-        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED), int64Value(value)
+        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED)
     {
+        setInteger(value);
     }
 
     Value(int value, ValueType type_, uint16_t options_)
-        : type(type_), unit(UNIT_UNKNOWN), options(options_), dstValueType(VALUE_TYPE_UNDEFINED), int64Value(value)
+        : type(type_), unit(UNIT_UNKNOWN), options(options_), dstValueType(VALUE_TYPE_UNDEFINED)
     {
+        setInteger(value);
     }
 
     Value(int8_t value, ValueType type_)
-        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED), int64Value(value)
+        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED)
     {
+        setInteger(value);
     }
 
     Value(uint8_t value, ValueType type_)
-        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED), uint64Value(value)
+        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED)
     {
+        setUnsigned(value);
     }
 
     Value(int16_t value, ValueType type_)
-        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED), int64Value(value)
+        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED)
     {
+        setInteger(value);
     }
 
     Value(uint16_t value, ValueType type_)
-        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED), uint64Value(value)
+        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED)
     {
+        setUnsigned(value);
     }
 
     Value(uint32_t value, ValueType type_)
-        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED), uint64Value(value)
+        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED)
     {
+        setUnsigned(value);
     }
 
     Value(int64_t value, ValueType type_)
-        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED), int64Value(value)
+        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED)
     {
+        setInteger(value);
     }
 
     Value(uint64_t value, ValueType type_)
-        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED), uint64Value(value)
+        : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED)
     {
+        setUnsigned(value);
     }
 
     Value(float value, Unit unit_)
@@ -204,11 +216,19 @@ struct Value {
     Value(float value, ValueType type_)
         : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED), uint64Value(0)
     {
-        floatValue = value;
+        if (isDoubleMemberType(type_)) {
+            doubleValue = value;
+        } else {
+            floatValue = value;
+        }
     }
 
 	Value(double value, ValueType type_)
 		: type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED), doubleValue(value) {
+		if (type_ == VALUE_TYPE_FLOAT) {
+			uint64Value = 0;
+			floatValue = (float)value;
+		}
 	}
 
 	Value(const char *value, ValueType type_, uint16_t options_)
@@ -273,6 +293,36 @@ struct Value {
     }
 
   private:
+    // a type whose number is in doubleValue
+    static bool isDoubleMemberType(int type_) {
+        return type_ == VALUE_TYPE_DOUBLE || type_ == VALUE_TYPE_DATE;
+    }
+
+    // An integer of a constructor: converted to the float or the double of a
+    // FLOAT, DOUBLE or DATE type, otherwise sign extended to 64 bits.
+    void setInteger(int64_t number) {
+        if (type == VALUE_TYPE_FLOAT) {
+            uint64Value = 0;
+            floatValue = (float)number;
+        } else if (isDoubleMemberType(type)) {
+            doubleValue = (double)number;
+        } else {
+            int64Value = number;
+        }
+    }
+
+    // as setInteger, zero extended to 64 bits
+    void setUnsigned(uint64_t number) {
+        if (type == VALUE_TYPE_FLOAT) {
+            uint64Value = 0;
+            floatValue = (float)number;
+        } else if (isDoubleMemberType(type)) {
+            doubleValue = (double)number;
+        } else {
+            uint64Value = number;
+        }
+    }
+
     // copies the fields, the reference is not counted
     void copyFields(const Value &value) {
         type = value.type;
@@ -294,13 +344,14 @@ struct Value {
     // Copies the value into this value, whose reference is not released (it
     // is being constructed or its old value is kept elsewhere). A string or an
     // array in the assets becomes a STRING or ARRAY value that points to it
-    // (dstValueType is not changed), the reference of any other value is
-    // counted.
+    // (without a unit, with the dstValueType of the source, like a copy of any
+    // other value), the reference of any other value is counted.
     void copyFrom(const Value &value) {
         if (value.type == VALUE_TYPE_STRING_ASSET) {
             type = VALUE_TYPE_STRING;
-            unit = 0;
+            unit = UNIT_UNKNOWN;
             options = 0;
+            dstValueType = value.dstValueType;
             uint64Value = 0;
 
             DIAG_PUSH
@@ -309,8 +360,9 @@ struct Value {
             DIAG_POP
         } else if (value.type == VALUE_TYPE_ARRAY_ASSET) {
             type = VALUE_TYPE_ARRAY;
-            unit = 0;
+            unit = UNIT_UNKNOWN;
             options = 0;
+            dstValueType = value.dstValueType;
             uint64Value = 0;
 
             DIAG_PUSH
@@ -866,7 +918,7 @@ struct ArrayOfFloat {
     Value value;
 
     ArrayOfFloat(size_t size) {
-        value = Value::makeArrayRef((uint32_t)size, flow::defs_v3::ARRAY_TYPE_INTEGER, 0);
+        value = Value::makeArrayRef((uint32_t)size, flow::defs_v3::ARRAY_TYPE_FLOAT, 0);
     }
 
     ArrayOfFloat(Value value_) : value(value_) {}
@@ -892,7 +944,7 @@ struct ArrayOfDouble {
     Value value;
 
     ArrayOfDouble(size_t size) {
-        value = Value::makeArrayRef((uint32_t)size, flow::defs_v3::ARRAY_TYPE_INTEGER, 0);
+        value = Value::makeArrayRef((uint32_t)size, flow::defs_v3::ARRAY_TYPE_DOUBLE, 0);
     }
 
     ArrayOfDouble(Value value_) : value(value_) {}
@@ -918,7 +970,7 @@ struct ArrayOfBoolean {
     Value value;
 
     ArrayOfBoolean(size_t size) {
-        value = Value::makeArrayRef((uint32_t)size, flow::defs_v3::ARRAY_TYPE_INTEGER, 0);
+        value = Value::makeArrayRef((uint32_t)size, flow::defs_v3::ARRAY_TYPE_BOOLEAN, 0);
     }
 
     ArrayOfBoolean(Value value_) : value(value_) {}
@@ -944,7 +996,7 @@ struct ArrayOfString {
     Value value;
 
     ArrayOfString(size_t size) {
-        value = Value::makeArrayRef((uint32_t)size, flow::defs_v3::ARRAY_TYPE_INTEGER, 0);
+        value = Value::makeArrayRef((uint32_t)size, flow::defs_v3::ARRAY_TYPE_STRING, 0);
     }
 
     ArrayOfString(Value value_) : value(value_) {}

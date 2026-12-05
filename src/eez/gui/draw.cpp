@@ -12,6 +12,7 @@
 
 #if EEZ_OPTION_GUI
 
+#include <limits.h>
 #include <string.h>
 #include <algorithm>
 #include <vector>
@@ -1094,6 +1095,9 @@ int getCharIndexAtPosition(int xPos, const char *text, int textLength, int x, in
     y2 -= style->borderSizeBottom;
 
     font::Font font = styleGetFont(style);
+    if (!font) {
+        return 0;
+    }
 
     int width = display::measureStr(text, textLength, font, 0);
     int height = font.getHeight();
@@ -1121,6 +1125,10 @@ int getCursorXPosition(int cursorPosition, const char *text, int textLength, int
     y2 -= style->borderSizeBottom;
 
     font::Font font = styleGetFont(style);
+    if (!font) {
+        // where the cursor of an empty text is
+        return getContentX(style, x1, x2, 0);
+    }
 
     int width = display::measureStr(text, textLength, font, 0);
     int height = font.getHeight();
@@ -1252,8 +1260,9 @@ struct MultilineTextRender {
         int i = 0;
         while (true) {
             int j = i;
+            // by characters: the font index of a font tag can be ' ' or '\n'
             while (text[i] != 0 && text[i] != ' ' && text[i] != '\n')
-                ++i;
+                i = (int)(display::skipChar(text + i) - text);
 
             int width = measureBytes(text + j, i - j);
 
@@ -1328,6 +1337,9 @@ struct MultilineTextRender {
 
     bool initFont() {
         font = styleGetFont(style);
+        if (!font) {
+            return false;
+        }
 
         lineHeight = style->lineHeight > 0 ? style->lineHeight : (int)(0.9 * font.getHeight());
         if (lineHeight <= 0) {
@@ -1461,7 +1473,7 @@ void drawBitmap(Image *image, int x, int y, int w, int h, const Style *style, bo
     else if (styleIsHorzAlignRight(style))
         x_offset = x2 - style->paddingRight - width;
     else
-        x_offset = x1 + ((x2 - x1) - width) / 2;
+        x_offset = x1 + (x2 - x1 + 1 - width) / 2;
     if (x_offset < 0 && x1 >= 0)
         x_offset = x1;
 
@@ -1471,7 +1483,7 @@ void drawBitmap(Image *image, int x, int y, int w, int h, const Style *style, bo
     else if (styleIsVertAlignBottom(style))
         y_offset = y2 - style->paddingBottom - height;
     else
-        y_offset = y1 + ((y2 - y1) - height) / 2;
+        y_offset = y1 + (y2 - y1 + 1 - height) / 2;
     if (y_offset < 0 && y1 >= 0)
         y_offset = y1;
 
@@ -1772,15 +1784,11 @@ static void drawShadowSW(const ShadowParams &params, int x1, int y1, int x2, int
 }
 #endif
 
-void drawShadowGlyph(ShadowGlpyh shadowGlyph, int x, int y, int xClip = -1, int yClip = -1) {
+void drawShadowGlyph(ShadowGlpyh shadowGlyph, int x, int y, int xClip = INT_MAX, int yClip = INT_MAX) {
 	font::Font font(getFontData(EEZ_FONT_ID_SHADOW));
 
-	if (xClip == -1) {
-		xClip = x + W - 1;
-	}
-	if (yClip == -1) {
-		yClip = y + H - 1;
-	}
+	xClip = MIN(xClip, x + W - 1);
+	yClip = MIN(yClip, y + H - 1);
     char glyph = 32 + shadowGlyph;
     
 	display::drawStr(&glyph, 1, x, y, x, y, xClip, yClip, font, -1);
@@ -1804,10 +1812,10 @@ void drawShadow(int x1, int y1, int x2, int y2, bool underBox) {
 	}
 	drawShadowGlyph(SHADOW_GLYPH_TOP_RIGHT, right, top);
 	for (int y = top + H; y < bottom; y += H) {
-		drawShadowGlyph(SHADOW_GLYPH_LEFT, left, y, -1, bottom - 1);
+		drawShadowGlyph(SHADOW_GLYPH_LEFT, left, y, INT_MAX, bottom - 1);
 	}
 	for (int y = top + H; y < bottom; y += H) {
-		drawShadowGlyph(SHADOW_GLYPH_RIGHT, right, y, -1, bottom - 1);
+		drawShadowGlyph(SHADOW_GLYPH_RIGHT, right, y, INT_MAX, bottom - 1);
 	}
 	drawShadowGlyph(SHADOW_GLYPH_BOTTOM_LEFT, left, bottom);
 	for (int x = left + W; x < right; x += W) {

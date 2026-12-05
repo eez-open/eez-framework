@@ -24,7 +24,7 @@ void executeEndComponent(FlowState *flowState, unsigned componentIndex) {
 		    propagateValueThroughSeqout(flowState->parentFlowState, flowState->parentComponentIndex);
         }
 	} else {
-		stopScriptHook();
+		stopScriptHook(flowState);
 	}
 }
 

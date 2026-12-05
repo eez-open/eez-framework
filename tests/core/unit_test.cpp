@@ -32,8 +32,10 @@ TEST("core/unit: names") {
     CHECK_STR(getUnitName(UNIT_MICRO_AMPER_PP), "uApp");
 }
 
-TEST_BUG("core/unit: kilo units are written with a lower case k", "CK3") {
+TEST("core/unit: kilo units are written with a lower case k") {
+    // the SI prefix (CK3: it was "KHz" and "K" + U+03A9)
     CHECK_STR(getUnitName(UNIT_KHERTZ), "kHz");
+    CHECK_STR(getUnitName(UNIT_KOHM), "k\xCE\xA9");
 }
 
 TEST("core/unit: getUnitFromName") {

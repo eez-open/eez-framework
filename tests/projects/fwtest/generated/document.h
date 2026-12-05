@@ -724,7 +724,7 @@ enum flow_itemFlowStructureFields {
     FLOW_STRUCTURE_FLOW_ITEM_NUM_FIELDS
 };
 
-extern const uint8_t assets[192569];
+extern const uint8_t assets[194423];
 
 } // namespace gui
 } // namespace eez

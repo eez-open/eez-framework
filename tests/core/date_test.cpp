@@ -190,10 +190,12 @@ TEST("core/date: fromString of toString is the same date") {
     CHECK_EQ(fromString(iso(date).c_str()), date);
 }
 
-TEST_BUG("core/date: fromString reads the fraction as a fraction of a second", "NEW-core-2") {
-    // "%d" reads the digits after the point as a number of milliseconds:
-    // ".5" is 5 ms, not 500 ms (ISO 8601, JavaScript Date)
+TEST("core/date: fromString reads the fraction as a fraction of a second") {
+    // ".5" is 500 ms (ISO 8601, JavaScript Date), the digits after the
+    // milliseconds are dropped (NEW-core-2: "%d" read ".5" as 5 ms)
     CHECK_EQ(fromString("2024-02-29T12:34:56.5"), makeDate(2024, 2, 29, 12, 34, 56, 500));
+    CHECK_EQ(fromString("2024-02-29T12:34:56.05"), makeDate(2024, 2, 29, 12, 34, 56, 50));
+    CHECK_EQ(fromString("2024-02-29T12:34:56.7899"), makeDate(2024, 2, 29, 12, 34, 56, 789));
 }
 
 TEST("core/date: toLocaleString formats") {

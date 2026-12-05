@@ -27,7 +27,10 @@ extern uint32_t g_wasmModuleId;
 struct FlowState;
 
 // 0 if the assets have no flows. External assets don't start the engine:
-// their flows run while the flows of the main assets run.
+// their flows run while the flows of the main assets run. The first start of
+// external assets keeps the values of their global variables, the end of the
+// stop puts them back; a start of external assets that run does nothing.
+// Started external assets must be stopped before they are freed.
 unsigned start(Assets *assets);
 void tick();
 // stops the flows of the main assets, which stops all the flows
@@ -35,7 +38,9 @@ void stop();
 // stops the flows of the assets; nullptr (e.g. assets that are already
 // unloaded) does nothing. For external assets their flow states, at any level
 // (e.g. a layout in a page of other assets, also the layouts a user widget
-// keeps), are deleted at the end of the next tick.
+// keeps), execute nothing more and are deleted at the end of the next tick,
+// which ends the stop; without flow states the stop ends at once. Their flows
+// don't run again before the next start.
 void stop(Assets* assets);
 
 bool isFlowStopped();

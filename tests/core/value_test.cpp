@@ -62,7 +62,9 @@ TEST("core/value: int8 value is sign extended") {
     CHECK_EQ(v->getInt(), -1);
 }
 
-TEST_BUG("core/util: stringCopyLength stays inside the buffer", "C8") {
+TEST("core/util: stringCopyLength stays inside the buffer") {
+    // the size is the size of the buffer, the 0 included (C8: it wrote one
+    // byte past it)
     char buffer[8];
     memset(buffer, 'x', sizeof(buffer));
     stringCopyLength(buffer, 4, "abcdef", 6);
@@ -222,11 +224,21 @@ TEST("core/value: pointer values") {
     CHECK(p != Value(&other, VALUE_TYPE_POINTER));
 }
 
-TEST_BUG("core/value: a float stored with the DOUBLE type reads back as the same number", "CK1") {
-    // the payload type picks the union member, the tag is separate: float bits
-    // are stored under the DOUBLE tag (API hazard)
+TEST("core/value: a float stored with the DOUBLE type reads back as the same number") {
+    // the number is stored in the member of the type, not of its C++ type
+    // (CK1: float bits were stored under the DOUBLE tag)
     Value v(2.5f, VALUE_TYPE_DOUBLE);
     CHECK_EQ(v.toDouble(), 2.5);
+}
+
+TEST("core/value: a number of another C++ type is stored in the member of the type") {
+    // the siblings of the float with the DOUBLE type (CK1)
+    CHECK_EQ(Value(2.5, VALUE_TYPE_FLOAT).getFloat(), 2.5f);
+    CHECK_EQ(Value(1, VALUE_TYPE_DOUBLE).getDouble(), 1.0);
+    CHECK_EQ(Value((int64_t)-5, VALUE_TYPE_FLOAT).getFloat(), -5.0f);
+    CHECK_EQ(Value((uint32_t)3000000000u, VALUE_TYPE_DOUBLE).getDouble(), 3000000000.0);
+    CHECK_EQ(Value((uint64_t)1709210096789ULL, VALUE_TYPE_DATE).toDouble(), 1709210096789.0);
+    CHECK_EQ(Value(1.5f, VALUE_TYPE_DATE).toDouble(), 1.5);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -331,11 +343,21 @@ TEST("core/value: toInt64 of a string above the int32 range") {
     CHECK_EQ(err, 0);
 }
 
-TEST_BUG("core/value: toInt32 of a string above the int32 range is an error", "C10") {
-    // strtol reads 5000000000 (64-bit long on CM5), the int it is stored in wraps
+TEST("core/value: toInt32 of a string above the int32 range is an error") {
+    // (C10: strtol read 5000000000, a 64-bit long on CM5, into an int that
+    // wrapped)
     int err = 0;
     int32_t v = Value("5000000000").toInt32(&err);
     CHECK(err != 0 || v == INT32_MAX);
+}
+
+TEST("core/value: toInt64 of a string above the int64 range is an error") {
+    // strtoll, a long has 32 bits on Windows (C10)
+    int err = 0;
+    Value("99999999999999999999").toInt64(&err);
+    CHECK_EQ(err, 1);
+    CHECK_EQ(Value("-9000000000000000000").toInt64(&err), (int64_t)-9000000000000000000LL);
+    CHECK_EQ(err, 0);
 }
 
 TEST("core/value: toInt32 of a value without a number is 0 with an error") {
@@ -361,11 +383,17 @@ TEST("core/value: date converts to its milliseconds") {
     CHECK(d.toBool());
 }
 
-TEST_BUG("core/value: toInt64 of a date is its milliseconds", "NEW-core-3") {
-    // toDouble and toBool handle DATE, toInt64 (and toInt32, toFloat) don't:
-    // 0 with an error
+TEST("core/value: toInt64 of a date is its milliseconds") {
+    // as toDouble and toBool, also toInt32 and toFloat (NEW-core-3: 0 with an
+    // error)
     int err = 0;
     CHECK_EQ(Value(1709210096789.0, VALUE_TYPE_DATE).toInt64(&err), (int64_t)1709210096789LL);
+    CHECK_EQ(err, 0);
+    err = 1;
+    CHECK_EQ(Value(1000.0, VALUE_TYPE_DATE).toInt32(&err), 1000);
+    CHECK_EQ(err, 0);
+    err = 1;
+    CHECK_EQ(Value(1000.0, VALUE_TYPE_DATE).toFloat(&err), 1000.0f);
     CHECK_EQ(err, 0);
 }
 

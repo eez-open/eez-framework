@@ -13,6 +13,8 @@
 namespace eez {
 namespace gui {
 
+class AppContext;
+
 enum EventType {
     EVENT_TYPE_TOUCH_NONE,
     EVENT_TYPE_TOUCH_DOWN,
@@ -40,6 +42,11 @@ void processPostponedTouchEvents();
 // display update, so the next frame shows what the touch did.
 void postTouchEvent(const Event &event);
 void processPostedTouchEvents();
+// The touch down that closed the page touched outside of it goes to the widget
+// below the page if the app context allows the action of that widget
+// (canExecuteActionWhenTouchedOutsideOfActivePage). It is sent in the next GUI
+// tick, when the page below is drawn and its widgets can be found.
+void sendTouchDownBelowClosedPage(AppContext *appContext, int closedPageId, const Event &touchEvent);
 
 extern bool g_isLongTouch;
 

@@ -165,9 +165,10 @@ TEST("flow/on_event: the event output gets the event value") {
     CHECK_LOGGED("key a");
 }
 
-TEST_BUG("flow/on_event: two events before the next tick are both delivered", "F17") {
-    // the event value is kept in one field of the flow state and the second
-    // event is not queued because the first one is still in the queue
+TEST("flow/on_event: two events before the next tick are both delivered") {
+    // the OnEvent component keeps the values of the events and runs once per
+    // event (F17: the event value was kept in one field of the flow state and
+    // the second event was not queued while the first one was in the queue)
     auto flowState = pageFlowState(PAGE_ID_FLOW_KEYS);
     onEvent(flowState, FLOW_EVENT_KEYDOWN, Value("a"));
     onEvent(flowState, FLOW_EVENT_KEYDOWN, Value("b"));
@@ -506,8 +507,9 @@ TEST("flow/execute_flow_action: a drop-down change fires the ON_CHANGE output") 
     CHECK_LOGGED("dropdown changed");
 }
 
-TEST_BUG("flow/execute_flow_action: a drop-down action without a param does not crash", "F12") {
-    // BB3+'s executeExternalActionHook passes nullptr; the param is read as int
+TEST("flow/execute_flow_action: a drop-down action without a param does not crash") {
+    // without the param the selected index is the data of the widget (F12:
+    // the param was read as int also when it was nullptr)
     auto widgetCursor = widgetCursorOf(PAGE_ID_FLOW_DROPDOWN, WIDGET_TYPE_DROP_DOWN_LIST);
     REQUIRE(widgetCursor.widget != nullptr);
     executeFlowAction(widgetCursor, widgetCursor.widget->action, nullptr);

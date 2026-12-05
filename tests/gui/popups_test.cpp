@@ -784,7 +784,8 @@ TEST("gui/page: a select page with a function defined enum shows its items") {
     CHECK(!selectItemPosition(2, x, y));
 }
 
-TEST_BUG("gui/page: values of a function defined enum above 255 are kept", "G17") {
+TEST("gui/page: values of a function defined enum above 255 are kept") {
+    // the enum values are uint16_t (G17: getValue cast the value to uint8_t)
     showPageA();
     SelectFromEnumPage::pushSelectFromEnumPage(app(), enumFunction, 0, nullptr, onSet);
     harness::frame(2);

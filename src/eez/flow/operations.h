@@ -18,6 +18,8 @@ namespace flow {
 typedef void (*EvalOperation)(EvalStack &);
 
 extern EvalOperation g_evalOperations[];
+// the number of entries in g_evalOperations
+extern const uint32_t g_numEvalOperations;
 
 Value op_add(const Value& a1, const Value& b1);
 Value op_sub(const Value& a1, const Value& b1);

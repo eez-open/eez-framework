@@ -62,6 +62,14 @@ void stringAppendFloat(char *str, size_t maxStrLength, float value, int numDecim
 void stringAppendDouble(char *str, size_t maxStrLength, double value);
 void stringAppendDouble(char *str, size_t maxStrLength, double value, int numDecimalPlaces);
 
+// The shortest text that reads back as the same number, in the format of
+// JavaScript's Number.prototype.toString: "0.1", "0.30000000000000004",
+// "1234567.5", "0.000001", "1e-7", "1.5e+21", "NaN", "Infinity". For a float
+// the shortest text that reads back as the same float ("0.1", not the digits
+// of the float as a double).
+void doubleToString(double value, char *text, size_t count);
+void floatToString(float value, char *text, size_t count);
+
 void stringAppendVoltage(char *str, size_t maxStrLength, float value);
 void stringAppendCurrent(char *str, size_t maxStrLength, float value);
 void stringAppendPower(char *str, size_t maxStrLength, float value);
@@ -142,17 +150,20 @@ class Interval {
 public:
 	// Returns true when called for the first time,
 	// and later returns true after interval, interval * 2, interval * 3, ...
-	// Interval is in milliseconds.
+	// Interval is in milliseconds. The elapsed time is the difference of the
+	// times, so it is right also across the millis() wrap.
 	bool test(uint32_t interval) {
 		auto time = millis();
 
-		if (lastTime == 0) {
-			lastTime = time == 0 ? 1 : time;
+		if (!started) {
+			started = true;
+			lastTime = time;
 			return true;
 		}
 
-		if (time >= lastTime + interval) {
-			lastTime += ((uint32_t)(time - lastTime) / interval) * interval;
+		uint32_t elapsed = time - lastTime;
+		if (elapsed >= interval) {
+			lastTime += elapsed / interval * interval;
 			return true;
 		}
 
@@ -160,6 +171,7 @@ public:
 	}
 
 private:
+	bool started = false;
 	uint32_t lastTime = 0;
 };
 
@@ -172,7 +184,10 @@ public:
             m_total += sample;
         } else {
             T& oldest = m_samples[m_numSamples++ % N];
-			m_total += sample - oldest;
+            // in Total: sample - oldest in T wraps for an unsigned T when the
+            // sample is smaller
+            m_total -= oldest;
+            m_total += sample;
             oldest = sample;
         }
     }

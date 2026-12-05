@@ -82,10 +82,10 @@ TEST("widgets/bargraph: bottom-top bar grows from the bottom") {
     CHECK_EQ(countOther(BAR_BT[0], BAR_BT[1], BAR_BT[2], 50, BLUE), 0);
 }
 
-TEST_BUG("widgets/bargraph: vertical bar without display value draws no value text", "W12") {
+TEST("widgets/bargraph: vertical bar without display value draws no value text") {
     set(V_A, intValue(50));
     show(PAGE_ID_W_BAR);
-    // only the bar and the background, the vertical branches ignore the flag
+    // only the bar and the background (W12: the vertical branches ignored the flag)
     CHECK_EQ(BAR_BT[2] * BAR_BT[3] - count(RECT(BAR_BT), GREEN) - count(RECT(BAR_BT), BLUE), 0);
 }
 
@@ -97,17 +97,18 @@ TEST("widgets/bargraph: the value is drawn in the bar with display value") {
     CHECK(count(RECT(BAR_TEXT), GREEN) > 0);
 }
 
-TEST_BUG("widgets/bargraph: horizontal bar with display value and no text style draws the bar", "W12") {
+TEST("widgets/bargraph: horizontal bar with display value and no text style draws the bar") {
     // Studio always builds a text style (the default style), only assets
-    // from elsewhere have 0 here
+    // from elsewhere have 0 here: the bar is drawn without the value, as a
+    // track (W12: neither the bar nor the value was drawn)
     ((BarGraphWidget *)pageWidget(PAGE_ID_W_BAR, 2))->textStyle = 0;
     set(V_A, intValue(50));
     show(PAGE_ID_W_BAR);
     CHECK_EQ(countOther(BAR_TEXT[0], BAR_TEXT[1], 90, BAR_TEXT[3], GREEN), 0);
 }
 
-TEST_BUG("widgets/bargraph: a value far above max fills the whole bar", "W13") {
-    // (int)roundf of a too large float: INT_MIN on x86 (saturates on ARM64)
+TEST("widgets/bargraph: a value far above max fills the whole bar") {
+    // (W13: (int)roundf of a too large float, INT_MIN on x86, saturates on ARM64)
     set(V_A, Value(1e10f, VALUE_TYPE_FLOAT));
     noLines();
     show(PAGE_ID_W_BAR);
@@ -447,8 +448,8 @@ TEST("widgets/ytgraph: NaN div is not redrawn in every frame") {
     CHECK_EQ(framesWithDrawing(5), 0);
 }
 
-TEST_BUG("widgets/ytgraph: NaN div draws no trace", "W13@san") {
-    // floor(NaN) converted to int, then h - 1 - INT_MIN overflows
+TEST("widgets/ytgraph: NaN div draws no trace") {
+    // (W13: floor(NaN) was converted to int, then h - 1 - INT_MIN overflowed)
     set(V_STRS, stringArray({ "a" }));
     ytStatic(30.0f);
     g_native.yt.div = NAN;
@@ -487,13 +488,14 @@ TEST("widgets/ytgraph: scrolling graph moves when a new value comes") {
     CHECK_EQ(diffWithFullRedraw(), 0);
 }
 
-TEST_BUG("widgets/ytgraph: after a gap the scrolling graph starts at the value, not at the top", "W14") {
+TEST("widgets/ytgraph: after a gap the scrolling graph starts at the value, not at the top") {
     // 0..9: 50, 10..19: NaN, 20..30: 75 (y = 199 - round(199 * 0.75) = 50);
     // position 20 is in column 399 - (30 - 20) = 389
     ytScroll({ { 0, 50.0f }, { 10, NAN }, { 20, 75.0f } }, 30);
     show(PAGE_ID_W_YT);
     CHECK_EQ(rgb(YT[0] + 389, YT[1] + 50), RED);
-    // no vertical line from the top edge down to the value
+    // no vertical line from the top edge down to the value (W14: the missing
+    // previous value was clipped to the top edge)
     CHECK_EQ(countOther(YT[0] + 389, YT[1] + 1, 1, 40, BLACK), 0);
 }
 
@@ -583,8 +585,8 @@ TEST("widgets/progress: values outside of the range are clamped") {
     CHECK_EQ(countOther(RECT(PR_H), BLUE), 0);
 }
 
-TEST_BUG("widgets/progress: a value far above max fills the whole bar", "W13") {
-    // (value - min) * 100 / (max - min) converted to int: INT_MIN on x86
+TEST("widgets/progress: a value far above max fills the whole bar") {
+    // (W13: (value - min) * 100 / (max - min) was converted to int, INT_MIN on x86)
     set(V_A, Value(1e10f, VALUE_TYPE_FLOAT));
     show(PAGE_ID_W_PROGRESS);
     CHECK_EQ(countOther(RECT(PR_H), GREEN), 0);

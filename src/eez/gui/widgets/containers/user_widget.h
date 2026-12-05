@@ -37,6 +37,8 @@ struct UserWidgetWidgetState : public WidgetState {
     Value context;
 	bool repainted = false;
     const PageAsset* layout;
+    // the assets of the layout (the widgets of the layout are drawn with them)
+    Assets *layoutAssets;
     flow::FlowState *flowState;
     float timelinePosition;
 

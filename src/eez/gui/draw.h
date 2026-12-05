@@ -217,9 +217,13 @@ bool measureValueParts(const ValueParts &parts, const Style *style, int &w, int 
 // the height h, from the top of the box; -1 if the style has no font.
 int getValuePartsBaseline(const ValueParts &parts, const Style *style, int h);
 
+// The character of the text at xPos and the x of the cursor before the
+// character cursorPosition, with the text placed as drawText places it. A
+// style without a font: 0 and the x of the cursor of an empty text.
 int getCharIndexAtPosition(int xPos, const char *text, int textLength, int x, int y, int w, int h, const Style *style);
 int getCursorXPosition(int cursorPosition, const char *text, int textLength, int x, int y, int w, int h, const Style *style);
 
+// measureMultilineText: the height of the text, 0 if the style has no font
 void drawMultilineText(const char *text, int x, int y, int w, int h, const Style *style, bool active, int firstLineIndent, int hangingIndent);
 int measureMultilineText(const char *text, int x, int y, int w, int h, const Style *style, int firstLineIndent, int hangingIndent);
 

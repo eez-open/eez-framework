@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include <limits.h>
 #include <stdint.h>
 
 #if defined(EEZ_PLATFORM_STM32)
@@ -224,7 +225,7 @@ void fillRoundedRect(
 	int rtlx, int rtly, int rtrx, int rtry,
 	int rbrx, int rbry, int rblx, int rbly,
 	bool drawLine, bool fill,
-	int clip_x1 = -1, int clip_y1 = -1, int clip_x2 = -1, int clip_y2 = -1
+	int clip_x1 = INT_MIN, int clip_y1 = INT_MIN, int clip_x2 = INT_MAX, int clip_y2 = INT_MAX
 );
 
 void fillRoundedRect(
@@ -232,7 +233,7 @@ void fillRoundedRect(
 	int lineWidth,
 	int r,
 	bool drawLine, bool fill,
-	int clip_x1 = -1, int clip_y1 = -1, int clip_x2 = -1, int clip_y2 = -1
+	int clip_x1 = INT_MIN, int clip_y1 = INT_MIN, int clip_x2 = INT_MAX, int clip_y2 = INT_MAX
 );
 
 // fillRoundedRect with a line of its own width on each side (see

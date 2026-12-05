@@ -104,8 +104,8 @@ TEST("flow/catch_error: two errors before the CatchError runs are both handled")
     CHECK(logIndexPrefix("twice ") != -1);
 }
 
-TEST_BUG("flow/error: a message that is not a string is converted to text", "O15") {
-    // FlowError::Plain(value.getString()) with a number gives "(null)"
+TEST("flow/error: a message that is not a string is converted to text") {
+    // (O15: FlowError::Plain(value.getString()) with a number gave "(null)")
     runPage(PAGE_ID_FLOW_ERR_NONSTRING);
     REQUIRE(!harness::flowErrors().empty());
     CHECK(harness::flowErrors()[0].message.rfind("42", 0) == 0);

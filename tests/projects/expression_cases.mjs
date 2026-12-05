@@ -95,9 +95,20 @@ export const CASES = [
     [".5", "double", 0.5],
     ["1.5e3", "double", 1500.0],
     ["2.5e-3", "double", 0.0025],
-    // Studio writes an integer literal above the int32 range into an INT32
-    // constant (build/values.ts), so it becomes -1294967296
-    ["3000000000", "number", 3000000000, "NEW-expressions-1"],
+    // an integer literal above the int32 range is a uint32 up to 2^32 - 1, an
+    // int64 above that (as the integer operations give an int64 when the result
+    // doesn't fit into an int32) and a double from 2^63 up (NEW-expressions-1:
+    // Studio wrote it into an INT32 constant, so it became -1294967296)
+    ["3000000000", "uint32", 3000000000],
+    ["0xFFFFFFFF", "uint32", 4294967295],
+    ["-2147483648", "int32", -2147483648],
+    ["5000000000", "int64", 5000000000],
+    ["5000000000 + 1", "int64", 5000000001],
+    ["1e30", "double", 1e30],
+    // the bitwise operators take a uint32 as an int32, like JS does
+    ["0xFFFFFFFF & 5", "int32", 5],
+    ["~0xFFFFFFFF", "int32", 0],
+    ["0x80000000 >> 31", "int32", -1],
     ['"abc"', "string", "abc"],
     ["'single'", "string", "single"],
     ['""', "string", ""],
@@ -154,11 +165,12 @@ export const CASES = [
     // string + other type is the string + the text of the value (JS gives
     // "null"), like the BB3+ native variable slot_title in `${slot_title}: ...`
     ['"" + null', "string", ""],
-    // a double in a string is formatted with %g (6 significant digits)
-    ['"x" + 1234567.5', "string", "x1234567.5", "C11"],
-    ['"" + Math.PI', "string", "3.141592653589793", "C11"],
-    ['"" + 0.000001', "string", "0.000001", "C11"],
-    ['"" + (0.1 + 0.2)', "string", "0.30000000000000004", "C11"],
+    // a double in a string is written as JavaScript writes it, with all its
+    // digits (C11: %g, 6 significant digits)
+    ['"x" + 1234567.5', "string", "x1234567.5"],
+    ['"" + Math.PI', "string", "3.141592653589793"],
+    ['"" + 0.000001', "string", "0.000001"],
+    ['"" + (0.1 + 0.2)', "string", "0.30000000000000004"],
     ["g_int_array + g_int_array", "error", null],
     // blobs are concatenated (JS would concatenate their texts)
     ["Array.length(Blob.allocate(2) + Blob.allocate(3))", "uint32", 5],
@@ -329,25 +341,30 @@ export const CASES = [
     ["Date.make(2024, 1, 1, 0, 0, 0, 0) < Date.make(2024, 1, 2, 0, 0, 0, 0)", "boolean", true],
     // pinned: dates compare by value (JS compares the Date objects)
     ["Date.make(2024, 1, 1, 0, 0, 0, 0) == Date.make(2024, 1, 1, 0, 0, 0, 0)", "boolean", true],
-    // is_equal compares a uint32 and an int32 with toInt32: 3000000000 equals
-    // -1294967296
-    ["expr_nat_u32 == -1294967296", "boolean", false, "NEW-expressions-3"],
-    // == of two floats or two doubles also compares the unit: constants and
-    // variables have UNIT_NONE, computed values UNIT_UNKNOWN
-    ["expr_nat_volt == expr_float", "boolean", true, "O11"],
-    ['expr_float == Flow.parseFloat("2.5")', "boolean", true, "O11"],
-    ["0.5 + 1 == 1.5", "boolean", true, "O11"],
-    ["0.5 + 1 != 1.5", "boolean", false, "O11"],
-    ["2.5 <= 5.0 / 2", "boolean", true, "O11"],
-    ["5.0 / 2 > 2.5", "boolean", false, "O11"],
-    ["g_double * 1 == g_double", "boolean", true, "O11"],
-    // > is !< && !=, >= is !<: NaN, undefined and non-numeric strings are
-    // greater than anything
-    ["0.0 / 0 > 1", "boolean", false, "O11"],
-    ["0.0 / 0 >= 5", "boolean", false, "O11"],
-    ["expr_nat_undef > 0", "boolean", false, "O11"],
-    ["expr_nat_undef >= 0", "boolean", false, "O11"],
-    ['"abc" > 5', "boolean", false, "O11"],
+    // integers compare exactly, whatever their types (NEW-expressions-3: a uint32
+    // and an int32 were compared with toInt32, 3000000000 equaled -1294967296)
+    ["expr_nat_u32 == -1294967296", "boolean", false],
+    // numbers compare by value, whatever their type and unit (O11: == of two
+    // floats or two doubles also compared the unit, constants and variables have
+    // UNIT_NONE, computed values UNIT_UNKNOWN)
+    ["expr_nat_volt == expr_float", "boolean", true],
+    ['expr_float == Flow.parseFloat("2.5")', "boolean", true],
+    ["0.5 + 1 == 1.5", "boolean", true],
+    ["0.5 + 1 != 1.5", "boolean", false],
+    ["2.5 <= 5.0 / 2", "boolean", true],
+    ["5.0 / 2 > 2.5", "boolean", false],
+    ["g_double * 1 == g_double", "boolean", true],
+    // NaN, undefined and a string that is not a number are unordered: <, <=, >
+    // and >= are false (O11: > was !< && !=, >= was !<, so they were greater than
+    // anything)
+    ["0.0 / 0 > 1", "boolean", false],
+    ["0.0 / 0 >= 5", "boolean", false],
+    ["expr_nat_undef > 0", "boolean", false],
+    ["expr_nat_undef >= 0", "boolean", false],
+    ['"abc" > 5', "boolean", false],
+    ["0.0 / 0 <= 1", "boolean", false],
+    ["expr_nat_volt >= expr_float", "boolean", true],
+    ["expr_nat_u32 < expr_nat_i64", "boolean", true],
 
     //###########################################################################
     // logical operators and ! (the result is a boolean, as Studio types it;
@@ -379,9 +396,10 @@ export const CASES = [
     ["!expr_nat_undef", "boolean", true],
     ["!g_int_array", "boolean", false],
     ["!g_int_array[5]", "error", null],
-    // NaN is true in toBool (JS: falsy)
-    ["0.0 / 0 || false", "boolean", false, "NEW-expressions-2"],
-    ["!(0.0 / 0)", "boolean", true, "NEW-expressions-2"],
+    // NaN is false, as in JS (NEW-expressions-2: toBool took it as true)
+    ["0.0 / 0 || false", "boolean", false],
+    ["!(0.0 / 0)", "boolean", true],
+    ["!(expr_float * 0 / 0)", "boolean", true],
 
     //###########################################################################
     // unary + and -
@@ -420,7 +438,7 @@ export const CASES = [
     ["false ? g_int_array[5] : 3", "int32", 3],
     ["true ? g_int_array[5] : 3", "error", null],
     ["g_int_array[5] ? 1 : 2", "error", null],
-    ["0.0 / 0 ? 1 : 2", "int32", 2, "NEW-expressions-2"],
+    ["0.0 / 0 ? 1 : 2", "int32", 2],
     // an error inside Math.min must not leave an operand on the stack, which
     // the conditional would take as its condition (O1)
     ["g_int < 0 ? Math.min(g_int_array[5], 1) : 0", "int32", 0],
@@ -489,8 +507,10 @@ export const CASES = [
     // configuration has an evaluation stack of 64 entries, F8)
     ["[" + range(1, 18).join(", ") + "]", "array", range(1, 18)],
     ["[" + range(1, 19).join(", ") + "]", "array", range(1, 19)],
-    // an element that is an error is stored in the array
-    ["[g_int_array[5]]", "error", null, "O13"],
+    // an element that is an error makes the array an error (O13: it was stored
+    // in the array)
+    ["[g_int_array[5]]", "error", null],
+    ["[1, g_int_array[5], 3]", "error", null],
 
     //###########################################################################
     // Array.*, Struct.*
@@ -511,11 +531,15 @@ export const CASES = [
     ["Array.slice(g_int_array)", "array", [10, 20, 30]],
     ["Array.slice(g_int_array, 3)", "array", []],
     ["Array.slice(5, 1)", "error", null],
-    ["Array.slice(g_int_array, 1, 10)", "array", [20, 30], "O13"],
-    ["Array.slice(g_int_array, 5)", "array", [], "O13"],
-    ["Array.slice(g_int_array, -1)", "array", [30], "O13"],
-    ["Array.slice(g_int_array, 0, -1)", "array", [10, 20], "O13"],
-    ["Array.slice(g_int_array, 2, 1)", "array", [], "O13"],
+    // the bounds as in JS: a negative bound counts from the end, a bound out of
+    // range is clamped, end before start is an empty array (O13)
+    ["Array.slice(g_int_array, 1, 10)", "array", [20, 30]],
+    ["Array.slice(g_int_array, 5)", "array", []],
+    ["Array.slice(g_int_array, -1)", "array", [30]],
+    ["Array.slice(g_int_array, 0, -1)", "array", [10, 20]],
+    ["Array.slice(g_int_array, 2, 1)", "array", []],
+    ["Array.slice(g_int_array, -2, -1)", "array", [20]],
+    ["Array.slice(g_int_array, -10)", "array", [10, 20, 30]],
     ["Array.slice(g_int_array, g_int_array[9], 2)", "error", null],
     ["Array.slice(g_int_array[9], 1)", "error", null],
     ["Array.length(Array.allocate(3))", "uint32", 3],
@@ -551,8 +575,8 @@ export const CASES = [
     ["Array.isEqual([1, [2, 3]], [1, [2, 4]])", "boolean", false],
     ["Array.isEqual([1.0], [1])", "boolean", true],
     ["Array.isEqual(g_int_array[9], [1])", "error", null],
-    // the elements are compared with is_equal, which compares the units (O11)
-    ["Array.isEqual([0.5], [1.0 / 2])", "boolean", true, "O11"],
+    // the elements compare like == (O11: is_equal compared the units)
+    ["Array.isEqual([0.5], [1.0 / 2])", "boolean", true],
     ['Struct.isEqual(expr_point, Flow.makeValue("struct:expr_Point", {x: 1, y: 2}))', "boolean", true],
     ["Struct.clone(expr_point).y", "int32", 2],
     ['Flow.makeValue("struct:expr_Point", {x: 3, y: 4})', "array", [3, 4]],
@@ -565,8 +589,11 @@ export const CASES = [
     ["String.length(g_string)", "int32", 4],
     // pinned: not for numbers
     ["String.length(5)", "error", null],
-    // byte offsets: JS counts UTF-16 code units
-    ['String.length("\u00b5s")', "int32", 2, "O13"],
+    // String.length, substring, find and padStart count characters (UTF-8 code
+    // points), not bytes (O13)
+    ['String.length("\u00b5s")', "int32", 2],
+    // pinned: code points (JS counts UTF-16 code units, 2 here)
+    ['String.length("\u{1F600}")', "int32", 1],
     ['String.substring("hello", 1, 3)', "string", "el"],
     ['String.substring("hello", 1)', "string", "ello"],
     ['String.substring("hello", 2, 99)', "string", "llo"],
@@ -574,16 +601,17 @@ export const CASES = [
     ['String.substring("hello", 1.9, 3)', "string", "el"],
     ["String.substring(5, 1)", "error", null],
     ['String.substring("hello", 1, g_int_array[9])', "error", null],
-    // JS swaps start > end
-    ['String.substring("hello", 3, 1)', "string", "el", "O13"],
-    ['String.substring("\u00b5s", 1)', "string", "s", "O13"],
+    // start > end is swapped, as in JS (O13)
+    ['String.substring("hello", 3, 1)', "string", "el"],
+    ['String.substring("\u00b5s", 1)', "string", "s"],
+    ['String.substring("a\u{1F600}b", 1, 2)', "string", "\u{1F600}"],
     ['String.substring("hello", g_int_array[9], 3)', "error", null],
     ['String.find("hello", "ll")', "int32", 2],
     ['String.find("hello", "z")', "int32", -1],
     ['String.find("hello", "")', "int32", 0],
     // pinned: the arguments are converted to strings (JS has no indexOf on numbers)
     ["String.find(12345, 3)", "int32", 2],
-    ['String.find("a\u00b5b", "b")', "int32", 2, "O13"],
+    ['String.find("a\u00b5b", "b")', "int32", 2],
     ['String.find(g_int_array[9], "a")', "error", null],
     ['String.padStart("5", 3, "0")', "string", "005"],
     ['String.padStart("abc", 2, "0")', "string", "abc"],
@@ -592,25 +620,33 @@ export const CASES = [
     ['String.padStart("5", -1, "0")', "string", "5"],
     ['String.padStart("", 3, "ab")', "string", "aba"],
     ['String.padStart("5", 3, "")', "string", "5"],
-    ['String.padStart("\u00b5", 3, "0")', "string", "00\u00b5", "O13"],
+    ['String.padStart("\u00b5", 3, "0")', "string", "00\u00b5"],
+    ['String.padStart("a", 4, "\u00b5x")', "string", "\u00b5x\u00b5a"],
     ['String.padStart(g_int_array[9], 3, "0")', "error", null],
     ['String.split("a,b,c", ",")', "array", ["a", "b", "c"]],
     ['String.split("abc", ",")', "array", ["abc"]],
     // pinned: the separator must be a string (JS converts it)
     ['String.split("a b", 5)', "error", null],
-    // strtok: empty fields are dropped, the separator is a set of characters
-    ['String.split("a,,b", ",")', "array", ["a", "", "b"], "O13"],
-    ['String.split("a-b--c", "--")', "array", ["a-b", "c"], "O13"],
-    ['String.split("abc", "")', "array", ["a", "b", "c"], "O13"],
-    ['String.split("", ",")', "array", [""], "O13"],
+    // as in JS: empty fields are kept, the separator is a string, an empty
+    // separator splits into characters (O13: strtok dropped empty fields and took
+    // the separator as a set of characters)
+    ['String.split("a,,b", ",")', "array", ["a", "", "b"]],
+    ['String.split("a-b--c", "--")', "array", ["a-b", "c"]],
+    ['String.split("abc", "")', "array", ["a", "b", "c"]],
+    ['String.split("", ",")', "array", [""]],
+    ['String.split(",a,", ",")', "array", ["", "a", ""]],
+    ['String.split("a\u00b5", "")', "array", ["a", "\u00b5"]],
+    ['String.split("", "")', "array", []],
     ['String.split(g_int_array[9], ",")', "error", null],
     ["String.fromCodePoint(65)", "string", "A"],
     ["String.fromCodePoint(181)", "string", "\u00b5"],
     ["String.fromCodePoint(8364)", "string", "\u20ac"],
     ["String.fromCodePoint(128512)", "string", "\u{1F600}"],
     ['String.fromCodePoint("66")', "string", "B"],
-    // JS: RangeError; here the bits of -1 are encoded as a 4-byte sequence
-    ["String.fromCodePoint(-1)", "error", null, "NEW-expressions-9"],
+    // not a code point: an error, a RangeError in JS (NEW-expressions-9: the bits
+    // of -1 were encoded as a 4-byte sequence)
+    ["String.fromCodePoint(-1)", "error", null],
+    ["String.fromCodePoint(1114112)", "error", null],
     ['String.codePointAt("ABC", 1)', "int32", 66],
     ['String.codePointAt("a\u00b5b", 1)', "int32", 181],
     ['String.codePointAt("a\u00b5b", 2)', "int32", 98],
@@ -667,10 +703,10 @@ export const CASES = [
     ["Math.log10(expr_float)", "float", Math.log10(2.5)],
     // pinned: not for strings (JS converts)
     ['Math.sin("1")', "error", null],
-    // an integer argument gives a float (single precision), Studio types the
-    // result as double
-    ["Math.sin(1)", "double", Math.sin(1), "NEW-expressions-5"],
-    ["Math.log10(100)", "double", 2.0, "NEW-expressions-5"],
+    // an integer argument gives a double, as Studio types it (NEW-expressions-5:
+    // a float)
+    ["Math.sin(1)", "double", Math.sin(1)],
+    ["Math.log10(100)", "double", 2.0],
     // the int64 path gives a double (O10: it stored a double into a FLOAT value)
     ["Math.sin(expr_nat_i64)", "number", Math.sin(5e9)],
     ["Math.log10(expr_nat_u32)", "number", Math.log10(3e9)],
@@ -682,7 +718,8 @@ export const CASES = [
     ["Math.pow(expr_float, expr_float)", "float", 9.882117688026186],
     ["Math.pow(-8.0, 1.0 / 3)", "double", NAN],
     ["Math.pow(2, g_int_array[9])", "error", null],
-    ["Math.pow(expr_nat_i64, 2)", "double", 2.5e19, "O15"],
+    // int64 arguments (O15: an error)
+    ["Math.pow(expr_nat_i64, 2)", "double", 2.5e19],
     ["Math.pow(g_int_array[9], 2)", "error", null],
     ["Math.abs(-3)", "int32", 3],
     ["Math.abs(-2.5)", "double", 2.5],
@@ -700,20 +737,30 @@ export const CASES = [
     ["Math.floor(expr_float)", "float", 2.0],
     ["Math.ceil(expr_float)", "float", 3.0],
     ['Math.floor("2.5")', "error", null],
-    ["Math.floor(expr_nat_i64)", "int64", 5000000000, "O15"],
-    ["Math.ceil(expr_nat_i64)", "int64", 5000000000, "O15"],
+    // an int64 stays an int64 (O15: an error)
+    ["Math.floor(expr_nat_i64)", "int64", 5000000000],
+    ["Math.ceil(expr_nat_i64)", "int64", 5000000000],
     ["Math.round(2.5)", "double", 3.0],
     ["Math.round(2.4)", "double", 2.0],
     ["Math.round(2.346, 2)", "double", 2.35],
     ["Math.round(expr_float)", "float", 3.0],
+    ["Math.round(-expr_float)", "float", -2.0],
     ["Math.round(5)", "int32", 5],
-    // C round() rounds half away from zero, JS Math.round half up
-    ["Math.round(-2.5)", "double", -2.0, "NEW-expressions-4"],
-    // roundN(double) uses a float power of ten
-    ["Math.round(0.123456789012, 11)", "double", 0.12345678901, "O15"],
-    // the digits argument is not checked for an error
-    ["Math.round(2.5, g_int_array[9])", "error", null, "O15"],
-    ["Math.round(expr_nat_i64)", "int64", 5000000000, "O15"],
+    // a half rounds up, as in JS Math.round (NEW-expressions-4: round() of C
+    // rounds it away from zero)
+    ["Math.round(-2.5)", "double", -2.0],
+    // the value is scaled in decimal, as in Studio's JS (1.005 * 100 is
+    // 100.49999999999999)
+    ["Math.round(1.005, 2)", "double", 1.01],
+    ["Math.round(-1.005, 2)", "double", -1.0],
+    // (O15: roundN(double) used a float power of ten)
+    ["Math.round(0.123456789012, 11)", "double", 0.12345678901],
+    // an invalid digits argument is an error (O15: it was not checked)
+    ["Math.round(2.5, g_int_array[9])", "error", null],
+    // pinned: a negative number of digits is an error (Studio's JS gives NaN)
+    ["Math.round(2.5, -1)", "error", null],
+    // an int64 stays an int64 (O15: an error)
+    ["Math.round(expr_nat_i64)", "int64", 5000000000],
     ["Math.round(g_int_array[9], 2)", "error", null],
     ["Math.min(3, 1, 2)", "int32", 1],
     ["Math.max(3, 1, 2)", "int32", 3],
@@ -726,8 +773,11 @@ export const CASES = [
     ["Math.max(1, 0.0 / 0)", "double", NAN],
     ["Math.min(0.0 / 0, 1)", "double", NAN],
     ["Math.max(1, g_int_array[9])", "error", null],
-    ["Math.max(0.0 / 0, 1)", "double", NAN, "O11"],
-    ["Math.min(1, 0.0 / 0)", "double", NAN, "NEW-expressions-8"],
+    // a NaN argument is the result wherever it is (O11, NEW-expressions-8: only
+    // as one of the arguments)
+    ["Math.max(0.0 / 0, 1)", "double", NAN],
+    ["Math.min(1, 0.0 / 0)", "double", NAN],
+    ["Math.max(1, 0.0 / 0, 2)", "double", NAN],
     ["Math.min(g_int_array[5], 1) + 1", "error", null],
 
     //###########################################################################
@@ -766,8 +816,9 @@ export const CASES = [
     ["Date.getYear(Date.make(1960, 1, 1, 0, 0, 0, 0))", "int32", 1960],
     // after 2225 (F20: breakDate kept the year offset in a uint8_t)
     ["Date.getYear(Date.make(2300, 1, 1, 0, 0, 0, 0))", "int32", 2300],
-    // the fraction of a second is read as an integer number of milliseconds
-    ['Date.getMilliseconds(Date.fromString("2024-03-15T10:20:30.5"))', "int32", 500, "NEW-expressions-6"],
+    // the fraction of a second is a decimal fraction (NEW-expressions-6: it was
+    // read as an integer number of milliseconds)
+    ['Date.getMilliseconds(Date.fromString("2024-03-15T10:20:30.5"))', "int32", 500],
     ["Date.make(g_int_array[9], 1, 1, 0, 0, 0, 0)", "error", null],
     // expressions_flow_test.cpp sets getDateNowHook
     ["Date.now()", "any", null],
@@ -802,14 +853,14 @@ export const CASES = [
     // pinned: the whole string must be a number (JS parseInt gives 42)
     ['Flow.parseInteger("42abc")', "error", null],
     // JS parseInt and parseFloat give NaN for ""
-    ['Flow.parseInteger("")', "error", null, "NEW-expressions-7"],
-    ['Flow.parseInteger("3000000000")', "error", null, "C10"],
+    ['Flow.parseInteger("")', "error", null],
+    ['Flow.parseInteger("3000000000")', "error", null],
     ['Flow.parseFloat("2.5")', "float", 2.5],
     ['Flow.parseFloat("1e3")', "float", 1000.0],
     ['Flow.parseFloat("x")', "error", null],
     ['Flow.parseDouble("0.1")', "double", 0.1],
     ['Flow.parseDouble(" -1.5e-3 ")', "double", -0.0015],
-    ['Flow.parseDouble("")', "error", null, "NEW-expressions-7"],
+    ['Flow.parseDouble("")', "error", null],
     ["Flow.toInteger(2.9)", "int32", 2],
     ["Flow.toInteger(-2.9)", "int32", -2],
     ['Flow.toInteger("12")', "int32", 12],
@@ -819,8 +870,9 @@ export const CASES = [
     ['Flow.getBitmapIndex("nope")', "int32", 0],
     ['Array.length(Crypto.sha256("abc"))', "uint32", 32],
     ["Crypto.sha256(Blob.allocate(1))[0]", "uint32", 0x6E],
-    // sha256.c shifts the 0x80 padding byte by 24 in an int (undefined behaviour)
-    ['Crypto.sha256("")[0]', "uint32", 0xE3, "NEW-expressions-10@san"],
+    // (NEW-expressions-10: sha256.c shifted the 0x80 padding byte by 24 in an int,
+    // undefined behaviour)
+    ['Crypto.sha256("")[0]', "uint32", 0xE3],
     ["Crypto.sha256(5)", "error", null],
     ["Array.length(Blob.allocate(10))", "uint32", 10],
 ];

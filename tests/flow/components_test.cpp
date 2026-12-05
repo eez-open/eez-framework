@@ -211,9 +211,9 @@ TEST("flow/delay: a pending delay keeps its action flow state alive") {
     CHECK_EQ(childCount(flowState), 0);
 }
 
-TEST_BUG("flow/delay: a delay across the 32-bit millisecond wrap waits", "O15") {
-    // millis() + 100 wraps to a small number, so millis() >= waitUntil holds
-    // at once
+TEST("flow/delay: a delay across the 32-bit millisecond wrap waits") {
+    // the delay counts the elapsed milliseconds (O15: millis() + 100 wrapped
+    // to a small number, so millis() >= waitUntil held at once)
     harness::advance(0xFFFFFFFFu - harness::now() - 40);
     pageFlowState(PAGE_ID_FLOW_DELAY);
     harness::frame(3);
@@ -244,10 +244,11 @@ TEST("flow/watch: fires again when the value changes, once per change") {
     CHECK_LOGGED("watch 6");
 }
 
-TEST_BUG("flow/watch: a flow state in error does not run its Watch components", "F17") {
-    // BB3+ sets the error flag on a flow that must not execute anything more;
-    // visitWatchList ignores it. The Watch output is wired to the Log input "v":
-    // the Log task is dropped by the tick, but the Watch already propagated.
+TEST("flow/watch: a flow state in error does not run its Watch components") {
+    // a flow state with the error flag executes nothing more (BB3+
+    // setExternalFlowError). The Watch output is wired to the Log input "v"
+    // (F17: visitWatchList ignored the flag, the Log task was dropped by the
+    // tick, but the Watch already propagated).
     auto flowState = runPage(PAGE_ID_FLOW_WATCH);
     int logIndexInFlow = -1;
     for (uint32_t i = 0; i < flowState->flow->components.count; i++) {
@@ -353,14 +354,16 @@ TEST("flow/sort_array: a value that is not an array is a flow error") {
     CHECK_NOT_LOGGED("sort bad result");
 }
 
-TEST_BUG("flow/sort_array: integers above 2^24 are compared exactly", "O15") {
-    // the comparator converts to float: 16777217 and 16777216 compare equal
+TEST("flow/sort_array: integers above 2^24 are compared exactly") {
+    // integers are compared as integers (O15: the comparator converted them to
+    // float, 16777217 and 16777216 compared equal)
     runPage(PAGE_ID_FLOW_SORT);
     CHECK_LOGGED("big 16777216,16777217");
 }
 
-TEST_BUG("flow/sort_array: an invalid struct field index stops the component", "O15") {
-    // no return after the error: the unsorted array still goes to the output
+TEST("flow/sort_array: an invalid struct field index stops the component") {
+    // (O15: no return after the error, the unsorted array still went to the
+    // output)
     auto flowState = pageFlowState(PAGE_ID_FLOW_SORT_STRUCT);
     int index = findComponent(flowState, defs_v3::COMPONENT_TYPE_SORT_ARRAY_ACTION);
     REQUIRE(index != -1);
@@ -371,16 +374,16 @@ TEST_BUG("flow/sort_array: an invalid struct field index stops the component", "
     CHECK_EQ(logIndexPrefix("by value"), -1);
 }
 
-TEST_BUG("flow/sort_array: the sequence output fires after the result", "NEW-flow-2") {
-    // executeSortArrayComponent only propagates the result output
+TEST("flow/sort_array: the sequence output fires after the result") {
+    // (NEW-flow-2: executeSortArrayComponent only propagated the result output)
     runPage(PAGE_ID_FLOW_SORT_SEQ);
     CHECK_LOGGED("sort result 1,2");
     CHECK_LOGGED("sort seqout");
 }
 
-TEST_BUG("flow/sort_array: with catchError the sorted array still goes to the result output", "NEW-flow-3") {
-    // the result is sent to outputs.count - 1, which is @error when catchError
-    // adds that output
+TEST("flow/sort_array: with catchError the sorted array still goes to the result output") {
+    // the result is output 1 (NEW-flow-3: it was sent to outputs.count - 1,
+    // which is @error when catchError adds that output)
     runPage(PAGE_ID_FLOW_SORT_CATCH);
     CHECK_LOGGED("sort catch result 1,2");
     CHECK_NOT_LOGGED("sort catch error");
@@ -399,8 +402,9 @@ TEST("flow/animate: moves the page timeline from 0 to 1 at speed 1 in one second
     CHECK_NEAR(flowState->timelinePosition, 1.0, 1e-6);
 }
 
-TEST_BUG("flow/animate: a negative speed ends the animation or is an error", "O15") {
-    // the position moves away from "to" and the component never ends
+TEST("flow/animate: a negative speed ends the animation or is an error") {
+    // a negative speed is an invalid Speed (O15: the position moved away from
+    // "to" and the component never ended)
     runPage(PAGE_ID_FLOW_ANIMATE_NEG, 200);
     CHECK(logged("anim neg done") || !harness::flowErrors().empty());
 }
@@ -431,8 +435,9 @@ TEST("flow/line_chart: a value on the input adds a point") {
     CHECK(harness::flowErrors().empty());
 }
 
-TEST_BUG("flow/line_chart: maxPoints 0 is rejected", "O15") {
-    // numPoints < maxPoints is false and the ring index is taken % 0
+TEST("flow/line_chart: maxPoints 0 is rejected") {
+    // an invalid Max points, no state (O15: numPoints < maxPoints was false and
+    // the ring index was taken % 0)
     auto flowState = pageFlowState(PAGE_ID_FLOW_LINECHART);
     int index;
     auto component = lineChartComponent(flowState, index);

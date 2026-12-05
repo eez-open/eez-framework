@@ -25,7 +25,7 @@ namespace harness {
 // flow records
 
 static std::vector<FlowErrorRecord> g_flowErrors;
-static int g_stopScriptCount;
+static std::vector<eez::Assets *> g_stopScriptAssets;
 static std::vector<std::string> g_logMessages;
 
 std::vector<FlowErrorRecord> &flowErrors() {
@@ -33,7 +33,11 @@ std::vector<FlowErrorRecord> &flowErrors() {
 }
 
 int stopScriptCount() {
-    return g_stopScriptCount;
+    return (int)g_stopScriptAssets.size();
+}
+
+std::vector<eez::Assets *> &stopScriptAssets() {
+    return g_stopScriptAssets;
 }
 
 std::vector<std::string> &logMessages() {
@@ -42,7 +46,7 @@ std::vector<std::string> &logMessages() {
 
 void clearFlowRecords() {
     g_flowErrors.clear();
-    g_stopScriptCount = 0;
+    g_stopScriptAssets.clear();
     g_logMessages.clear();
 }
 
@@ -50,8 +54,8 @@ static void onFlowError(eez::flow::FlowState *flowState, int componentIndex, con
     g_flowErrors.push_back({ flowState ? (int)flowState->flowIndex : -1, componentIndex, errorMessage ? errorMessage : "" });
 }
 
-static void stopScript() {
-    g_stopScriptCount++;
+static void stopScript(eez::flow::FlowState *flowState) {
+    g_stopScriptAssets.push_back(flowState ? flowState->assets : nullptr);
 }
 
 static void logInfo(eez::flow::FlowState *, unsigned, const char *message) {

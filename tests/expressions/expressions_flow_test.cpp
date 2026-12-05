@@ -309,8 +309,8 @@ TEST("expressions/SetColorTheme: a theme that is not a string is reported") {
     CHECK(anyErrorContains("Unknown theme"));
 }
 
-TEST_BUG("expressions/SelectLanguage: a language that is not a string is reported", "O14") {
-    // strcmp(languageID, NULL)
+TEST("expressions/SelectLanguage: a language that is not a string is reported") {
+    // the language is looked up by its text (O14: strcmp(languageID, NULL))
     showPage(gui::PAGE_ID_EXPR_BAD_LANGUAGE);
     CHECK(anyErrorContains("Unknown language"));
 }

@@ -143,8 +143,8 @@ TEST("core/value text: double fixed decimals") {
     CHECK_EQ(text(doubleWithUnit(2.5, UNIT_VOLT, FLOAT_OPTIONS_SET_NUM_FIXED_DECIMALS(2))), "2.50 V");
 }
 
-TEST_BUG("core/value text: double fixed decimals keep double precision", "C11") {
-    // stringAppendFloat converts to float: 123456789.12 -> 123456792.00
+TEST("core/value text: double fixed decimals keep double precision") {
+    // (C11: stringAppendFloat converted to float, 123456789.12 -> 123456792.00)
     CHECK_EQ(text(doubleWithUnit(123456789.12, UNIT_UNKNOWN, FLOAT_OPTIONS_SET_NUM_FIXED_DECIMALS(2))), "123456789.12");
 }
 
@@ -209,14 +209,15 @@ TEST("core/value text: value pointer shows the target") {
     CHECK_EQ(text(Value((Value *)nullptr)), "");
 }
 
-TEST_BUG("core/value text: blob shows its size", "C11") {
-    // prints the low 32 bits of the BlobRef pointer
+TEST("core/value text: blob shows its size") {
+    // (C11: it printed the low 32 bits of the BlobRef pointer)
     uint8_t data[5] = { 1, 2, 3, 4, 5 };
     CHECK_EQ(text(Value::makeBlobRef(data, 5, 0)), "blob (size=5)");
 }
 
-TEST_BUG("core/value text: versioned string shows the string", "NEW-core-1") {
-    // getString() handles only STRING and STRING_REF, so the text is empty
+TEST("core/value text: versioned string shows the string") {
+    // the string of strValue (NEW-core-1: getString() doesn't take a
+    // versioned string, the text was empty)
     Value v((uint8_t)3, "versioned");
     CHECK_EQ(v.getType(), VALUE_TYPE_VERSIONED_STRING);
     CHECK_EQ(text(v), "versioned");
@@ -236,7 +237,7 @@ TEST("core/value toString: integers of every width") {
     CHECK_EQ(toStr(Value((uint64_t)10000000000ULL, VALUE_TYPE_UINT64)), "10000000000");
 }
 
-TEST("core/value toString: floating point with %g") {
+TEST("core/value toString: floating point") {
     CHECK_EQ(toStr(Value(2.5, VALUE_TYPE_DOUBLE)), "2.5");
     CHECK_EQ(toStr(Value(0.1, VALUE_TYPE_DOUBLE)), "0.1");
     // the unit is not part of toString
@@ -269,9 +270,31 @@ TEST("core/value toString: makes a new string ref") {
     CHECK_STR(s.getString(), "42");
 }
 
-TEST_BUG("core/value toString: double keeps all significant digits", "C11") {
-    // %g: a date in ms becomes 1.73e+12 when it is concatenated into a string
+TEST("core/value toString: double keeps all significant digits") {
+    // a date in ms concatenated into a string (C11: %g gave 1.73e+12)
     CHECK_EQ(toStr(Value(1730000000123.0, VALUE_TYPE_DOUBLE)), "1730000000123");
+}
+
+TEST("core/value toString: numbers are written as JavaScript writes them") {
+    // the shortest text that reads back as the same number (C11)
+    CHECK_EQ(toStr(Value(0.1 + 0.2, VALUE_TYPE_DOUBLE)), "0.30000000000000004");
+    CHECK_EQ(toStr(Value(100.0, VALUE_TYPE_DOUBLE)), "100");
+    CHECK_EQ(toStr(Value(-0.5, VALUE_TYPE_DOUBLE)), "-0.5");
+    CHECK_EQ(toStr(Value(-0.0, VALUE_TYPE_DOUBLE)), "0");
+    CHECK_EQ(toStr(Value(1e20, VALUE_TYPE_DOUBLE)), "100000000000000000000");
+    CHECK_EQ(toStr(Value(1.5e21, VALUE_TYPE_DOUBLE)), "1.5e+21");
+    CHECK_EQ(toStr(Value(0.000001, VALUE_TYPE_DOUBLE)), "0.000001");
+    CHECK_EQ(toStr(Value(1.25e-7, VALUE_TYPE_DOUBLE)), "1.25e-7");
+    CHECK_EQ(toStr(Value(-1e-7, VALUE_TYPE_DOUBLE)), "-1e-7");
+    CHECK_EQ(toStr(Value(1.7976931348623157e308, VALUE_TYPE_DOUBLE)), "1.7976931348623157e+308");
+    CHECK_EQ(toStr(Value(5e-324, VALUE_TYPE_DOUBLE)), "5e-324");
+    CHECK_EQ(toStr(Value((double)NAN, VALUE_TYPE_DOUBLE)), "NaN");
+    CHECK_EQ(toStr(Value((double)INFINITY, VALUE_TYPE_DOUBLE)), "Infinity");
+    CHECK_EQ(toStr(Value(-(double)INFINITY, VALUE_TYPE_DOUBLE)), "-Infinity");
+    // a float: the shortest text that reads back as the same float
+    CHECK_EQ(toStr(Value(0.1f, UNIT_NONE)), "0.1");
+    CHECK_EQ(toStr(Value(1234567.0f, UNIT_NONE)), "1234567");
+    CHECK_EQ(toStr(Value(3.4028235e38f, UNIT_NONE)), "3.4028235e+38");
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -308,8 +331,9 @@ TEST("core/value: type name of a value pointer is the target's") {
     CHECK_STR(typeName(Value((Value *)nullptr)), "null");
 }
 
-TEST_BUG("core/value: type name of a pointer to a value pointer", "C11") {
-    // the implicit Value(Value *) wraps the pointer again: endless recursion
+TEST("core/value: type name of a pointer to a value pointer") {
+    // the type name of the target (C11: the implicit Value(Value *) wrapped the
+    // pointer again, an endless recursion)
     Value target(5);
     Value inner(&target);
     Value outer(&inner);

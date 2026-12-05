@@ -89,11 +89,12 @@ bool LineChartWidgetComponenentExecutionState::onInputValue(FlowState *flowState
 
     uint32_t pointIndex;
 
-    if (numPoints < component->maxPoints) {
+    // the points this state has room for
+    if (numPoints < maxPoints) {
         pointIndex = numPoints++;
     } else {
-        startPointIndex = (startPointIndex + 1) % component->maxPoints;
-        pointIndex = (startPointIndex + component->maxPoints - 1) % component->maxPoints;
+        startPointIndex = (startPointIndex + 1) % maxPoints;
+        pointIndex = (startPointIndex + maxPoints - 1) % maxPoints;
     }
 
     Value value;
@@ -134,6 +135,11 @@ void executeLineChartWidgetComponent(FlowState *flowState, unsigned componentInd
 
     auto executionState = (LineChartWidgetComponenentExecutionState *)flowState->componenentExecutionStates[componentIndex];
     if (!executionState) {
+        if (component->maxPoints == 0) {
+            throwError(flowState, componentIndex, FlowError::PropertyInvalid("LineChart Widget", "Max points"));
+            return;
+        }
+
         executionState = allocateComponentExecutionState<LineChartWidgetComponenentExecutionState>(flowState, componentIndex);
         executionState->init(component->lines.count, component->maxPoints);
 

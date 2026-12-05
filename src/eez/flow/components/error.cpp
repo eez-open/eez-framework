@@ -19,11 +19,13 @@ namespace flow {
 
 void executeErrorComponent(FlowState *flowState, unsigned componentIndex) {
 	Value expressionValue;
-	if (!evalProperty(flowState, componentIndex, defs_v3::EVAL_EXPR_ACTION_COMPONENT_PROPERTY_EXPRESSION, expressionValue, FlowError::Property("Error", "Message"))) {
+	if (!evalProperty(flowState, componentIndex, defs_v3::ERROR_ACTION_COMPONENT_PROPERTY_MESSAGE, expressionValue, FlowError::Property("Error", "Message"))) {
 		return;
 	}
 
-	throwError(flowState, componentIndex, FlowError::Plain(expressionValue.getString()));
+	// a message that is not a string (e.g. a number) as text
+	Value message = expressionValue.toString(0x6d3e2a91);
+	throwError(flowState, componentIndex, FlowError::Plain(message.getString()));
 }
 
 } // namespace flow

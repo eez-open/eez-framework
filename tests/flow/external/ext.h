@@ -138,7 +138,9 @@ static const uint32_t BOOKMARK = 0x00FFFF;      // #ffff00
 static const uint32_t MOD_FILL = 0x80C040;      // #40c080
 static const uint32_t MOD_LINE = 0x0040C0;      // #c04000
 static const uint32_t MOD_CUSTOM = 0xC04080;    // #8040c0
-static const uint32_t MOD_BITMAP = 0x40C080;    // #80c040
+// mod_bitmap: #80c040 in a 16 bpp bitmap, drawn with the high bits of each
+// RGB565 channel repeated in its low bits
+static const uint32_t MOD_BITMAP = 0x42C384;    // #84c342
 
 // the color indexes of fwtest_ext: module colors 65534 - k, then the custom colors
 static const uint16_t MOD_FILL_INDEX = 65534;

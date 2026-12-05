@@ -86,11 +86,12 @@ void executeLoopComponent(FlowState *flowState, unsigned componentIndex) {
         assignValue(flowState, componentIndex, loopComponentExecutionState->dstValue, currentValue);
     }
 
+    // done when the value is past To, also when they can't be compared (NaN)
     bool condition;
     if (stepValue.toDouble(nullptr) > 0) {
-        condition = op_great(currentValue, loopComponentExecutionState->toValue).toBool();
+        condition = !op_less_eq(currentValue, loopComponentExecutionState->toValue).toBool();
     } else {
-        condition = op_less(currentValue, loopComponentExecutionState->toValue).toBool();
+        condition = !op_great_eq(currentValue, loopComponentExecutionState->toValue).toBool();
     }
 
     if (condition) {

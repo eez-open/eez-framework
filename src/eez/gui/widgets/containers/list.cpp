@@ -123,16 +123,17 @@ void ListWidgetState::render() {
     auto widget = (const ListWidget *)widgetCursor.widget;
     const Style *style = getStyle(widget->style);
 
+    // the background after the last item, the whole list without items
     auto n = count - startPosition;
 
     if (widget->listType == LIST_TYPE_VERTICAL) {
-        auto offset = n * getItemHeight(widget, widgetCursor.h) + (n - 1) * widget->gap;
+        auto offset = n > 0 ? n * getItemHeight(widget, widgetCursor.h) + (n - 1) * widget->gap : 0;
         auto height = widgetCursor.h;
         if (offset < height) {
             drawRectangle(widgetCursor.x, widgetCursor.y + offset, widgetCursor.w, MIN(widgetCursor.h, height - offset), style);
         }
     } else {
-        auto offset = n * getItemWidth(widget, widgetCursor.w) + (n - 1) * widget->gap;
+        auto offset = n > 0 ? n * getItemWidth(widget, widgetCursor.w) + (n - 1) * widget->gap : 0;
         auto width = widgetCursor.w;
         if (offset < width) {
             drawRectangle(widgetCursor.x + offset, widgetCursor.y, MIN(widgetCursor.w, width - offset), widgetCursor.h, style);

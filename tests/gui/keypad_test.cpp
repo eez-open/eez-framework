@@ -180,8 +180,9 @@ TEST("gui/keypad: the sign key before the digits starts a negative value") {
     CHECK_EQ(keypadText(), std::string("-7 V"));
 }
 
-TEST_BUG("gui/keypad: the sign key removes the minus sign", "NEW-gui-3@san") {
-    // the minus is removed with stringCopy (strncpy) from the buffer into itself
+TEST("gui/keypad: the sign key removes the minus sign") {
+    // the text moves one place to the left (NEW-gui-3: stringCopy, a strncpy
+    // from the buffer into itself)
     startNumeric(Value(5.0f, UNIT_VOLT), signedOptions());
     typeNumeric("3");
     tapNumericKey("sign");
@@ -328,7 +329,9 @@ TEST("gui/keypad: at most 16 characters are typed in the numeric keypad") {
     CHECK_EQ(numericText(), std::string("1111111111111111 V"));
 }
 
-TEST_BUG("gui/keypad: the keypad text of 15 typed digits keeps its unit", "G17") {
+TEST("gui/keypad: the keypad text of 15 typed digits keeps its unit") {
+    // the text and the unit fit the keypad text (G17: getKeypadText gave
+    // getText a count of 16)
     NumericKeypadOptions options;
     startNumeric(Value(5.0f, UNIT_VOLT), options);
     for (int i = 0; i < 15; i++) {
@@ -578,21 +581,50 @@ TEST("gui/keypad: a password with a long label and initial text fits the text bu
     CHECK(strlen(value.getString()) <= MAX_KEYPAD_TEXT_LENGTH);
 }
 
-TEST_BUG("gui/keypad: back deletes a whole UTF-8 character", "G13") {
+TEST("gui/keypad: back deletes a whole UTF-8 character") {
+    // (G13: back deleted one byte)
     startText(nullptr, "a\xc3\xb1", 0, 20);
     tapTextKey("back");
     CHECK_EQ(keypadText(), std::string("a"));
 }
 
-TEST_BUG("gui/keypad: a touch at the end of a UTF-8 text puts the cursor at the end", "G13") {
+TEST("gui/keypad: a touch at the end of a UTF-8 text puts the cursor at the end") {
+    // the cursor position is a character index (G13: the character index of the
+    // touch was taken as a byte index)
     startText(nullptr, "\xc3\xb1\xc3\xb1", 0, 20);
     tap(700, 30);
     tapTextKey("a");
     CHECK_EQ(keypadText(), std::string("\xc3\xb1\xc3\xb1" "a"));
 }
 
-TEST_BUG("gui/keypad: a key with a non-ASCII label inserts the whole character", "G13") {
+TEST("gui/keypad: a key with a non-ASCII label inserts the whole character") {
+    // (G13: the first byte of the label was inserted)
     startText(nullptr, "", 0, 20);
     tapTextKey("n~");
     CHECK_EQ(keypadText(), std::string("\xc3\xb1"));
+}
+
+TEST("gui/keypad: a password shows a star for every UTF-8 character") {
+    startText(nullptr, "", 0, 20, true);
+    g_textKeypad.key("\xc3\xb1", 2);
+    g_textKeypad.key("\xc3\xb1", 2);
+    CHECK_EQ(keypadText(), std::string("*\xc3\xb1"));
+    harness::advance(501);
+    CHECK_EQ(keypadText(), std::string("**"));
+}
+
+TEST("gui/keypad: the cursor position counts the UTF-8 characters of the label and the text") {
+    startText("\xc3\xb1:", "\xc3\xb1" "a", 0, 20);
+    CHECK_EQ(g_textKeypad.getCursorPosition(), 4);
+    g_textKeypad.setCursorPosition(3);
+    g_textKeypad.key('b');
+    CHECK_EQ(keypadText(), std::string("\xc3\xb1:\xc3\xb1" "ba"));
+    CHECK_EQ(g_textKeypad.getCursorPosition(), 4);
+}
+
+TEST("gui/keypad: the numeric keypad ignores a key with a non-ASCII label") {
+    startNumeric(Value(5.0f, UNIT_VOLT), voltOptions());
+    typeNumeric("3");
+    g_numericKeypad.key("\xc3\xb1", 2);
+    CHECK_EQ(keypadText(), std::string("3 V"));
 }

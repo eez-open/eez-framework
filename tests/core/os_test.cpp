@@ -207,9 +207,9 @@ TEST("core/os: the real millis counts milliseconds") {
     CHECK(b - a < 10000);
 }
 
-TEST_BUG("core/os: the real millis counts from the start of the program", "C13") {
-    // it is the OS uptime (steady clock epoch) truncated to 32 bits: it wraps
-    // 49.7 days after boot, not after the program start
+TEST("core/os: the real millis counts from the start of the program") {
+    // from its first call, so it wraps 49.7 days after the program start
+    // (C13: it was the OS uptime, the steady clock epoch, truncated to 32 bits)
     using namespace std::chrono;
     uint32_t real = __real__ZN3eez6millisEv();
     uint32_t sinceStart = (uint32_t)duration_cast<milliseconds>(steady_clock::now() - g_programStart).count();

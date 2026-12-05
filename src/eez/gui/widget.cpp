@@ -117,6 +117,8 @@ static size_t g_widgetStateSizes[] = {
 };
 #undef WIDGET_TYPE
 
+static const unsigned NUM_WIDGET_TYPES = sizeof(g_widgetStateSizes) / sizeof(g_widgetStateSizes[0]);
+
 ////////////////////////////////////////////////////////////////////////////////
 
 bool WidgetState::updateState() {
@@ -333,6 +335,12 @@ struct StyleVariantScope {
 void enumWidget() {
     WidgetCursor &widgetCursor = g_widgetCursor;
     const Widget *widget = widgetCursor.widget;
+
+    // A widget type unknown to the framework (e.g. in assets built with a newer
+    // Studio) is ignored: it gets no state, it is neither drawn nor found.
+    if (widget->type >= NUM_WIDGET_TYPES) {
+        return;
+    }
 
 	auto widgetState = widgetCursor.currentState;
 
@@ -901,7 +909,8 @@ void applyTimeline(WidgetCursor& widgetCursor, Rect &widgetRect) {
         auto h = widgetCursor.widget->height;
         float opacity = 1.0f;
 
-        auto timelinePosition = widgetCursor.flowState->timelinePosition;
+        // without a flow state (the flow is stopped) at the start of the timeline
+        auto timelinePosition = widgetCursor.flowState ? widgetCursor.flowState->timelinePosition : 0.0f;
         for (uint32_t i = 0; i < widgetCursor.widget->timeline.count; i++) {
             auto keyframe = widgetCursor.widget->timeline[i];
 
@@ -1011,9 +1020,16 @@ void applyTimeline(WidgetCursor& widgetCursor, Rect &widgetRect) {
         widgetRect.x = x;
         widgetRect.y = y;
 
-        widgetRect.w = w;
-        widgetRect.h = h;
+        // an easing function that overshoots (easeOutBack, ...) can take the
+        // size and the opacity past their limits
+        widgetRect.w = w > 0 ? w : 0;
+        widgetRect.h = h > 0 ? h : 0;
 
+        if (!(opacity > 0.0f)) {
+            opacity = 0.0f;
+        } else if (opacity > 1.0f) {
+            opacity = 1.0f;
+        }
         widgetCursor.opacity = (uint8_t)roundf(255.0f * opacity);
     } else {
         widgetRect.x = widgetCursor.widget->x;

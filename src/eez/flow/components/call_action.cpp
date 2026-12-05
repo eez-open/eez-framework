@@ -64,7 +64,7 @@ void executeCallAction(FlowState *flowState, unsigned componentIndex, int flowIn
 
             Value value;
             if (isAssignable) {
-                if (!evalAssignableProperty(flowState, componentIndex, i, value, FlowError::UserProperty("CallAction", i))) {
+                if (!evalAssignableProperty(flowState, componentIndex, i, value, FlowError::UserAssignableProperty("CallAction", i))) {
                     freeFlowState(actionFlowState);
                     return;
                 }
@@ -72,7 +72,7 @@ void executeCallAction(FlowState *flowState, unsigned componentIndex, int flowIn
                     value = Value::makePropertyRef(flowState, componentIndex, i, 0x5696e703);
                 }
             } else {
-                if (!evalProperty(flowState, componentIndex, i, value, FlowError::UserAssignableProperty("CallAction", i))) {
+                if (!evalProperty(flowState, componentIndex, i, value, FlowError::UserProperty("CallAction", i))) {
                     freeFlowState(actionFlowState);
                     return;
                 }

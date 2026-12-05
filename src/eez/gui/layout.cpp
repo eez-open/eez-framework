@@ -65,10 +65,18 @@ static int getGap(const ContainerWidget *container) {
 }
 
 // the size of a child of a row or column before it grows or stretches: its own
-// size or the size of its content
+// size (at the position of its timeline) or the size of its content
 static void getChildSize(WidgetCursor &cursor, const Widget *child, int &w, int &h) {
     w = child->width;
     h = child->height;
+
+    if (child->timeline.count > 0) {
+        cursor.widget = child;
+        Rect rect;
+        applyTimeline(cursor, rect);
+        w = rect.w;
+        h = rect.h;
+    }
 
     if (!(child->flags & (WIDGET_FLAG_FIT_WIDTH | WIDGET_FLAG_FIT_HEIGHT))) {
         return;

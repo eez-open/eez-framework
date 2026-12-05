@@ -36,6 +36,33 @@
 namespace eez {
 namespace gui {
 
+// The keypad text is UTF-8, its characters are counted as the display counts
+// them (display::decodeUtf8), so a character index is the one of drawStr and
+// getCharIndexAtPosition.
+
+// the number of characters in the first length bytes of the text
+static int getNumChars(const char *text, size_t length) {
+    int numChars = 0;
+    const char *end = text + length;
+    while (text < end && *text) {
+        int32_t codePoint;
+        text = display::decodeUtf8(text, codePoint);
+        numChars++;
+    }
+    return numChars;
+}
+
+// the byte index of the character at charIndex, the length of the text for a
+// charIndex after the last character
+static int getByteIndex(const char *text, int charIndex) {
+    const char *p = text;
+    for (int i = 0; i < charIndex && *p; i++) {
+        int32_t codePoint;
+        p = display::decodeUtf8(p, codePoint);
+    }
+    return (int)(p - text);
+}
+
 void Keypad::pageAlloc() {
 }
 
@@ -98,14 +125,29 @@ void Keypad::getKeypadText(char *text, size_t count) {
 
     // text, count is at least 1 here
     if (m_isPassword) {
-        size_t n = strlen(m_keypadText);
+        // a '*' for every character
+        size_t numChars = 0;
+        const char *lastChar = m_keypadText;
+        for (const char *p = m_keypadText; *p; numChars++) {
+            lastChar = p;
+            int32_t codePoint;
+            p = display::decodeUtf8(p, codePoint);
+        }
+        size_t lastCharLength = strlen(lastChar);
 
         // the last typed character is visible for a while
-        bool lastCharVisible = n > 0 && millis() - m_lastKeyAppendTimeMs <= CONF_GUI_KEYPAD_PASSWORD_LAST_CHAR_VISIBLE_DURATION_MS;
+        bool lastCharVisible = numChars > 0 && millis() - m_lastKeyAppendTimeMs <= CONF_GUI_KEYPAD_PASSWORD_LAST_CHAR_VISIBLE_DURATION_MS;
 
-        if (n > count - 1) {
-            n = count - 1;
+        if (numChars > count - 1) {
+            numChars = count - 1;
             lastCharVisible = false;
+        }
+
+        size_t n = lastCharVisible ? numChars - 1 : numChars;
+
+        if (lastCharVisible && n + lastCharLength > count - 1) {
+            lastCharVisible = false;
+            n = numChars;
         }
 
         for (size_t i = 0; i < n; i++) {
@@ -113,7 +155,8 @@ void Keypad::getKeypadText(char *text, size_t count) {
         }
 
         if (lastCharVisible) {
-            textPtr[n - 1] = m_keypadText[n - 1];
+            memcpy(textPtr + n, lastChar, lastCharLength);
+            n += lastCharLength;
         }
 
         textPtr[n] = 0;
@@ -143,13 +186,15 @@ void Keypad::start(AppContext *appContext, const char *label, const char *text, 
 }
 
 void Keypad::insertChar(char c) {
-    int n = (int)strlen(m_keypadText);
-    if (n < m_maxChars && (n + (*m_label ? strlen(m_label) : 0)) < MAX_KEYPAD_TEXT_LENGTH) {
-        for (int i = n; i >= m_cursorPosition; i--) {
-            m_keypadText[i + 1] = m_keypadText[i];
-        }
-        m_keypadText[m_cursorPosition] = c;
-        m_cursorPosition++;
+    insertChar(&c, 1);
+}
+
+void Keypad::insertChar(const char *character, size_t length) {
+    size_t n = strlen(m_keypadText);
+    if ((int)(n + length) <= m_maxChars && strlen(m_label) + n + length <= MAX_KEYPAD_TEXT_LENGTH) {
+        memmove(m_keypadText + m_cursorPosition + length, m_keypadText + m_cursorPosition, n - m_cursorPosition + 1);
+        memcpy(m_keypadText + m_cursorPosition, character, length);
+        m_cursorPosition += (int)length;
         m_lastKeyAppendTimeMs = millis();
     } else {
         sound::playBeep();
@@ -160,29 +205,35 @@ void Keypad::key() {
 	auto widgetCursor = getFoundWidgetAtDown();
 	auto widget = widgetCursor.widget;
 
-	if (widget->type == WIDGET_TYPE_TEXT) {
-		auto textWidget = (TextWidget *)widget;
-		if (textWidget->text) {
-			key(static_cast<const char *>(textWidget->text)[0]);
-			return;
-		}
-	} else if (widget->type == WIDGET_TYPE_BUTTON) {
-		auto buttonWidget = (ButtonWidget *)widget;
-		if (buttonWidget->text) {
-			key(static_cast<const char *>(buttonWidget->text)[0]);
-			return;
-		}
+	const char *label = nullptr;
+	char str[10];
+
+	if (widget->type == WIDGET_TYPE_TEXT && ((TextWidget *)widget)->text) {
+		label = static_cast<const char *>(((TextWidget *)widget)->text);
+	} else if (widget->type == WIDGET_TYPE_BUTTON && ((ButtonWidget *)widget)->text) {
+		label = static_cast<const char *>(((ButtonWidget *)widget)->text);
+	} else {
+		Value value = get(widgetCursor, widget->data);
+		value.toText(str, sizeof(str));
+		label = str;
 	}
 
-	Value value = get(widgetCursor, widget->data);
-
-	char str[10];
-	value.toText(str, sizeof(str));
-	key(str[0]);
+	// the first character of the label, a key with an empty label does nothing
+	int32_t codePoint;
+	const char *next = display::decodeUtf8(label, codePoint);
+	if (next - label == 1) {
+		key(label[0]);
+	} else if (next > label) {
+		key(label, next - label);
+	}
 }
 
 void Keypad::key(char ch) {
     insertChar(ch);
+}
+
+void Keypad::key(const char *character, size_t length) {
+    insertChar(character, length);
 }
 
 void Keypad::space() {
@@ -191,12 +242,16 @@ void Keypad::space() {
 
 void Keypad::back() {
     if (m_cursorPosition > 0) {
-        int n = (int)strlen(m_keypadText);
-        for (int i = m_cursorPosition; i < n; i++) {
-            m_keypadText[i - 1] = m_keypadText[i];
+        // the whole character before the cursor
+        char *cursor = m_keypadText + m_cursorPosition;
+        char *charStart = m_keypadText;
+        for (char *p = m_keypadText; p < cursor; ) {
+            charStart = p;
+            int32_t codePoint;
+            p = (char *)display::decodeUtf8(p, codePoint);
         }
-        m_cursorPosition--;
-        m_keypadText[n - 1] = 0;
+        memmove(charStart, cursor, strlen(cursor) + 1);
+        m_cursorPosition = (int)(charStart - m_keypadText);
     } else {
         sound::playBeep();
     }
@@ -241,20 +296,12 @@ void Keypad::setDefault() {
 }
 
 int Keypad::getCursorPosition() {
-    return m_cursorPosition + (int)strlen(m_label);
+    return getNumChars(m_label, strlen(m_label)) + getNumChars(m_keypadText, m_cursorPosition);
 }
 
 void Keypad::setCursorPosition(int cursorPosition) {
-    m_cursorPosition = cursorPosition - (int)strlen(m_label);
-
-    if (m_cursorPosition < 0) {
-        m_cursorPosition = 0;
-    } else {
-        int n = (int)strlen(m_keypadText);
-        if (m_cursorPosition > n) {
-            m_cursorPosition = n;
-        }
-    }
+    int charIndex = cursorPosition - getNumChars(m_label, strlen(m_label));
+    m_cursorPosition = charIndex > 0 ? getByteIndex(m_keypadText, charIndex) : 0;
 }
 
 int Keypad::getXScroll(const WidgetCursor &widgetCursor) {
@@ -378,7 +425,7 @@ void NumericKeypad::appendEditUnit(char *text, size_t maxTextLength) {
 }
 
 void NumericKeypad::getKeypadText(char *text, size_t count) {
-    getText(text, 16);
+    getText(text, count);
 }
 
 bool NumericKeypad::getText(char *text, size_t count) {
@@ -629,6 +676,10 @@ void NumericKeypad::key(char ch) {
     }
 }
 
+void NumericKeypad::key(const char *, size_t) {
+    // a character of more than one byte is not a digit or the dot
+}
+
 void NumericKeypad::space() {
     // DO NOTHING
 }
@@ -684,7 +735,7 @@ void NumericKeypad::sign() {
             }
         } else {
             if (m_keypadText[0] == '-') {
-                stringCopy(m_keypadText, sizeof(m_keypadText), m_keypadText + 1);
+                memmove(m_keypadText, m_keypadText + 1, strlen(m_keypadText));
                 if (m_cursorPosition > 0) {
                     m_cursorPosition--;
                 }

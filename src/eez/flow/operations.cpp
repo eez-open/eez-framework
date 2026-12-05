@@ -11,6 +11,7 @@
 #include <eez/conf-internal.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <math.h>
 #include <inttypes.h>
@@ -454,6 +455,83 @@ Value op_binary_xor(const Value& a1, const Value& b1) {
     return Value((int)(a.toInt32() ^ b.toInt32()), VALUE_TYPE_INT32);
 }
 
+static bool isNumber(const Value &value) {
+    return value.isInt32OrLess() || value.isInt64() || value.isFloat() || value.isDouble();
+}
+
+static bool isInteger(const Value &value) {
+    return value.isInt32OrLess() || value.isInt64();
+}
+
+// the order of two values in the comparison operators
+enum Order {
+    ORDER_LESS,
+    ORDER_EQUAL,
+    ORDER_GREATER,
+    ORDER_UNORDERED // NaN is involved: <, <=, >, >= and == are all false
+};
+
+static Order compareDoubles(double a, double b) {
+    if (a < b) {
+        return ORDER_LESS;
+    }
+    if (a > b) {
+        return ORDER_GREATER;
+    }
+    if (a == b) {
+        return ORDER_EQUAL;
+    }
+    return ORDER_UNORDERED;
+}
+
+// two values of integer types, exactly (a uint64 above INT64_MAX is greater
+// than any int64)
+static Order compareIntegers(const Value &a, const Value &b) {
+    bool aAboveInt64 = a.getType() == VALUE_TYPE_UINT64 && a.uint64Value > INT64_MAX;
+    bool bAboveInt64 = b.getType() == VALUE_TYPE_UINT64 && b.uint64Value > INT64_MAX;
+
+    if (aAboveInt64 && bAboveInt64) {
+        return a.uint64Value < b.uint64Value ? ORDER_LESS : a.uint64Value > b.uint64Value ? ORDER_GREATER : ORDER_EQUAL;
+    }
+    if (aAboveInt64) {
+        return ORDER_GREATER;
+    }
+    if (bAboveInt64) {
+        return ORDER_LESS;
+    }
+
+    auto aValue = a.toInt64();
+    auto bValue = b.toInt64();
+    return aValue < bValue ? ORDER_LESS : aValue > bValue ? ORDER_GREATER : ORDER_EQUAL;
+}
+
+// <, <=, > and >= (the relational comparison of JavaScript): two strings by
+// their bytes, other values as numbers, whatever their type and unit. NaN,
+// undefined, null and a string that is not a number are unordered.
+static Order compareOrder(const Value& a1, const Value& b1) {
+    auto a = a1.getValue();
+    auto b = b1.getValue();
+
+    if (a.isString() && b.isString()) {
+        const char *aStr = a.getString();
+        const char *bStr = b.getString();
+        if (!aStr || !bStr) {
+            return ORDER_UNORDERED;
+        }
+        int result = strcmp(aStr, bStr);
+        return result < 0 ? ORDER_LESS : result > 0 ? ORDER_GREATER : ORDER_EQUAL;
+    }
+
+    if (isInteger(a) && isInteger(b)) {
+        return compareIntegers(a, b);
+    }
+
+    return compareDoubles(a.toDouble(), b.toDouble());
+}
+
+// == and !=: undefined and null are equal only to each other, strings and
+// blobs compare by content, numbers by their value, whatever their type and
+// unit (a NaN is not equal to anything), a string and a number as numbers
 static bool is_equal(const Value& a1, const Value& b1) {
     auto a = a1.getValue();
     auto b = b1.getValue();
@@ -495,37 +573,17 @@ static bool is_equal(const Value& a1, const Value& b1) {
 
     }
 
-    if (a.getType() == b.getType()) {
-        // a NaN is not equal to anything, also not to another NaN (operator==
-        // takes two NaNs as the same value, for the change detection)
-        return !a.isNaNNumber() && a == b;
+    // not with operator==, which compares also the unit and takes two NaNs as
+    // the same value (for the change detection)
+    if (isNumber(a) && isNumber(b)) {
+        return compareOrder(a, b) == ORDER_EQUAL;
     }
 
-    if (a.isInt32OrLess() && b.isInt32OrLess()) {
-        return a.toInt32() == b.toInt32();
+    if (a.getType() == b.getType()) {
+        return a == b;
     }
 
     return a.toDouble() == b.toDouble();
-}
-
-static bool is_less(const Value& a1, const Value& b1) {
-    auto a = a1.getValue();
-    auto b = b1.getValue();
-
-    if (a.isString() && b.isString()) {
-        const char *aStr = a.getString();
-        const char *bStr = b.getString();
-        if (!aStr || !bStr) {
-            return false;
-        }
-        return strcmp(aStr, bStr) < 0;
-    }
-
-    return a.toDouble() < b.toDouble();
-}
-
-static bool is_great(const Value& a1, const Value& b1) {
-    return !is_less(a1, b1) && !is_equal(a1, b1);
 }
 
 Value op_eq(const Value& a1, const Value& b1) {
@@ -561,7 +619,7 @@ Value op_less(const Value& a1, const Value& b1) {
         return b1;
     }
 
-    return Value(is_less(a1, b1), VALUE_TYPE_BOOLEAN);
+    return Value(compareOrder(a1, b1) == ORDER_LESS, VALUE_TYPE_BOOLEAN);
 }
 
 Value op_great(const Value& a1, const Value& b1) {
@@ -573,7 +631,7 @@ Value op_great(const Value& a1, const Value& b1) {
         return b1;
     }
 
-    return Value(is_great(a1, b1), VALUE_TYPE_BOOLEAN);
+    return Value(compareOrder(a1, b1) == ORDER_GREATER, VALUE_TYPE_BOOLEAN);
 }
 
 Value op_less_eq(const Value& a1, const Value& b1) {
@@ -585,7 +643,8 @@ Value op_less_eq(const Value& a1, const Value& b1) {
         return b1;
     }
 
-    return Value(is_less(a1, b1) || is_equal(a1, b1), VALUE_TYPE_BOOLEAN);
+    auto order = compareOrder(a1, b1);
+    return Value(order == ORDER_LESS || order == ORDER_EQUAL, VALUE_TYPE_BOOLEAN);
 }
 
 Value op_great_eq(const Value& a1, const Value& b1) {
@@ -597,7 +656,8 @@ Value op_great_eq(const Value& a1, const Value& b1) {
         return b1;
     }
 
-    return Value(!is_less(a1, b1), VALUE_TYPE_BOOLEAN);
+    auto order = compareOrder(a1, b1);
+    return Value(order == ORDER_GREATER || order == ORDER_EQUAL, VALUE_TYPE_BOOLEAN);
 }
 
 static void do_OPERATION_TYPE_ADD(EvalStack &stack) {
@@ -953,23 +1013,22 @@ static void do_OPERATION_TYPE_FLOW_IS_PAGE_ACTIVE(EvalStack &stack) {
 #if EEZ_OPTION_GUI
     bool isActive = false;
 
-    auto pageIndex = getPageIndexIncludeParents(stack.flowState);
-    if (pageIndex >= 0) {
-        int16_t pageId = (int16_t)(pageIndex + 1);
-        if (stack.flowState->assets != g_mainAssets) {
-            pageId = -pageId;
+    // the page of the root flow state, with its assets: a layout is active
+    // when the page it is in is active (also a layout of other assets)
+    auto rootFlowState = stack.flowState;
+    while (rootFlowState->parentFlowState) {
+        rootFlowState = rootFlowState->parentFlowState;
+    }
+
+    for (int16_t appContextId = 0; ; appContextId++) {
+        auto appContext = getAppContextFromId(appContextId);
+        if (!appContext) {
+            break;
         }
 
-        for (int16_t appContextId = 0; ; appContextId++) {
-            auto appContext = getAppContextFromId(appContextId);
-            if (!appContext) {
-                break;
-            }
-
-            if (appContext->isPageOnStack(pageId)) {
-                isActive = true;
-                break;
-            }
+        if (appContext->isPageOnStack(rootFlowState->assets, rootFlowState->flowIndex)) {
+            isActive = true;
+            break;
         }
     }
 
@@ -1032,23 +1091,29 @@ static void do_OPERATION_TYPE_FLOW_MAKE_ARRAY_VALUE(EvalStack &stack) {
     if (arrayType == VALUE_TYPE_JSON) {
         Value jsonValue = operationJsonMake();
 
-        for (int i = 0; i < arraySize; i += 2) {
+        // all the properties are popped, also after an error
+        Value errorValue;
+        for (int i = 0; i + 1 < numInitElements; i += 2) {
             Value propertyName = stack.pop().getValue();
-            if (!propertyName.isString()) {
-                stack.push(Value::makeError());
-                return;
+            Value propertyValue = stack.pop().getValue();
+            if (errorValue.isError()) {
+                continue;
             }
 
-            Value propertyValue = stack.pop().getValue();
+            if (!propertyName.isString()) {
+                errorValue = Value::makeError();
+                continue;
+            }
+
             if (propertyValue.isError()) {
-                stack.push(propertyValue);
-                return;
+                errorValue = propertyValue;
+                continue;
             }
 
             operationJsonSet(jsonValue.getInt(), propertyName.getString(), &propertyValue);
         }
 
-        stack.push(jsonValue);
+        stack.push(errorValue.isError() ? errorValue : jsonValue);
 
         return;
     }
@@ -1063,9 +1128,15 @@ static void do_OPERATION_TYPE_FLOW_MAKE_ARRAY_VALUE(EvalStack &stack) {
 
     auto array = arrayValue.getArray();
 
+    // an element that is an error makes the array an error
+    Value errorValue;
     for (int i = 0; i < arraySize; i++) {
         if (i < numInitElements) {
-            array->values[i] = stack.pop().getValue();
+            auto element = stack.pop().getValue();
+            if (element.isError() && !errorValue.isError()) {
+                errorValue = element;
+            }
+            array->values[i] = element;
         } else {
             array->values[i] = Value();
         }
@@ -1076,7 +1147,7 @@ static void do_OPERATION_TYPE_FLOW_MAKE_ARRAY_VALUE(EvalStack &stack) {
         popOperands(stack, numInitElements - arraySize);
     }
 
-    stack.push(arrayValue);
+    stack.push(errorValue.isError() ? errorValue : arrayValue);
 }
 
 static void do_OPERATION_TYPE_FLOW_LANGUAGES(EvalStack &stack) {
@@ -1174,6 +1245,24 @@ static void do_OPERATION_TYPE_FLOW_GET_THEME_COLOR(EvalStack &stack) {
 #endif
 }
 
+// An empty string, or one of only white space, is not a number for the parse
+// functions (NaN of JavaScript's parseInt and parseFloat); the conversions of
+// the values take it as 0, as JavaScript's Number("").
+static bool isBlankString(const Value &value) {
+    Value resolved = value.getValue();
+    if (!resolved.isString()) {
+        return false;
+    }
+    const char *str = resolved.getString();
+    if (!str) {
+        return true;
+    }
+    while (*str && strchr(" \t\n\v\f\r", *str)) {
+        str++;
+    }
+    return *str == 0;
+}
+
 static void do_OPERATION_TYPE_FLOW_PARSE_INTEGER(EvalStack &stack) {
     auto str = stack.pop();
     if (str.isError()) {
@@ -1183,7 +1272,7 @@ static void do_OPERATION_TYPE_FLOW_PARSE_INTEGER(EvalStack &stack) {
 
     int err;
     auto value = str.toInt32(&err);
-    if (err) {
+    if (err || isBlankString(str)) {
         stack.push(Value::makeError());
         return;
     }
@@ -1200,7 +1289,7 @@ static void do_OPERATION_TYPE_FLOW_PARSE_FLOAT(EvalStack &stack) {
 
     int err;
     auto value = str.toFloat(&err);
-    if (err) {
+    if (err || isBlankString(str)) {
         stack.push(Value::makeError());
         return;
     }
@@ -1217,7 +1306,7 @@ static void do_OPERATION_TYPE_FLOW_PARSE_DOUBLE(EvalStack &stack) {
 
     int err;
     auto value = str.toDouble(&err);
-    if (err) {
+    if (err || isBlankString(str)) {
         stack.push(Value::makeError());
         return;
     }
@@ -1252,7 +1341,22 @@ static void do_OPERATION_TYPE_FLOW_GET_BITMAP_INDEX(EvalStack &stack) {
 
     Value bitmapName = a.toString(0x244c1880);
 
-    int bitmapId = getBitmapIdByName(bitmapName.getString());
+    // in a flow of external assets their own bitmaps first: the negative id
+    // that getBitmap finds in the assets of the widget
+    int bitmapId = 0;
+    auto assets = stack.flowState->assets;
+    if (assets->external) {
+        for (uint32_t i = 0; i < assets->bitmaps.count; i++) {
+            const char *name = assets->bitmaps[i]->name;
+            if (name && strcmp(name, bitmapName.getString()) == 0) {
+                bitmapId = -(int)(i + 1);
+                break;
+            }
+        }
+    }
+    if (bitmapId == 0) {
+        bitmapId = getBitmapIdByName(bitmapName.getString());
+    }
 
     stack.push(Value(bitmapId, VALUE_TYPE_INT32));
 #else
@@ -1482,13 +1586,9 @@ static void do_OPERATION_TYPE_MATH_SIN(EvalStack &stack) {
         return;
     }
 
-    if (a.isInt64()) {
+    // an integer gives a double, as Studio types it
+    if (a.isInt64() || a.isInt32OrLess()) {
         stack.push(Value(sin((double)a.toInt64()), VALUE_TYPE_DOUBLE));
-        return;
-    }
-
-    if (a.isInt32OrLess()) {
-        stack.push(Value((float)sin((double)a.toInt64()), VALUE_TYPE_FLOAT));
         return;
     }
 
@@ -1512,13 +1612,9 @@ static void do_OPERATION_TYPE_MATH_COS(EvalStack &stack) {
         return;
     }
 
-    if (a.isInt64()) {
+    // an integer gives a double, as Studio types it
+    if (a.isInt64() || a.isInt32OrLess()) {
         stack.push(Value(cos((double)a.toInt64()), VALUE_TYPE_DOUBLE));
-        return;
-    }
-
-    if (a.isInt32OrLess()) {
-        stack.push(Value((float)cos((double)a.toInt64()), VALUE_TYPE_FLOAT));
         return;
     }
 
@@ -1533,7 +1629,7 @@ static void do_OPERATION_TYPE_MATH_POW(EvalStack &stack) {
         stack.push(Value::makeError());
         return;
     }
-    if (!baseValue.isInt32OrLess() && !baseValue.isFloat() && !baseValue.isDouble()) {
+    if (!isNumber(baseValue)) {
         stack.push(Value::makeError());
         return;
     }
@@ -1542,7 +1638,7 @@ static void do_OPERATION_TYPE_MATH_POW(EvalStack &stack) {
         stack.push(Value::makeError());
         return;
     }
-    if (!exponentValue.isInt32OrLess() && !exponentValue.isFloat() && !exponentValue.isDouble()) {
+    if (!isNumber(exponentValue)) {
         stack.push(Value::makeError());
         return;
     }
@@ -1603,13 +1699,9 @@ static void do_OPERATION_TYPE_MATH_LOG(EvalStack &stack) {
         return;
     }
 
-    if (a.isInt64()) {
+    // an integer gives a double, as Studio types it
+    if (a.isInt64() || a.isInt32OrLess()) {
         stack.push(Value(log((double)a.toInt64()), VALUE_TYPE_DOUBLE));
-        return;
-    }
-
-    if (a.isInt32OrLess()) {
-        stack.push(Value((float)log((double)a.toInt64()), VALUE_TYPE_FLOAT));
         return;
     }
 
@@ -1633,13 +1725,9 @@ static void do_OPERATION_TYPE_MATH_LOG10(EvalStack &stack) {
         return;
     }
 
-    if (a.isInt64()) {
+    // an integer gives a double, as Studio types it
+    if (a.isInt64() || a.isInt32OrLess()) {
         stack.push(Value(log10((double)a.toInt64()), VALUE_TYPE_DOUBLE));
-        return;
-    }
-
-    if (a.isInt32OrLess()) {
-        stack.push(Value((float)log10((double)a.toInt64()), VALUE_TYPE_FLOAT));
         return;
     }
 
@@ -1685,7 +1773,7 @@ static void do_OPERATION_TYPE_MATH_FLOOR(EvalStack &stack) {
         return;
     }
 
-    if (a.isInt32OrLess()) {
+    if (isInteger(a)) {
         stack.push(a);
         return;
     }
@@ -1710,7 +1798,7 @@ static void do_OPERATION_TYPE_MATH_CEIL(EvalStack &stack) {
         return;
     }
 
-    if (a.isInt32OrLess()) {
+    if (isInteger(a)) {
         stack.push(a);
         return;
     }
@@ -1728,26 +1816,55 @@ static void do_OPERATION_TYPE_MATH_CEIL(EvalStack &stack) {
     stack.push(Value::makeError());
 }
 
-static float roundN(float value, unsigned int numDigits) {
-  float pow_10 = pow(10.0f, numDigits);
-  return round(value * pow_10) / pow_10;
+// Math.round of JavaScript: a half rounds up (round() of C rounds it away from
+// zero)
+static double roundHalfUp(double value) {
+    double result = floor(value);
+    if (value - result >= 0.5) {
+        result += 1;
+    }
+    return result;
 }
 
-static double roundN(double value, unsigned int numDigits) {
-  float pow_10 = pow(10.0f, numDigits);
-  return round(value * pow_10) / pow_10;
+// Math.round with digits, as Studio defines it: the value is scaled by
+// 10^numDigits in decimal (Number(value + "e" + numDigits)), so 1.005 rounds to
+// 1.01 with 2 digits, although 1.005 * 100 is 100.49999999999999. The binary
+// product differs from the decimal one by a few ulps, so it rounds the same
+// except next to a half: only there the value is scaled as text, from the
+// shortest text that reads back as the value (of a float for a float).
+static double roundN(double value, int numDigits, bool isFloat) {
+    double scale = pow(10.0, numDigits);
+    double scaled = value * scale;
+
+    // no fraction left to round from 2^52 up (also infinity and NaN)
+    if (!(fabs(scaled) < 4503599627370496.0)) {
+        return value;
+    }
+
+    double fraction = scaled - floor(scaled);
+    double tolerance = fabs(scaled) * (isFloat ? 1e-7 : 1e-15);
+    if (numDigits > 0 && fabs(fraction - 0.5) <= tolerance) {
+        char text[32];
+        for (int precision = 0; precision < (isFloat ? 9 : 17); precision++) {
+            snprintf(text, sizeof(text), "%.*e", precision, value);
+            if (isFloat ? strtof(text, nullptr) == (float)value : strtod(text, nullptr) == value) {
+                break;
+            }
+        }
+        char *exponent = strchr(text, 'e');
+        snprintf(exponent, sizeof(text) - (exponent - text), "e%d", atoi(exponent + 1) + numDigits);
+        scaled = strtod(text, nullptr);
+    }
+
+    return roundHalfUp(scaled) / scale;
 }
 
 static void do_OPERATION_TYPE_MATH_ROUND(EvalStack &stack) {
     auto numArgs = stack.pop().getInt();
     auto a = stack.pop().getValue();
-
-    unsigned int numDigits;
+    Value b;
     if (numArgs > 1) {
-        auto b = stack.pop().getValue();
-        numDigits = b.toInt32();
-    } else {
-        numDigits = 0;
+        b = stack.pop().getValue();
     }
 
     if (a.isError()) {
@@ -1755,23 +1872,33 @@ static void do_OPERATION_TYPE_MATH_ROUND(EvalStack &stack) {
         return;
     }
 
-    if (a.isInt32OrLess()) {
+    if (b.isError()) {
+        stack.push(b);
+        return;
+    }
+
+    int numDigits = 0;
+    if (numArgs > 1) {
+        int err;
+        numDigits = b.toInt32(&err);
+        if (err || numDigits < 0) {
+            stack.push(Value::makeError());
+            return;
+        }
+    }
+
+    if (isInteger(a)) {
         stack.push(a);
         return;
     }
 
     if (a.isDouble()) {
-        stack.push(Value(roundN(a.getDouble(), numDigits), VALUE_TYPE_DOUBLE));
+        stack.push(Value(roundN(a.getDouble(), numDigits, false), VALUE_TYPE_DOUBLE));
         return;
     }
 
     if (a.isFloat()) {
-        stack.push(Value(roundN(a.toFloat(), numDigits), VALUE_TYPE_FLOAT));
-        return;
-    }
-
-    if (a.isInt32OrLess()) {
-        stack.push(a);
+        stack.push(Value((float)roundN(a.getFloat(), numDigits, true), VALUE_TYPE_FLOAT));
         return;
     }
 
@@ -1794,7 +1921,11 @@ static void do_OPERATION_TYPE_MATH_MIN(EvalStack &stack) {
             errorValue = value;
             continue;
         }
-        if (minValue.isUndefinedOrNull() || is_less(value, minValue)) {
+        // a NaN argument is the result, like in JavaScript
+        if (minValue.isNaNNumber()) {
+            continue;
+        }
+        if (minValue.isUndefinedOrNull() || value.isNaNNumber() || compareOrder(value, minValue) == ORDER_LESS) {
             minValue = value;
         }
     }
@@ -1818,12 +1949,45 @@ static void do_OPERATION_TYPE_MATH_MAX(EvalStack &stack) {
             errorValue = value;
             continue;
         }
-        if (maxValue.isUndefinedOrNull() || is_great(value, maxValue)) {
+        // a NaN argument is the result, like in JavaScript
+        if (maxValue.isNaNNumber()) {
+            continue;
+        }
+        if (maxValue.isUndefinedOrNull() || value.isNaNNumber() || compareOrder(value, maxValue) == ORDER_GREATER) {
             maxValue = value;
         }
     }
 
     stack.push(errorValue.isError() ? errorValue : maxValue);
+}
+
+// The String.* functions count characters (UTF-8 code points), not bytes, as
+// String.codePointAt does. A character is a lead byte and its continuation
+// bytes.
+static const char *utf8NextChar(const char *str) {
+    str++;
+#if UTF8_SUPPORT
+    while (((uint8_t)*str & 0xC0) == 0x80) {
+        str++;
+    }
+#endif
+    return str;
+}
+
+static int utf8Length(const char *str) {
+    int length = 0;
+    for (; *str; str = utf8NextChar(str)) {
+        length++;
+    }
+    return length;
+}
+
+// the character at index, the end of the string past it
+static const char *utf8CharAt(const char *str, int index) {
+    for (; *str && index > 0; index--) {
+        str = utf8NextChar(str);
+    }
+    return str;
 }
 
 static void do_OPERATION_TYPE_STRING_LENGTH(EvalStack &stack) {
@@ -1839,9 +2003,7 @@ static void do_OPERATION_TYPE_STRING_LENGTH(EvalStack &stack) {
         return;
     }
 
-    int aStrLen = (int)strlen(aStr);
-
-    stack.push(Value(aStrLen, VALUE_TYPE_INT32));
+    stack.push(Value(utf8Length(aStr), VALUE_TYPE_INT32));
 }
 
 static void do_OPERATION_TYPE_STRING_SUBSTRING(EvalStack &stack) {
@@ -1873,7 +2035,7 @@ static void do_OPERATION_TYPE_STRING_SUBSTRING(EvalStack &stack) {
         return;
     }
 
-    int strLen = (int)strlen(str);
+    int strLen = utf8Length(str);
 
     int err = 0;
 
@@ -1906,8 +2068,17 @@ static void do_OPERATION_TYPE_STRING_SUBSTRING(EvalStack &stack) {
         end = strLen;
     }
 
+    // like in JavaScript, start > end is the same as end, start
+    if (start > end) {
+        int temp = start;
+        start = end;
+        end = temp;
+    }
+
     if (start < end) {
-        Value resultValue = Value::makeStringRef(str + start, end - start, 0x203b08a2);
+        const char *startChar = utf8CharAt(str, start);
+        const char *endChar = utf8CharAt(startChar, end - start);
+        Value resultValue = Value::makeStringRef(startChar, (int)(endChar - startChar), 0x203b08a2);
         pushAllocated(stack, resultValue);
         return;
     }
@@ -1937,7 +2108,11 @@ static void do_OPERATION_TYPE_STRING_FIND(EvalStack &stack) {
 
     const char *pos = strstr(aStr.getString(), bStr.getString());
     if (pos) {
-        stack.push(Value((int)(pos - aStr.getString()), VALUE_TYPE_INT32));
+        int index = 0;
+        for (const char *str = aStr.getString(); str < pos; str = utf8NextChar(str)) {
+            index++;
+        }
+        stack.push(Value(index, VALUE_TYPE_INT32));
         return;
     }
 
@@ -2216,7 +2391,7 @@ static void do_OPERATION_TYPE_STRING_PAD_START(EvalStack &stack) {
         stack.push(Value::makeError());
         return;
     }
-    int strLen = (int)strlen(str.getString());
+    int strLen = utf8Length(str.getString());
 
     int err;
     int targetLength = b.toInt32(&err);
@@ -2229,31 +2404,44 @@ static void do_OPERATION_TYPE_STRING_PAD_START(EvalStack &stack) {
     }
 
     auto padStr = c.toString(0x81353bd7);
-    if (!padStr.getString()) {
+    const char *pad = padStr.getString();
+    if (!pad) {
         stack.push(Value::makeError());
         return;
     }
-    int padStrLen = (int)strlen(padStr.getString());
 
     // nothing to pad, or nothing to pad with: the string as it is
-    if (targetLength == strLen || padStrLen == 0) {
+    if (targetLength == strLen || !*pad) {
         stack.push(str);
         return;
     }
 
-    Value resultValue = Value::makeStringRef("", targetLength, 0xf43b14dd);
-    if (allocationFailed(resultValue)) {
+    // the pad string repeated, cut after the characters to fill
+    int numFillChars = targetLength - strLen;
+    int padLen = utf8Length(pad);
+    uint64_t fillSize = (uint64_t)(numFillChars / padLen) * strlen(pad) +
+        (utf8CharAt(pad, numFillChars % padLen) - pad);
+
+    size_t strSize = strlen(str.getString());
+    if (fillSize + strSize > INT32_MAX) {
         stack.push(Value::makeError());
         return;
     }
-    char *resultStr = (char *)resultValue.getString();
 
-    auto n = targetLength - strLen;
-    stringCopy(resultStr + (targetLength - strLen), strLen + 1, str.getString());
-
-    for (int i = 0; i < n; i++) {
-        resultStr[i] = padStr.getString()[i % padStrLen];
+    char *resultStr;
+    Value resultValue = Value::makeStringRefBuffer((int)(fillSize + strSize), 0xf43b14dd, &resultStr);
+    if (!resultStr) {
+        stack.push(Value::makeError());
+        return;
     }
+
+    for (size_t i = 0, padIndex = 0; i < fillSize; i++, padIndex++) {
+        if (!pad[padIndex]) {
+            padIndex = 0;
+        }
+        resultStr[i] = pad[padIndex];
+    }
+    memcpy(resultStr + fillSize, str.getString(), strSize + 1);
 
     stack.push(resultValue);
 }
@@ -2283,53 +2471,51 @@ static void do_OPERATION_TYPE_STRING_SPLIT(EvalStack &stack) {
         return;
     }
 
-    auto strLen = strlen(str);
+    // like in JavaScript: the parts between the separators, also the empty
+    // ones; an empty separator splits the string into its characters (an
+    // empty string into no parts)
+    size_t delimLen = strlen(delim);
 
-    char *strCopy = (char *)eez::alloc(strLen + 1, 0xea9d0bc0);
-    if (!strCopy) {
-        stack.push(Value::makeError());
-        return;
-    }
-    stringCopy(strCopy, strLen + 1, str);
-
-    // get num parts
-    size_t arraySize = 0;
-    char *token = strtok(strCopy, delim);
-    while (token != NULL) {
-        arraySize++;
-        token = strtok(NULL, delim);
+    int arraySize;
+    if (delimLen == 0) {
+        arraySize = utf8Length(str);
+    } else {
+        arraySize = 1;
+        for (const char *found = strstr(str, delim); found; found = strstr(found + delimLen, delim)) {
+            arraySize++;
+        }
     }
 
-    eez::free(strCopy);
-    strCopy = (char *)eez::alloc(strLen + 1, 0xea9d0bc1);
-    if (!strCopy) {
-        stack.push(Value::makeError());
-        return;
-    }
-    stringCopy(strCopy, strLen + 1, str);
-
-    // make array
-    auto arrayValue = Value::makeArrayRef((int)arraySize, VALUE_TYPE_STRING, 0xe82675d4);
+    auto arrayValue = Value::makeArrayRef(arraySize, VALUE_TYPE_STRING, 0xe82675d4);
     if (allocationFailed(arrayValue)) {
-        eez::free(strCopy);
         stack.push(Value::makeError());
         return;
     }
     auto array = arrayValue.getArray();
-    int i = 0;
-    token = strtok(strCopy, delim);
-    while (token != NULL) {
-        auto element = Value::makeStringRef(token, -1, 0x45209ec0);
+
+    const char *part = str;
+    for (int i = 0; i < arraySize; i++) {
+        const char *partEnd;
+        if (delimLen == 0) {
+            partEnd = utf8NextChar(part);
+        } else {
+            partEnd = strstr(part, delim);
+            if (!partEnd) {
+                partEnd = part + strlen(part);
+            }
+        }
+
+        auto element = Value::makeStringRef(part, (int)(partEnd - part), 0x45209ec0);
         if (allocationFailed(element)) {
-            eez::free(strCopy);
             stack.push(Value::makeError());
             return;
         }
-        array->values[i++] = element;
-        token = strtok(NULL, delim);
-    }
+        array->values[i] = element;
 
-    eez::free(strCopy);
+        if (i + 1 < arraySize) {
+            part = partEnd + delimLen;
+        }
+    }
 
     stack.push(arrayValue);
 }
@@ -2343,7 +2529,8 @@ static void do_OPERATION_TYPE_STRING_FROM_CODE_POINT(EvalStack &stack) {
 
     int err = 0;
     int32_t charCode = charCodeValue.toInt32(&err);
-    if (err != 0) {
+    // not a code point: a RangeError in JavaScript
+    if (err != 0 || charCode < 0 || charCode > 0x10FFFF) {
         stack.push(Value::makeError());
         return;
     }
@@ -2424,6 +2611,16 @@ static void do_OPERATION_TYPE_ARRAY_LENGTH(EvalStack &stack) {
     stack.push(Value::makeError());
 }
 
+// an index of Array.slice, like in JavaScript: a negative index counts from the
+// end, the result is in 0..length
+static int sliceIndex(int index, int length) {
+    if (index < 0) {
+        index += length;
+        return index < 0 ? 0 : index;
+    }
+    return index > length ? length : index;
+}
+
 static void do_OPERATION_TYPE_ARRAY_SLICE(EvalStack &stack) {
     auto numArgs = stack.pop().getInt();
 
@@ -2455,13 +2652,9 @@ static void do_OPERATION_TYPE_ARRAY_SLICE(EvalStack &stack) {
             stack.push(Value::makeError());
             return;
         }
-
-        if (from < 0) {
-            from = 0;
-        }
     }
 
-    int to = -1;
+    int to = INT32_MAX;
     if (numArgs > 2) {
         if (toValue.isError()) {
             stack.push(toValue);
@@ -2473,10 +2666,29 @@ static void do_OPERATION_TYPE_ARRAY_SLICE(EvalStack &stack) {
             stack.push(Value::makeError());
             return;
         }
+    }
 
-        if (to < 0) {
-            to = 0;
+    int length;
+#if defined(EEZ_DASHBOARD_API)
+    if (arrayValue.isJson()) {
+        length = operationJsonArrayLength(arrayValue.getInt());
+        if (length < 0) {
+            stack.push(Value::makeError());
+            return;
         }
+    } else
+#endif
+    if (arrayValue.isArray()) {
+        length = (int)arrayValue.getArray()->arraySize;
+    } else {
+        stack.push(Value::makeError());
+        return;
+    }
+
+    from = sliceIndex(from, length);
+    to = sliceIndex(to, length);
+    if (to < from) {
+        to = from;
     }
 
 #if defined(EEZ_DASHBOARD_API)
@@ -2486,31 +2698,16 @@ static void do_OPERATION_TYPE_ARRAY_SLICE(EvalStack &stack) {
     }
 #endif
 
-    if (!arrayValue.isArray()) {
-        stack.push(Value::makeError());
-        return;
-    }
     auto array = arrayValue.getArray();
 
-    if (to == -1) {
-        to = array->arraySize;
-    }
-
-    if (from > to) {
-        stack.push(Value::makeError());
-        return;
-    }
-
-    auto size = to - from;
-
-    auto resultArrayValue = Value::makeArrayRef(size, array->arrayType, 0xe2d78c65);
+    auto resultArrayValue = Value::makeArrayRef(to - from, array->arrayType, 0xe2d78c65);
     if (allocationFailed(resultArrayValue)) {
         stack.push(Value::makeError());
         return;
     }
     auto resultArray = resultArrayValue.getArray();
 
-    for (int elementIndex = from; elementIndex < to && elementIndex < (int)array->arraySize; elementIndex++) {
+    for (int elementIndex = from; elementIndex < to; elementIndex++) {
         resultArray->values[elementIndex - from] = array->values[elementIndex];
     }
 
@@ -3172,6 +3369,8 @@ EvalOperation g_evalOperations[] = {
     /* 96 */ do_OPERATION_TYPE_DIB_MODULE_FIELD,
     /* 97 */ do_OPERATION_TYPE_BB3_MODULE_CHECK_INDEX,
 };
+
+const uint32_t g_numEvalOperations = sizeof(g_evalOperations) / sizeof(g_evalOperations[0]);
 
 } // namespace flow
 } // namespace eez

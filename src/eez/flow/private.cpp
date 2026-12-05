@@ -64,6 +64,15 @@ void initGlobalVariables(Assets *assets) {
 
     // assets are stored in ROM, i.e. not mutable, so we need to allocate another buffer in RAM for global variables
 
+    // the values of the previous start
+    if (g_globalVariables) {
+        for (uint32_t i = 0; i < g_globalVariables->count; i++) {
+            (g_globalVariables->values + i)->~Value();
+        }
+        free(g_globalVariables);
+        g_globalVariables = nullptr;
+    }
+
 	auto flowDefinition = static_cast<FlowDefinition *>(assets->flowDefinition);
 
     auto numVars = flowDefinition->globalVariables.count;
@@ -73,11 +82,89 @@ void initGlobalVariables(Assets *assets) {
         (numVars > 0 ? numVars - 1 : 0) * sizeof(Value),
         0xcc34ca8e
     );
+    if (!g_globalVariables) {
+        return;
+    }
 
+    g_globalVariables->count = numVars;
     for (uint32_t i = 0; i < numVars; i++) {
 		new (g_globalVariables->values + i) Value();
         g_globalVariables->values[i] = flowDefinition->globalVariables[i]->clone();
 	}
+}
+
+// One value in the assets memory with its initial value: a global variable or
+// an element of an array in the assets memory (also of a nested one).
+struct InitialValue {
+    Value *value;
+    // the value as it was in the assets: never a reference, an array or a
+    // string in the assets memory is at an offset from the value itself
+    uint8_t bytes[sizeof(Value)];
+};
+
+struct InitialValues {
+    uint32_t count;
+    InitialValue values[1];
+};
+
+static uint32_t countInitialValues(Value *value) {
+    uint32_t count = 1;
+    if (value->type == VALUE_TYPE_ARRAY_ASSET) {
+        auto array = value->getArray();
+        for (uint32_t i = 0; i < array->arraySize; i++) {
+            count += countInitialValues(&array->values[i]);
+        }
+    }
+    return count;
+}
+
+static void saveInitialValue(Value *value, InitialValue *&initialValue) {
+    initialValue->value = value;
+    memcpy(initialValue->bytes, (void *)value, sizeof(Value));
+    initialValue++;
+    if (value->type == VALUE_TYPE_ARRAY_ASSET) {
+        auto array = value->getArray();
+        for (uint32_t i = 0; i < array->arraySize; i++) {
+            saveInitialValue(&array->values[i], initialValue);
+        }
+    }
+}
+
+InitialValues *saveInitialValues(Assets *assets) {
+    auto &globalVariables = assets->flowDefinition->globalVariables;
+
+    uint32_t count = 0;
+    for (uint32_t i = 0; i < globalVariables.count; i++) {
+        count += countInitialValues(globalVariables[i]);
+    }
+    if (count == 0) {
+        return nullptr;
+    }
+
+    auto initialValues = (InitialValues *)alloc(sizeof(InitialValues) + (count - 1) * sizeof(InitialValue), 0x5e0c9a37);
+    if (!initialValues) {
+        return nullptr;
+    }
+
+    initialValues->count = count;
+    InitialValue *initialValue = initialValues->values;
+    for (uint32_t i = 0; i < globalVariables.count; i++) {
+        saveInitialValue(globalVariables[i], initialValue);
+    }
+
+    return initialValues;
+}
+
+void restoreInitialValues(InitialValues *initialValues) {
+    if (!initialValues) {
+        return;
+    }
+    for (uint32_t i = 0; i < initialValues->count; i++) {
+        auto &initialValue = initialValues->values[i];
+        // releases what the flows assigned (e.g. a string)
+        *initialValue.value = Value();
+        memcpy((void *)initialValue.value, initialValue.bytes, sizeof(Value));
+    }
 }
 
 static bool isComponentReadyToRun(FlowState *flowState, unsigned componentIndex) {
@@ -215,8 +302,11 @@ static FlowState *initFlowState(Assets *assets, int flowIndex, FlowState *parent
 	flowState->flow = flowDefinition->flows[flowIndex];
 	flowState->flowIndex = flowIndex;
 	flowState->isAction = isAction;
-	flowState->error = false;
+	// a child of a flow state in error (e.g. the layout of a user widget)
+	// executes nothing either
+	flowState->error = parentFlowState && parentFlowState->error;
     flowState->deleteOnNextTick = false;
+    flowState->stopped = false;
 	flowState->refCounter = 0;
 	flowState->parentFlowState = parentFlowState;
 
@@ -442,8 +532,7 @@ void freeAllChildrenFlowStates(FlowState *parentFlowState) {
 void deallocateComponentExecutionState(FlowState *flowState, unsigned componentIndex) {
     auto executionState = flowState->componenentExecutionStates[componentIndex];
     if (executionState) {
-        auto component = flowState->flow->components[componentIndex];
-        if (TRACK_REF_COUNTER_FOR_COMPONENT_STATE(component)) {
+        if (executionState->refCounted) {
             decRefCounterForFlowState(flowState);
         }
 
@@ -523,6 +612,22 @@ void propagateValueThroughSeqout(FlowState *flowState, unsigned componentIndex) 
 	}
 }
 
+void propagateQueuedValue(FlowState *flowState, unsigned componentIndex) {
+	auto executionState = (ValueQueueComponenentExecutionState *)flowState->componenentExecutionStates[componentIndex];
+    if (!executionState || executionState->numValues == 0) {
+        return;
+    }
+
+    Value value = executionState->pop();
+
+	propagateValue(flowState, componentIndex, 1, value);
+	propagateValueThroughSeqout(flowState, componentIndex);
+
+    if (executionState->numValues == 0 || !addToQueue(flowState, componentIndex, -1, -1, -1, false)) {
+        deallocateComponentExecutionState(flowState, componentIndex);
+    }
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 #if EEZ_OPTION_GUI
@@ -559,6 +664,12 @@ void setValue(uint16_t dataId, const WidgetCursor &widgetCursor, const Value& va
 ////////////////////////////////////////////////////////////////////////////////
 
 void assignValue(FlowState *flowState, int componentIndex, Value &dstValue, const Value &srcValue) {
+    // a flow state in error assigns nothing (e.g. a widget of a page whose
+    // flow failed)
+    if (flowState && flowState->error) {
+        return;
+    }
+
 	if (dstValue.getType() == VALUE_TYPE_FLOW_OUTPUT) {
 		propagateValue(flowState, componentIndex, dstValue.getUInt16(), srcValue);
 	} else if (dstValue.getType() == VALUE_TYPE_NATIVE_VARIABLE) {
@@ -735,18 +846,32 @@ void endAsyncExecution(FlowState *flowState, int componentIndex) {
     }
 }
 
+// The OnEvent component runs once per event, with the value of that event: it
+// is queued for the oldest event, then it queues itself for the next one after
+// the components its outputs queued.
 void onEvent(FlowState *flowState, FlowEvent flowEvent, Value eventValue) {
+    if (flowState->error) {
+        return;
+    }
+
 	for (unsigned componentIndex = 0; componentIndex < flowState->flow->components.count; componentIndex++) {
 		auto component = flowState->flow->components[componentIndex];
 		if (component->type == defs_v3::COMPONENT_TYPE_ON_EVENT_ACTION) {
             auto onEventComponent = (OnEventComponent *)component;
             if (onEventComponent->event == flowEvent) {
-                flowState->eventValue = eventValue;
+                auto onEventComponentExecutionState = (OnEventComponentExecutionState *)flowState->componenentExecutionStates[componentIndex];
+                if (!onEventComponentExecutionState) {
+                    onEventComponentExecutionState = allocateComponentExecutionState<OnEventComponentExecutionState>(flowState, componentIndex);
+                }
 
-                if (!isInQueue(flowState, componentIndex)) {
-                    if (!addToQueue(flowState, componentIndex, -1, -1, -1, false)) {
-                        return;
-                    }
+                if (!onEventComponentExecutionState->push(eventValue)) {
+                    throwError(flowState, componentIndex, FlowError::Plain("Too many events waiting in OnEvent"));
+                    return;
+                }
+
+                if (onEventComponentExecutionState->numValues == 1 && !addToQueue(flowState, componentIndex, -1, -1, -1, false)) {
+                    deallocateComponentExecutionState(flowState, componentIndex);
+                    return;
                 }
             }
 		}
@@ -836,23 +961,22 @@ void throwError(FlowState *flowState, int componentIndex, const char *errorMessa
 
             if (catchErrorComponent->type == defs_v3::COMPONENT_TYPE_CATCH_ERROR_ACTION) {
                 // an error that comes before the component handled the previous
-                // one is added to its messages: the component runs once per error
+                // one is added to its messages: the component runs once per
+                // error, it is queued for the oldest one and queues itself for
+                // the next one after the components its outputs queued
                 auto catchErrorComponentExecutionState = (CatchErrorComponenentExecutionState *)catchErrorFlowState->componenentExecutionStates[catchErrorComponentIndex];
                 if (!catchErrorComponentExecutionState) {
                     catchErrorComponentExecutionState = allocateComponentExecutionState<CatchErrorComponenentExecutionState>(catchErrorFlowState, catchErrorComponentIndex);
                 }
 
-                if (!catchErrorComponentExecutionState->pushMessage(Value::makeStringRef(errorMessage, (int)strlen(errorMessage), 0x9473eef2))) {
+                if (!catchErrorComponentExecutionState->push(Value::makeStringRef(errorMessage, (int)strlen(errorMessage), 0x9473eef2))) {
                     // too many errors waiting for the component
                     onFlowError(flowState, componentIndex, errorMessage);
-                    stopScriptHook();
-                } else if (!addToQueue(catchErrorFlowState, catchErrorComponentIndex, -1, -1, -1, false)) {
-                    catchErrorComponentExecutionState->removeLastMessage();
-                    if (catchErrorComponentExecutionState->numMessages == 0) {
-                        deallocateComponentExecutionState(catchErrorFlowState, catchErrorComponentIndex);
-                    }
+                    stopScriptHook(flowState);
+                } else if (catchErrorComponentExecutionState->numValues == 1 && !addToQueue(catchErrorFlowState, catchErrorComponentIndex, -1, -1, -1, false)) {
+                    deallocateComponentExecutionState(catchErrorFlowState, catchErrorComponentIndex);
                     onFlowError(flowState, componentIndex, errorMessage);
-                    stopScriptHook();
+                    stopScriptHook(flowState);
                 }
             } else {
                 propagateValue(
@@ -864,7 +988,7 @@ void throwError(FlowState *flowState, int componentIndex, const char *errorMessa
             }
 		} else {
 			onFlowError(flowState, componentIndex, errorMessage);
-			stopScriptHook();
+			stopScriptHook(flowState);
 		}
 	}
 }

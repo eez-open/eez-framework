@@ -121,9 +121,11 @@ TEST("external/user widgets: after stop(assets) the Watch of an external layout 
     harness::frame(2);
     flow::stop(assets);
     harness::frame(2);
+    // the end of the stop puts back the initial values of the global variables
+    int hits = globalInt(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_WATCH_HITS);
     ext::setGlobal(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_TRIGGER, Value(2, VALUE_TYPE_INT32));
     harness::frame(2);
-    CHECK_EQ(globalInt(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_WATCH_HITS), 1);
+    CHECK_EQ(globalInt(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_WATCH_HITS), hits);
 }
 
 TEST("external/user widgets: the components after a Watch of a flow state in error do not run") {
@@ -137,9 +139,9 @@ TEST("external/user widgets: the components after a Watch of a flow state in err
     CHECK_EQ(globalInt(assets, fwtest_ext::FLOW_GLOBAL_VARIABLE_MOD_WATCH_HITS), 1);
 }
 
-TEST_BUG("external/user widgets: a Watch of a flow state in error is not evaluated", "F17") {
-    // visitWatchList does not check the error flag: the watched expression
-    // ([0, 1, 2, 3][mod_trigger]) fails and a new flow error is reported
+TEST("external/user widgets: a Watch of a flow state in error is not evaluated") {
+    // the watched expression ([0, 1, 2, 3][mod_trigger]) would fail with a new
+    // flow error (F17: visitWatchList did not check the error flag)
     Assets *assets = showExternalLayoutInMainPage();
     auto flowState = ext::findFlowState(assets, MOD_UW_INDEX);
     REQUIRE(flowState != nullptr);
@@ -236,10 +238,10 @@ TEST("external/user widgets: an external layout cached during a stop starts agai
     CHECK(modUwLocal(flowState).getType() != VALUE_TYPE_INT32);
 }
 
-TEST_BUG("external/user widgets: Flow.isPageActive in an external layout of an active main page", "NEW-external-1") {
-    // the page index is the one of the root flow state (the main page), the
-    // sign comes from the assets of the evaluating flow state (external):
-    // -(index + 1) is not on the stack
+TEST("external/user widgets: Flow.isPageActive in an external layout of an active main page") {
+    // the page and its assets are the ones of the root flow state (the main
+    // page) (NEW-external-1: the sign of the page id came from the assets of
+    // the evaluating flow state, external: -(index + 1) was not on the stack)
     Assets *assets = showExternalLayoutInMainPage();
     Value result;
     REQUIRE(ext::probe(ext::findFlowState(assets, MOD_UW_INDEX), "active", result));
@@ -274,25 +276,26 @@ TEST("external/user widgets: an external widget before a main layout") {
     CHECK_EQ(ext::pixelRgb(350, 125), ext::MOD_FILL);
 }
 
-TEST_BUG("external/user widgets: an external widget after a main layout is drawn with its external style", "W9") {
-    // the user widget leaves the main assets in the cursor: getStyle(-n)
-    // returns the default style
+TEST("external/user widgets: an external widget after a main layout is drawn with its external style") {
+    // (W9: the user widget left the main assets in the cursor, getStyle(-n)
+    // returned the default style)
     showMainLayoutInExternalPage();
     // mod_host/after 300,0 100x50: mod_fill_box
     CHECK_EQ(ext::pixelRgb(350, 25), ext::MOD_FILL);
 }
 
-TEST_BUG("external/user widgets: a user widget with a main layout is drawn with its external style", "W9") {
-    // updateState switches the cursor to the main assets before render():
-    // the own style (mod_uw_frame) resolves to the default style
+TEST("external/user widgets: a user widget with a main layout is drawn with its external style") {
+    // its own style (mod_uw_frame) is of the external assets (W9: updateState
+    // switched the cursor to the main assets before render())
     showMainLayoutInExternalPage();
     // mod_host/uw 0,0 200x100, the layout covers 0,0 100x50
     CHECK_EQ(ext::pixelRgb(150, 75), ext::MOD_LINE);
 }
 
-TEST_BUG("external/user widgets: Flow.isPageActive in a main layout of a closed external page", "NEW-external-1") {
-    // mod_host is the first external page: the root page index 0 with the
-    // sign of the main assets is PAGE_ID_MAIN, which is on the stack
+TEST("external/user widgets: Flow.isPageActive in a main layout of a closed external page") {
+    // the page of the root flow state is mod_host, an external page
+    // (NEW-external-1: the root page index 0 with the sign of the main assets
+    // was PAGE_ID_MAIN, which is on the stack)
     Assets *assets = showMainLayoutInExternalPage();
     harness::appContext()->popPage();
     harness::frame(2);

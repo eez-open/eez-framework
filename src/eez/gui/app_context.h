@@ -55,6 +55,7 @@ struct WidgetMemoryEntry {
     const Assets *assets;
     Cursor cursor;
     int32_t iterators[MAX_ITERATORS];
+    uint32_t userWidgetPath;
     WidgetMemoryValue value;
 };
 
@@ -111,6 +112,9 @@ public:
 
     Page *getPage(int pageId);
     bool isPageOnStack(int pageId);
+    // a page of the assets (pageIndex in assets->pages) is on the stack, the
+    // ids of external pages are resolved with g_hooks.resolveExternalPage
+    bool isPageOnStack(Assets *assets, int pageIndex);
 
     uint32_t getShowPageTime() {
         return m_showPageTime;
@@ -159,6 +163,10 @@ public:
     virtual void onPageTouch(const WidgetCursor &foundWidget, Event &touchEvent);
 
     virtual bool testExecuteActionOnTouchDown(int action);
+
+    // true: the touch down that closed the page touched outside of it also goes
+    // to the widget below the page, which has this action
+    virtual bool canExecuteActionWhenTouchedOutsideOfActivePage(int pageId, int action);
 
     virtual bool isAutoRepeatAction(int action);
 
@@ -233,13 +241,12 @@ protected:
     // draws one page on a transparent screen)
     virtual bool hasPageBackdrops() { return true; }
 
-    void getPageRect(int pageId, const Page *page, int &x, int &y, int &w, int &h);
+    // false: the page is of external assets that are gone, the rect is empty
+    bool getPageRect(int pageId, const Page *page, int &x, int &y, int &w, int &h);
     bool isPageFullyCovered(int pageNavigationStackIndex);
 
     // is the page object on the stack, not counting the stack index exceptIndex
     bool isPageObjectOnStack(const Page *page, int exceptIndex = -1);
-
-    virtual bool canExecuteActionWhenTouchedOutsideOfActivePage(int pageId, int action);
 
     void pushToastMessage(ToastMessagePage *toastMessage);
 

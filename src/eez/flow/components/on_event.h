@@ -19,5 +19,8 @@ struct OnEventComponent : public Component {
     uint8_t event;
 };
 
+// the values of the events the component hasn't handled yet, oldest first
+struct OnEventComponentExecutionState : public ValueQueueComponenentExecutionState {};
+
 } // namespace flow
 } // namespace eez

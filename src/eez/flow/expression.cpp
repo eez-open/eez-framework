@@ -34,6 +34,13 @@ static void restoreStack(size_t sp) {
     }
 }
 
+// An instruction that refers to something the assets don't have (damaged
+// assets): its value is an error, so the evaluation fails.
+static void pushInvalidInstructionError() {
+    g_stack.push(Value::makeError());
+    g_stack.setErrorMessage("Invalid instruction in expression");
+}
+
 // baseSp: the stack pointer at the start of the evaluation
 static void evalExpression(FlowState *flowState, const uint8_t *instructions, int *numInstructionBytes, size_t baseSp) {
 	auto flowDefinition = static_cast<FlowDefinition*>(flowState->assets->flowDefinition);
@@ -45,11 +52,23 @@ static void evalExpression(FlowState *flowState, const uint8_t *instructions, in
 		auto instructionType = instruction & EXPR_EVAL_INSTRUCTION_TYPE_MASK;
 		auto instructionArg = instruction & EXPR_EVAL_INSTRUCTION_PARAM_MASK;
 		if (instructionType == EXPR_EVAL_INSTRUCTION_TYPE_PUSH_CONSTANT) {
-			g_stack.push(*flowDefinition->constants[instructionArg]);
+            if ((uint32_t)instructionArg < flowDefinition->constants.count) {
+			    g_stack.push(*flowDefinition->constants[instructionArg]);
+            } else {
+                pushInvalidInstructionError();
+            }
 		} else if (instructionType == EXPR_EVAL_INSTRUCTION_TYPE_PUSH_INPUT) {
-			g_stack.push(flowState->values[instructionArg]);
+            if ((uint32_t)instructionArg < flow->componentInputs.count) {
+			    g_stack.push(flowState->values[instructionArg]);
+            } else {
+                pushInvalidInstructionError();
+            }
 		} else if (instructionType == EXPR_EVAL_INSTRUCTION_TYPE_PUSH_LOCAL_VAR) {
-			g_stack.push(&flowState->values[flow->componentInputs.count + instructionArg]);
+            if ((uint32_t)instructionArg < flow->localVariables.count) {
+			    g_stack.push(&flowState->values[flow->componentInputs.count + instructionArg]);
+            } else {
+                pushInvalidInstructionError();
+            }
 		} else if (instructionType == EXPR_EVAL_INSTRUCTION_TYPE_PUSH_GLOBAL_VAR) {
 			if ((uint32_t)instructionArg < flowDefinition->globalVariables.count) {
                 if (g_globalVariables && !flowState->assets->external) {
@@ -76,7 +95,14 @@ static void evalExpression(FlowState *flowState, const uint8_t *instructions, in
 				}
 			}
 		} else if (instructionType == EXPR_EVAL_INSTRUCTION_TYPE_PUSH_OUTPUT) {
-			g_stack.push(Value((uint16_t)instructionArg, VALUE_TYPE_FLOW_OUTPUT));
+            if (
+                g_stack.componentIndex >= 0 && g_stack.componentIndex < (int)flow->components.count &&
+                (uint32_t)instructionArg < flow->components[g_stack.componentIndex]->outputs.count
+            ) {
+			    g_stack.push(Value((uint16_t)instructionArg, VALUE_TYPE_FLOW_OUTPUT));
+            } else {
+                pushInvalidInstructionError();
+            }
 		} else if (instructionType == EXPR_EVAL_INSTRUCTION_ARRAY_ELEMENT) {
 			auto elementIndexValue = g_stack.pop().getValue();
 			auto arrayValue = g_stack.pop().getValue();
@@ -139,7 +165,11 @@ static void evalExpression(FlowState *flowState, const uint8_t *instructions, in
                 }
             }
 		} else if (instructionType == EXPR_EVAL_INSTRUCTION_TYPE_OPERATION) {
-			g_evalOperations[instructionArg](g_stack);
+            if ((uint32_t)instructionArg < g_numEvalOperations) {
+			    g_evalOperations[instructionArg](g_stack);
+            } else {
+                pushInvalidInstructionError();
+            }
 		} else if ((instruction & EXPR_EVAL_INSTRUCTION_TYPE_JUMP_MASK) == EXPR_EVAL_INSTRUCTION_TYPE_JUMP && instruction <= EXPR_EVAL_INSTRUCTION_JUMP_OR) {
             // the operand is a forward offset in 16-bit words, counted from the
             // word after the operand

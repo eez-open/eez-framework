@@ -83,7 +83,8 @@ TEST("gui/gui: an override style rule is changed by a new rule for the same styl
     CHECK_EQ(overrideStyle(WidgetCursor(), STYLE_ID_GUI_BUTTON), (int)STYLE_ID_GUI_KEY);
 }
 
-TEST_BUG("gui/gui: two override style rules for two styles both work", "G10") {
+TEST("gui/gui: two override style rules for two styles both work") {
+    // a new rule takes one free slot (G10: the first rule took all of them)
     setOverrideStyleRule(STYLE_ID_GUI_BUTTON, STYLE_ID_GUI_POPUP);
     setOverrideStyleRule(STYLE_ID_GUI_KEY, STYLE_ID_GUI_ITEM);
     CHECK_EQ(overrideStyle(WidgetCursor(), STYLE_ID_GUI_BUTTON), (int)STYLE_ID_GUI_POPUP);
@@ -147,38 +148,40 @@ TEST("gui/data: getName of a static string") {
             value = "Voltage";
         }
     };
-    CHECK_STR(getName(WidgetCursor(), DATA_ID_GUI_NAME), "Voltage");
+    CHECK_STR(getName(WidgetCursor(), DATA_ID_GUI_NAME).getString(), "Voltage");
 }
 
-TEST_BUG("gui/data: getName of a string ref returns a valid string", "G17@san") {
+TEST("gui/data: getName of a string ref keeps the string") {
     g_nameData = [](DataOperationEnum operation, Value &value) {
         if (operation == DATA_OPERATION_GET_NAME) {
             value = Value::makeStringRef("Voltage", -1, 0);
         }
     };
-    const char *name = getName(WidgetCursor(), DATA_ID_GUI_NAME);
-    // the freed memory is used again
+    // the returned value holds the string ref (G17: getName returned the
+    // string of a temporary, freed on return and its memory used again)
+    Value name = getName(WidgetCursor(), DATA_ID_GUI_NAME);
     char *other = (char *)malloc(8);
     strcpy(other, "Xxxxxxx");
-    CHECK_STR(name, "Voltage");
+    CHECK_STR(name.getString(), "Voltage");
     ::free(other);
 }
 
-TEST("gui/data: isValidValue returns nullptr for a valid value") {
+TEST("gui/data: isValidValue returns undefined for a valid value") {
     g_nameData = nullptr;
-    CHECK(isValidValue(WidgetCursor(), DATA_ID_GUI_NAME, Value(5)) == nullptr);
+    CHECK(isValidValue(WidgetCursor(), DATA_ID_GUI_NAME, Value(5)).isUndefinedOrNull());
 }
 
-TEST_BUG("gui/data: isValidValue with a string ref error message returns a valid string", "G17@san") {
+TEST("gui/data: isValidValue with a string ref error message keeps the string") {
     g_nameData = [](DataOperationEnum operation, Value &value) {
         if (operation == DATA_OPERATION_IS_VALID_VALUE) {
             value = Value::makeStringRef("Out of range", -1, 0);
         }
     };
-    const char *message = isValidValue(WidgetCursor(), DATA_ID_GUI_NAME, Value(5));
+    // the returned value holds the string ref (G17: freed on return)
+    Value message = isValidValue(WidgetCursor(), DATA_ID_GUI_NAME, Value(5));
     char *other = (char *)malloc(13);
     strcpy(other, "Xxx xx xxxxx");
-    CHECK_STR(message, "Out of range");
+    CHECK_STR(message.getString(), "Out of range");
     ::free(other);
 }
 
@@ -433,11 +436,9 @@ static const uint32_t OLD_COLOR = 0xFF111111;
 static const uint32_t NEW_COLOR = 0xFF222222;
 
 struct AnimationBuffers {
-    // two rows more: animateOpenCloseCallback copies the right and bottom
-    // edges inclusive (NEW-gui-4), which is not what these tests check
-    std::vector<uint32_t> oldBuffer = std::vector<uint32_t>(DISPLAY_WIDTH * (DISPLAY_HEIGHT + 2), OLD_COLOR);
-    std::vector<uint32_t> newBuffer = std::vector<uint32_t>(DISPLAY_WIDTH * (DISPLAY_HEIGHT + 2), NEW_COLOR);
-    std::vector<uint32_t> dstBuffer = std::vector<uint32_t>(DISPLAY_WIDTH * (DISPLAY_HEIGHT + 2), 0);
+    std::vector<uint32_t> oldBuffer = std::vector<uint32_t>(DISPLAY_WIDTH * DISPLAY_HEIGHT, OLD_COLOR);
+    std::vector<uint32_t> newBuffer = std::vector<uint32_t>(DISPLAY_WIDTH * DISPLAY_HEIGHT, NEW_COLOR);
+    std::vector<uint32_t> dstBuffer = std::vector<uint32_t>(DISPLAY_WIDTH * DISPLAY_HEIGHT, 0);
 
     uint32_t at(int x, int y) {
         return dstBuffer[y * DISPLAY_WIDTH + x];
@@ -486,9 +487,9 @@ TEST("gui/animation: the open animation grows the new page from the source rect"
     finishAnimation();
 }
 
-TEST_BUG("gui/animation: the open animation to the full display stays inside the buffers", "NEW-gui-4@san") {
-    // the right and bottom edges (x + w, y + h) are passed to bitBlt, which
-    // takes them as inclusive
+TEST("gui/animation: the open animation to the full display stays inside the buffers") {
+    // the right and bottom edges are exclusive, bitBlt gets the last column
+    // and row (NEW-gui-4: it got x + w and y + h)
     std::vector<uint32_t> oldBuffer(DISPLAY_WIDTH * DISPLAY_HEIGHT, OLD_COLOR);
     std::vector<uint32_t> newBuffer(DISPLAY_WIDTH * DISPLAY_HEIGHT, NEW_COLOR);
     std::vector<uint32_t> dstBuffer(DISPLAY_WIDTH * DISPLAY_HEIGHT, 0);
@@ -497,8 +498,8 @@ TEST_BUG("gui/animation: the open animation to the full display stays inside the
     finishAnimation();
 }
 
-TEST_BUG("gui/animation: the close animation starts with the closed page on the whole display", "G15") {
-    // closing to a rect at the bottom: srcY1 uses dx instead of dy (animation.cpp:77)
+TEST("gui/animation: the close animation starts with the closed page on the whole display") {
+    // closing to a rect at the bottom (G15: the start top used dx instead of dy)
     AnimationBuffers b;
     animateClose(Rect{ 0, 0, 800, 480 }, Rect{ 300, 400, 200, 80 });
     // in the close direction the closed page is the old buffer
@@ -510,9 +511,8 @@ TEST_BUG("gui/animation: the close animation starts with the closed page on the 
     finishAnimation();
 }
 
-TEST_BUG("gui/animation: the close animation to a centered rect stays centered", "G15") {
-    // dy misses the parentheses around dst.y + dst.h (animation.cpp:72-74);
-    // dx == dy here, so the dx/dy mixup of line 77 doesn't matter
+TEST("gui/animation: the close animation to a centered rect stays centered") {
+    // G15: dy missed the parentheses around dst.y + dst.h
     AnimationBuffers b;
     animateClose(Rect{ 0, 0, 800, 480 }, Rect{ 200, 200, 400, 80 });
     animateOpenCloseCallback(0.2f, b.oldBuffer.data(), b.newBuffer.data(), b.dstBuffer.data());
@@ -556,8 +556,8 @@ TEST("gui/animation: a moved rect of the old buffer ends at its destination") {
     finishAnimation();
 }
 
-TEST_BUG("gui/animation: a solid color rect is clipped at the bottom of the clip rect", "G15") {
-    // h -= (y + h) - (clip.y + clip.y) instead of clip.y + clip.h (animation.cpp:221)
+TEST("gui/animation: a solid color rect is clipped at the bottom of the clip rect") {
+    // G15: clipped at clip.y + clip.y instead of clip.y + clip.h
     AnimationBuffers b;
     g_animRects[0].buffer = BUFFER_SOLID_COLOR;
     g_animRects[0].srcRect = Rect{ 0, 250, 100, 100 };
@@ -573,8 +573,8 @@ TEST_BUG("gui/animation: a solid color rect is clipped at the bottom of the clip
     finishAnimation();
 }
 
-TEST_BUG("gui/animation: a rect from below the clip rect is clipped in its height", "G15") {
-    // sy -= ... instead of sh -= ... (animation.cpp:324-326)
+TEST("gui/animation: a rect from below the clip rect is clipped in its height") {
+    // G15: the clipping moved sy instead of cutting sh
     AnimationBuffers b;
     for (int y = 0; y < (int)DISPLAY_HEIGHT; y++) {
         for (int x = 0; x < (int)DISPLAY_WIDTH; x++) {

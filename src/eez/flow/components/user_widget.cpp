@@ -86,8 +86,10 @@ FlowState *getUserWidgetFlowState(Assets *assets, FlowState *flowState, uint16_t
         return userWidgetWidgetExecutionState ? userWidgetWidgetExecutionState->flowState : nullptr;
     }
 
+    // a flow state of stopped external assets is not used again (it is freed
+    // at the end of the next tick), a restart of the assets gets a new one
     auto currentFlowState = userWidgetWidgetExecutionState->flowState;
-    if (currentFlowState->assets == assets && currentFlowState->flowIndex == pageIndex) {
+    if (currentFlowState->assets == assets && currentFlowState->flowIndex == pageIndex && !currentFlowState->stopped) {
         return currentFlowState;
     }
 
@@ -100,7 +102,7 @@ FlowState *getUserWidgetFlowState(Assets *assets, FlowState *flowState, uint16_t
     auto &numOtherFlowStates = userWidgetWidgetExecutionState->numOtherFlowStates;
     auto otherFlowStates = userWidgetWidgetExecutionState->otherFlowStates;
     for (int i = 0; i < numOtherFlowStates; i++) {
-        if (otherFlowStates[i]->assets == assets && otherFlowStates[i]->flowIndex == pageIndex) {
+        if (otherFlowStates[i]->assets == assets && otherFlowStates[i]->flowIndex == pageIndex && !otherFlowStates[i]->stopped) {
             userWidgetFlowState = otherFlowStates[i];
             for (int j = i + 1; j < numOtherFlowStates; j++) {
                 otherFlowStates[j - 1] = otherFlowStates[j];

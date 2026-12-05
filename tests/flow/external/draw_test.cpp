@@ -91,11 +91,12 @@ TEST("external/draw: getBitmap with a negative id is a bitmap of the cursor asse
     CHECK(getBitmap(-((int)assets->bitmaps.count + 1)) == nullptr);
 }
 
-// D7(b): module assets built against another master project carry master ids
-// past the lists of the main assets; the lookups read past the lists (the ids
-// count + 1 ... count + 8 are checked, so a zero by chance does not hide it)
+// Module assets built against another master project carry master ids past
+// the lists of the main assets: the lookups check the ids (D7: they read past
+// the lists; the ids count + 1 ... count + 8 are checked, so a zero by chance
+// does not hide it)
 
-TEST_BUG("external/draw: a master style id beyond the main styles is the default style", "D7") {
+TEST("external/draw: a master style id beyond the main styles is the default style") {
     loadIntoCursor();
     int count = (int)g_mainAssets->styles.count;
     for (int id = count + 1; id <= count + 8; id++) {
@@ -103,7 +104,7 @@ TEST_BUG("external/draw: a master style id beyond the main styles is the default
     }
 }
 
-TEST_BUG("external/draw: a master font id beyond the main fonts has no font", "D7") {
+TEST("external/draw: a master font id beyond the main fonts has no font") {
     loadIntoCursor();
     int count = (int)g_mainAssets->fonts.count;
     for (int id = count + 1; id <= count + 8; id++) {
@@ -111,8 +112,8 @@ TEST_BUG("external/draw: a master font id beyond the main fonts has no font", "D
     }
 }
 
-TEST_BUG("external/draw: a master bitmap id beyond the main bitmaps has no bitmap", "D7") {
-    // with no bitmaps in the main assets the list has no items (null): crash
+TEST("external/draw: a master bitmap id beyond the main bitmaps has no bitmap") {
+    // (with no bitmaps in the main assets the list has no items, null: it crashed)
     loadIntoCursor();
     int count = (int)g_mainAssets->bitmaps.count;
     for (int id = count + 1; id <= count + 8; id++) {

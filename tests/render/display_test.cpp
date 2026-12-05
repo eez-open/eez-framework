@@ -120,11 +120,14 @@ TEST("render/display: color index of an external assets color with the main asse
 }
 
 TEST("render/display: white theme color is white") {
-    // 32-bit theme colors (with RGB565 theme colors #ffffff is (248, 252, 248), D11)
+    // 32-bit theme colors (RGB565 theme colors are expanded as the pixels of a
+    // 16 bpp bitmap, see below)
     CHECK_EQ(display::getColorFromIndex(COLOR_ID_TEXT), rgb(255, 255, 255));
 }
 
-TEST_BUG("render/display: white pixel of a 16 bpp bitmap is white", "D11") {
+TEST("render/display: white pixel of a 16 bpp bitmap is white") {
+    // the low bits of each channel repeat its high bits (D11: they were 0,
+    // white was (248, 252, 248))
     render::resetDrawState();
     std::vector<uint8_t> buffer = { 0xFF, 0xFF };
     Image image = makeImage(buffer, 1, 1, 16);
@@ -239,10 +242,11 @@ TEST("render/display: a path filled with a color with alpha") {
     CHECK(nearColor(px(130, 130), over(rgb(255, 0, 0), 128, rgb(128, 128, 128))));
 }
 
-// The lookups read the offset table past its end, so what a single id gives
-// depends on the bytes after the list: check a range of ids past the count.
+// A range of ids past the count is checked (D7: the lookups read the offset
+// table past its end, so what a single id gave depended on the bytes after
+// the list).
 
-TEST_BUG("render/display: font ids past the fonts of the assets have no font data", "D7") {
+TEST("render/display: font ids past the fonts of the assets have no font data") {
     int count = (int)g_mainAssets->fonts.count;
     for (int id = count + 1; id <= count + 64; id++) {
         if (getFontData(id) != nullptr) {
@@ -252,7 +256,7 @@ TEST_BUG("render/display: font ids past the fonts of the assets have no font dat
     }
 }
 
-TEST_BUG("render/display: bitmap ids past the bitmaps of the assets have no bitmap", "D7") {
+TEST("render/display: bitmap ids past the bitmaps of the assets have no bitmap") {
     int count = (int)g_mainAssets->bitmaps.count;
     for (int id = count + 1; id <= count + 64; id++) {
         if (getBitmap(id) != nullptr) {
@@ -622,8 +626,8 @@ TEST("render/display: fillRoundedRect with an extra clip rectangle") {
     CHECK_EQ(px(45, 20), rgb(0, 0, 0));
 }
 
-TEST_BUG("render/display: fillRoundedRect with the extra clip rectangle starting at x = -1", "D9") {
-    // -1 is the "no extra clip" sentinel, so the clip x -1 .. 30 is ignored
+TEST("render/display: fillRoundedRect with the extra clip rectangle starting at x = -1") {
+    // (D9: -1 was the "no extra clip" sentinel, the clip x -1 .. 30 was ignored)
     render::resetDrawState();
     render::clearRect(0, 0, 99, 99);
     display::setBackColor(COLOR_ID_RENDER_NAVY);

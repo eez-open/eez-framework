@@ -33,7 +33,10 @@ extern void (*pushPageHook)(int16_t pageId);
 extern void (*setPageHook)(int16_t pageId);
 extern void (*showKeyboardHook)(Value label, Value initialText, Value minChars, Value maxChars, bool isPassword, void(*onOk)(char *), void(*onCancel)());
 extern void (*showKeypadHook)(Value label, Value initialValue, Value min, Value max, Unit unit, float precision, void(*onOk)(float), void(*onCancel)());
-extern void (*stopScriptHook)();
+// an End component outside an action flow (e.g. in a page flow) or a flow error
+// that nothing catches (after onFlowErrorHook), in flowState: the host decides
+// what stops, e.g. by flowState->assets (the main assets or external assets)
+extern void (*stopScriptHook)(FlowState *flowState);
 
 extern void (*scpiComponentInitHook)();
 

@@ -62,11 +62,16 @@ bool UserWidgetWidgetState::updateState() {
     WIDGET_STATE(flags.active, g_isActiveWidget);
     WIDGET_STATE(flags.disabled, isWidgetActionDisabled(widgetCursor));
 
+    // getPageAsset sets the flow state and the assets of the layout in the
+    // cursor: the widget itself and the widgets after it keep the ones of the
+    // container
     auto savedFlowState = widgetCursor.flowState;
+    auto savedAssets = widgetCursor.assets;
 
     WIDGET_STATE(layout, getPageAsset(getLayoutId(widgetCursor), (WidgetCursor &)widgetCursor));
 
     flowState = widgetCursor.flowState;
+    layoutAssets = widgetCursor.assets;
 
     if (flowState && flowState->timelinePosition != timelinePosition) {
         hasPreviousState = false;
@@ -74,6 +79,7 @@ bool UserWidgetWidgetState::updateState() {
     }
 
     ((WidgetCursor &)widgetCursor).flowState = savedFlowState;
+    ((WidgetCursor &)widgetCursor).assets = savedAssets;
 
     if (widget->context) {
         restoreContext((WidgetCursor &)widgetCursor, widget->context, oldContext);
@@ -96,10 +102,22 @@ void UserWidgetWidgetState::render() {
 	repainted = true;
 }
 
+// the path of the user widgets (WidgetCursor::userWidgetPath) inside the user
+// widget: FNV-1a of the address of its widget added to the path outside of it
+static uint32_t getUserWidgetPath(uint32_t path, const Widget *widget) {
+    uintptr_t address = (uintptr_t)widget;
+    for (size_t i = 0; i < sizeof(address); i++) {
+        path ^= (uint8_t)(address >> (8 * i));
+        path *= 16777619u;
+    }
+    return path;
+}
+
 void UserWidgetWidgetState::enumChildren() {
 	WidgetCursor& widgetCursor = g_widgetCursor;
 
     auto savedFlowState = widgetCursor.flowState;
+    auto savedAssets = widgetCursor.assets;
     widgetCursor.flowState = flowState;
 
 	auto widget = (const UserWidgetWidget *)widgetCursor.widget;
@@ -126,6 +144,7 @@ void UserWidgetWidgetState::enumChildren() {
         widgetCursor.flowState = savedFlowState;
         getPageAsset(getLayoutId(widgetCursor), widgetCursor);
         flowState = widgetCursor.flowState;
+        widgetCursor.assets = savedAssets;
     }
 
 	if (g_findCallback == nullptr) {
@@ -146,15 +165,18 @@ void UserWidgetWidgetState::enumChildren() {
     // a main user widget in a module page) gets only a variant of the main
     // assets: the id of an external variant means something else there. The
     // variant of the container is restored after this widget (enumWidget).
-    if (
-        getStyleVariant() >= STYLE_VARIANT_EXTERNAL_FIRST &&
-        savedFlowState && flowState && savedFlowState->assets != flowState->assets
-    ) {
+    if (getStyleVariant() >= STYLE_VARIANT_EXTERNAL_FIRST && layoutAssets != savedAssets) {
         setStyleVariant(0);
     }
 
     if (layout) {
 		auto savedWidget = widgetCursor.widget;
+        auto savedUserWidgetPath = widgetCursor.userWidgetPath;
+
+        // the widgets of the layout: in its assets, told apart from the same
+        // widgets in another user widget with this layout
+        widgetCursor.assets = layoutAssets;
+        widgetCursor.userWidgetPath = getUserWidgetPath(savedUserWidgetPath, widget);
 
         auto &widgets = layout->widgets;
 
@@ -166,6 +188,8 @@ void UserWidgetWidgetState::enumChildren() {
         doStaticLayout(widgetCursor, widgets, containerOriginalWidth, containerOriginalHeight, containerWidth, containerHeight);
 
 		widgetCursor.widget = savedWidget;
+        widgetCursor.userWidgetPath = savedUserWidgetPath;
+        widgetCursor.assets = savedAssets;
 	}
 
 	roundedClip.end();

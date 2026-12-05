@@ -61,19 +61,23 @@ static int elementCompare(const void *a, const void *b) {
         } else {
             result = utf8cmp(aValue.getString(), bValue.getString());
         }
+    } else if ((aValue.isInt32OrLess() || aValue.isInt64()) && (bValue.isInt32OrLess() || bValue.isInt64())) {
+        // integers exactly, a double has 53 bits
+        int64_t aInt = aValue.toInt64();
+        int64_t bInt = bValue.toInt64();
+        result = aInt < bInt ? -1 : aInt > bInt ? 1 : 0;
     } else {
         int err;
-        float aDouble = aValue.toDouble(&err);
+        double aDouble = aValue.toDouble(&err);
         if (err) {
             return 0;
         }
-        float bDouble = bValue.toDouble(&err);
+        double bDouble = bValue.toDouble(&err);
         if (err) {
             return 0;
         }
 
-        auto diff = aDouble - bDouble;
-        result = diff < 0 ? -1 : diff > 0 ? 1 : 0;
+        result = aDouble < bDouble ? -1 : aDouble > bDouble ? 1 : 0;
     }
 
     if (!(g_sortArrayActionComponent->flags & SORT_ARRAY_FLAG_ASCENDING)) {
@@ -117,6 +121,7 @@ void executeSortArrayComponent(FlowState *flowState, unsigned componentIndex) {
 
         if (component->structFieldIndex < 0) {
             throwError(flowState, componentIndex, FlowError::Plain("SortArray: invalid struct field index\n"));
+            return;
         }
     } else {
         if (array->arrayType != defs_v3::ARRAY_TYPE_INTEGER && array->arrayType != defs_v3::ARRAY_TYPE_FLOAT && array->arrayType != defs_v3::ARRAY_TYPE_DOUBLE && array->arrayType != defs_v3::ARRAY_TYPE_STRING) {
@@ -127,7 +132,9 @@ void executeSortArrayComponent(FlowState *flowState, unsigned componentIndex) {
 
     sortArray(component, array);
 
-	propagateValue(flowState, componentIndex, component->outputs.count - 1, arrayValue);
+    // the outputs: @seqout, result, then @error if the component catches errors
+	propagateValue(flowState, componentIndex, 1, arrayValue);
+	propagateValueThroughSeqout(flowState, componentIndex);
 }
 
 } // namespace flow

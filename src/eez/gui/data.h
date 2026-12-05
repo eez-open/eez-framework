@@ -140,7 +140,8 @@ Value getMax(const WidgetCursor &widgetCursor, int16_t id);
 Value getDef(const WidgetCursor &widgetCursor, int16_t id);
 Value getPrecision(const WidgetCursor &widgetCursor, int16_t id);
 Value getLimit(const WidgetCursor &widgetCursor, int16_t id);
-const char *getName(const WidgetCursor &widgetCursor, int16_t id);
+// the name (a string value, undefined if the data has none)
+Value getName(const WidgetCursor &widgetCursor, int16_t id);
 Unit getUnit(const WidgetCursor &widgetCursor, int16_t id);
 bool isChannelData(const WidgetCursor &widgetCursor, int16_t id);
 
@@ -150,7 +151,8 @@ void getEncoderStepValues(const WidgetCursor &widgetCursor, int16_t id, StepValu
 void setEncoderMode(const WidgetCursor &widgetCursor, int16_t id, EncoderMode encoderMode);
 
 Value get(const WidgetCursor &widgetCursor, int16_t id);
-const char *isValidValue(const WidgetCursor &widgetCursor, int16_t id, Value value);
+// undefined for a valid value, else the error message (a string value)
+Value isValidValue(const WidgetCursor &widgetCursor, int16_t id, Value value);
 Value set(const WidgetCursor &widgetCursor, int16_t id, Value value);
 
 Value getDisplayValueRange(const WidgetCursor &widgetCursor, int16_t id);

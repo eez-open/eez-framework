@@ -164,10 +164,10 @@ Value getLimit(const WidgetCursor &widgetCursor, int16_t id) {
     return value;
 }
 
-const char *getName(const WidgetCursor &widgetCursor, int16_t id) {
+Value getName(const WidgetCursor &widgetCursor, int16_t id) {
     Value value;
     DATA_OPERATION_FUNCTION(id, DATA_OPERATION_GET_NAME, widgetCursor, value);
-    return value.getString();
+    return value;
 }
 
 Unit getUnit(const WidgetCursor &widgetCursor, int16_t id) {
@@ -216,10 +216,10 @@ Value get(const WidgetCursor &widgetCursor, int16_t id) {
     return value;
 }
 
-const char *isValidValue(const WidgetCursor &widgetCursor, int16_t id, Value value) {
+Value isValidValue(const WidgetCursor &widgetCursor, int16_t id, Value value) {
     Value savedValue = value;
     DATA_OPERATION_FUNCTION(id, DATA_OPERATION_IS_VALID_VALUE, widgetCursor, value);
-    return value != savedValue ? value.getString() : nullptr;
+    return value != savedValue ? value : Value();
 }
 
 Value set(const WidgetCursor &widgetCursor, int16_t id, Value value) {

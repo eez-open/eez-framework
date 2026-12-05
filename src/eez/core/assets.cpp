@@ -11,6 +11,7 @@
 #include <eez/conf-internal.h>
 
 #include <assert.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -53,11 +54,16 @@ bool decompressAssetsData(const uint8_t *assetsData, uint32_t assetsDataSize, As
 	uint32_t compressedDataOffset;
 	uint32_t decompressedSize;
 
-	auto header = (Header *)assetsData;
+	// the header with the compressed assets tag and at least one byte of
+	// compressed data
+	if (assetsDataSize <= sizeof(Header) || ((const Header *)assetsData)->tag != HEADER_TAG_COMPRESSED) {
+		if (err) {
+			*err = SCPI_ERROR_INVALID_BLOCK_DATA;
+		}
+		return false;
+	}
 
-	decompressedAssets->projectMajorVersion = header->projectMajorVersion;
-	decompressedAssets->projectMinorVersion = header->projectMinorVersion;
-	decompressedAssets->assetsType = header->assetsType;
+	auto header = (Header *)assetsData;
 
 	compressedDataOffset = sizeof(Header);
 	decompressedSize = header->decompressedSize;
@@ -74,14 +80,20 @@ bool decompressAssetsData(const uint8_t *assetsData, uint32_t assetsDataSize, As
 #pragma GCC diagnostic pop
 #endif
 
-	if (decompressedDataOffset + decompressedSize > maxDecompressedAssetsSize) {
+	// compared without the sum, which can overflow a 32-bit size_t; LZ4 takes
+	// the size as an int
+	if (maxDecompressedAssetsSize < decompressedDataOffset || decompressedSize > maxDecompressedAssetsSize - decompressedDataOffset || decompressedSize > INT_MAX) {
 		if (err) {
 			*err = SCPI_ERROR_OUT_OF_DEVICE_MEMORY;
 		}
 		return false;
 	}
 
-	int compressedSize = assetsDataSize - compressedDataOffset;
+	decompressedAssets->projectMajorVersion = header->projectMajorVersion;
+	decompressedAssets->projectMinorVersion = header->projectMinorVersion;
+	decompressedAssets->assetsType = header->assetsType;
+
+	int compressedSize = (int)(assetsDataSize - compressedDataOffset);
 
     int decompressResult = LZ4_decompress_safe(
 		(const char *)(assetsData + compressedDataOffset),
@@ -102,7 +114,9 @@ bool decompressAssetsData(const uint8_t *assetsData, uint32_t assetsDataSize, As
     EEZ_UNUSED(assetsDataSize);
     EEZ_UNUSED(decompressedAssets);
     EEZ_UNUSED(maxDecompressedAssetsSize);
-    *err = -1;
+    if (err) {
+        *err = -1;
+    }
     return false;
 #endif
 }
@@ -166,48 +180,62 @@ void loadMainAssets(const uint8_t *assets, uint32_t assetsSize) {
 
 #if EEZ_OPTION_GUI
 
+// the page of the assets (the page id counts from 1), nullptr for no assets or
+// a page id out of the range of their pages (e.g. EEZ_PAGE_ID_NONE of the
+// default resolveExternalPage hook)
+static const gui::PageAsset *getAssetsPage(Assets *assets, int pageId) {
+	if (assets == nullptr || pageId <= 0 || pageId > (int)assets->pages.count) {
+		return nullptr;
+	}
+	return assets->pages[pageId - 1];
+}
+
 const gui::PageAsset* getPageAsset(int pageId) {
 	if (pageId > 0) {
-		return g_mainAssets->pages[pageId - 1];
+		return getAssetsPage(g_mainAssets, pageId);
 	} else if (pageId < 0) {
 		Assets* assets = nullptr;
 		int externalPageId = g_hooks.resolveExternalPage(pageId, &assets);
-		if (assets != nullptr) {
-			return assets->pages[externalPageId - 1];
-		}
+		return getAssetsPage(assets, externalPageId);
 	}
 	return nullptr;
 }
 
 const gui::PageAsset *getPageAsset(int pageId, WidgetCursor& widgetCursor) {
 	if (pageId > 0) {
-	    widgetCursor.assets = g_mainAssets;
-		widgetCursor.flowState = flow::getPageFlowState(g_mainAssets, pageId - 1, widgetCursor);
-		return g_mainAssets->pages[pageId - 1];
+		auto page = getAssetsPage(g_mainAssets, pageId);
+		if (page) {
+		    widgetCursor.assets = g_mainAssets;
+			widgetCursor.flowState = flow::getPageFlowState(g_mainAssets, pageId - 1, widgetCursor);
+		}
+		return page;
 	} else if (pageId < 0) {
 		Assets* assets = widgetCursor.assets;
 		int externalPageId = g_hooks.resolveExternalPage(pageId, &assets);
-		if (assets) {
+		auto page = getAssetsPage(assets, externalPageId);
+		if (page) {
 			widgetCursor.assets = assets;
 			widgetCursor.flowState = flow::getPageFlowState(assets, externalPageId - 1, widgetCursor);
-			return assets->pages[externalPageId - 1];
 		}
+		return page;
     }
 	return nullptr;
 }
 
 const gui::Style *getStyleNoVariant(int styleID) {
 	if (styleID > 0) {
-		return g_mainAssets->styles[styleID - 1];
+		if (styleID <= (int)g_mainAssets->styles.count) {
+			return g_mainAssets->styles[styleID - 1];
+		}
 	} else if (styleID < 0) {
 		auto assets = g_widgetCursor.assets;
 		int id = -styleID - 1;
-		if (assets == nullptr || assets == g_mainAssets || id >= (int)assets->styles.count) {
-			return getStyleNoVariant(EEZ_STYLE_ID_DEFAULT);
+		if (assets != nullptr && assets != g_mainAssets && id < (int)assets->styles.count) {
+			return assets->styles[id];
 		}
-		return assets->styles[id];
 	}
-	return getStyleNoVariant(EEZ_STYLE_ID_DEFAULT);
+	// no style with the id
+	return g_mainAssets->styles[EEZ_STYLE_ID_DEFAULT - 1];
 }
 
 static int g_styleVariant;
@@ -235,6 +263,9 @@ const gui::Style *getStyle(int styleID) {
 
 const gui::FontData *getFontData(int fontID) {
 	if (fontID > 0) {
+		if (fontID > (int)g_mainAssets->fonts.count) {
+			return nullptr;
+		}
 		return g_mainAssets->fonts[fontID - 1];
 	} else if (fontID < 0) {
 		auto assets = g_widgetCursor.assets;
@@ -250,6 +281,9 @@ const gui::FontData *getFontData(int fontID) {
 
 const gui::Bitmap *getBitmap(int bitmapID) {
 	if (bitmapID > 0) {
+		if (bitmapID > (int)g_mainAssets->bitmaps.count) {
+			return nullptr;
+		}
 		return g_mainAssets->bitmaps[bitmapID - 1];
 	} else if (bitmapID < 0) {
 		auto assets = g_widgetCursor.assets;
@@ -319,16 +353,18 @@ const char *getActionName(const WidgetCursor &widgetCursor, int16_t actionId) {
 		return nullptr;
 	}
 
-	if (actionId < 0) {
-		actionId = -actionId;
-	}
-	actionId--;
-
 	if (!widgetCursor.assets) {
 		return "";
 	}
 
-	return widgetCursor.assets->actionNames[actionId];
+	// a negative id (a user action) is the same action
+	int index = (actionId < 0 ? -actionId : actionId) - 1;
+	if (index >= (int)widgetCursor.assets->actionNames.count) {
+		// no name, e.g. the main assets don't have the action names
+		return "";
+	}
+
+	return widgetCursor.assets->actionNames[index];
 }
 
 int16_t getDataIdFromName(const WidgetCursor &widgetCursor, const char *name) {

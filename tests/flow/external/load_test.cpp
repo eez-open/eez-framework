@@ -198,8 +198,9 @@ TEST("external/load: decompressed data larger than the buffer is rejected") {
     eez::free(assets);
 }
 
-TEST_BUG("external/load: data shorter than the header is rejected without reading past it", "C14@san") {
-    // decompressAssetsData reads the 12 byte header of a 6 byte buffer (ASan)
+TEST("external/load: data shorter than the header is rejected without reading past it") {
+    // the size is checked first (C14: decompressAssetsData read the 12 byte
+    // header of a 6 byte buffer)
     auto bytes = ext::assetsData();
     HeapData heap(bytes, 6);
     auto assets = (Assets *)eez::alloc(sizeof(Assets) + 1024, 0x5e1f0002);
@@ -210,7 +211,8 @@ TEST_BUG("external/load: data shorter than the header is rejected without readin
     eez::free(assets);
 }
 
-TEST_BUG("external/load: data without the compressed assets tag is rejected", "C14") {
+TEST("external/load: data without the compressed assets tag is rejected") {
+    // (C14: the tag was not checked)
     auto bytes = ext::assetsData();
     memcpy(bytes.data(), "JUNK", 4);
     int err;

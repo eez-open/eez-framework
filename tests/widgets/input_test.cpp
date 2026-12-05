@@ -507,8 +507,8 @@ TEST("widgets/slider: dragging the knob sets the value") {
     CHECK_EQ(rgb(SL[0] + 277, SL[1] + 20), WHITE);
 }
 
-TEST_BUG("widgets/slider: min equal to max draws the knob at the start", "W13") {
-    // (value - min) / (max - min) is NaN, converted to int
+TEST("widgets/slider: min equal to max draws the knob at the start") {
+    // (value - min) / (max - min) is NaN (W13: it was converted to int)
     set(V_B, intValue(50));
     set(V_C, intValue(50));
     set(V_DOUBLE, doubleValue(50));
@@ -594,7 +594,7 @@ TEST("widgets/ddl: the options are closed before the data is set") {
     CHECK_EQ(g_native.ddlSetPageId, (int)PAGE_ID_W_DDL);
 }
 
-TEST_BUG("widgets/ddl: the open options survive a restart of the flow", "W15@san") {
+TEST("widgets/ddl: the open options survive a restart of the flow") {
     set(V_A, stringArray({ "one", "two", "three" }));
     set(V_INT, intValue(0));
     show(PAGE_ID_W_DDL);
@@ -605,7 +605,9 @@ TEST_BUG("widgets/ddl: the open options survive a restart of the flow", "W15@san
     harness::frame(2);
     flow::start(g_mainAssets);
     harness::frame(2);
-    // the popup still uses the widget cursor (flow state) from the tap
+    // the popup shows the options from the tap, the data is set with the drop
+    // down list found again (W15: the popup used the widget cursor with the
+    // freed flow state from the tap)
     tapPopupItem(1);
     CHECK_EQ(harness::appContext()->getActivePageId(), (int)PAGE_ID_W_DDL);
 }

@@ -77,7 +77,8 @@ static void showKeypad(Value label, Value initialValue, Value min, Value max, Un
     EEZ_UNUSED(onCancel);
 }
 
-static void stopScript() {
+static void stopScript(FlowState *flowState) {
+    EEZ_UNUSED(flowState);
 	assert(false);
 }
 
@@ -103,7 +104,7 @@ void (*pushPageHook)(int16_t pageId) = pushPage;
 void (*setPageHook)(int16_t pageId) = setPage;
 void (*showKeyboardHook)(Value label, Value initialText, Value minChars, Value maxChars, bool isPassword, void(*onOk)(char *), void(*onCancel)()) = showKeyboard;
 void (*showKeypadHook)(Value label, Value initialValue, Value min, Value max, Unit unit, float precision, void(*onOk)(float), void(*onCancel)()) = showKeypad;
-void (*stopScriptHook)() = stopScript;
+void (*stopScriptHook)(FlowState *flowState) = stopScript;
 
 void (*scpiComponentInitHook)() = scpiComponentInit;
 

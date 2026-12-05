@@ -94,6 +94,10 @@ struct WidgetCursor {
     const Widget *widget;
     Cursor cursor;
 	int32_t iterators[MAX_ITERATORS];
+	// The user widgets the widget is in (a hash of their widgets, 0 outside of
+	// user widgets): tells apart the same widget of a layout in two user
+	// widgets with this layout.
+	uint32_t userWidgetPath;
     flow::FlowState *flowState;
     int16_t x;
     int16_t y;
@@ -113,6 +117,7 @@ struct WidgetCursor {
 		, appContext(nullptr)
 		, widget(nullptr)
 		, cursor(-1)
+		, userWidgetPath(0)
 		, flowState(nullptr)
 		, x(0)
 		, y(0)
@@ -139,6 +144,7 @@ struct WidgetCursor {
 		, appContext(appContext_)
 		, widget(widget_)
 		, cursor(-1)
+		, userWidgetPath(0)
 		, flowState(nullptr)
 		, x(x_)
 		, y(y_)
@@ -156,6 +162,7 @@ struct WidgetCursor {
 		, appContext(nullptr)
 		, widget(nullptr)
 		, cursor(cursor_)
+		, userWidgetPath(0)
 		, flowState(nullptr)
 		, x(0)
 		, y(0)
@@ -169,7 +176,7 @@ struct WidgetCursor {
 	}
 
     bool operator!=(const WidgetCursor &rhs) const {
-		if (widget != rhs.widget || cursor != rhs.cursor) {
+		if (widget != rhs.widget || cursor != rhs.cursor || userWidgetPath != rhs.userWidgetPath) {
 			return true;
 		}
 		if (iterators[0] != rhs.iterators[0] || iterators[1] != rhs.iterators[1] || iterators[2] != rhs.iterators[2] || iterators[3] != rhs.iterators[3]) {

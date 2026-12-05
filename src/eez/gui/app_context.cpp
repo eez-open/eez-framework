@@ -182,8 +182,14 @@ void AppContext::pushPage(int pageId, Page *page) {
         return;
     }
 
-    // the page goes above the active page, except above these pages, which it replaces
-    bool advance = getActivePageId() != EEZ_PAGE_ID_NONE && getActivePageId() != EEZ_PAGE_ID_ASYNC_OPERATION_IN_PROGRESS && getActivePageId() != INTERNAL_PAGE_ID_TOAST_MESSAGE;
+    // the page goes above the active page, except above a toast and the async
+    // operation page, which it replaces; a toast goes above the async operation
+    // page, which waits for its operation below it
+    int activePageId = getActivePageId();
+    bool advance =
+        activePageId != EEZ_PAGE_ID_NONE &&
+        activePageId != INTERNAL_PAGE_ID_TOAST_MESSAGE &&
+        (activePageId != EEZ_PAGE_ID_ASYNC_OPERATION_IN_PROGRESS || pageId == INTERNAL_PAGE_ID_TOAST_MESSAGE);
 
     if (advance && m_pageNavigationStackPointer + 1 >= CONF_GUI_PAGE_NAVIGATION_STACK_SIZE) {
         // the page stack is full: the page is not shown
@@ -271,13 +277,31 @@ bool AppContext::isPageOnStack(int pageId) {
     return false;
 }
 
+bool AppContext::isPageOnStack(Assets *assets, int pageIndex) {
+    for (int i = 0; i <= m_pageNavigationStackPointer; ++i) {
+        int pageId = m_pageNavigationStack[i].pageId;
+        if (pageId > 0) {
+            if (assets == g_mainAssets && pageId == pageIndex + 1) {
+                return true;
+            }
+        } else if (pageId < 0) {
+            Assets *pageAssets = nullptr;
+            int externalPageId = g_hooks.resolveExternalPage(pageId, &pageAssets);
+            if (pageAssets == assets && externalPageId == pageIndex + 1) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 #if CONF_GUI_WIDGET_MEMORY_SIZE > 0
 int AppContext::findWidgetMemory(int kind, int pageStackIndex, const WidgetCursor &widgetCursor, int16_t dataId) {
     for (int i = 0; i < m_widgetMemorySize; i++) {
         const WidgetMemoryEntry &entry = m_widgetMemory[i];
         if (entry.kind == kind && entry.pageStackIndex == pageStackIndex && entry.dataId == dataId &&
             entry.widget == widgetCursor.widget && entry.assets == widgetCursor.assets && entry.cursor == widgetCursor.cursor &&
-            memcmp(entry.iterators, widgetCursor.iterators, sizeof(entry.iterators)) == 0) {
+            memcmp(entry.iterators, widgetCursor.iterators, sizeof(entry.iterators)) == 0 && entry.userWidgetPath == widgetCursor.userWidgetPath) {
             return i;
         }
     }
@@ -330,6 +354,7 @@ void AppContext::setWidgetMemory(int kind, int pageStackIndex, const WidgetCurso
     entry.assets = widgetCursor.assets;
     entry.cursor = widgetCursor.cursor;
     memcpy(entry.iterators, widgetCursor.iterators, sizeof(entry.iterators));
+    entry.userWidgetPath = widgetCursor.userWidgetPath;
     entry.value = value;
 #endif
 }
@@ -453,34 +478,25 @@ void AppContext::onPageTouch(const WidgetCursor &foundWidget, Event &touchEvent)
     }
 #endif
 
-    if (activePageId != EEZ_PAGE_ID_NONE && !isPageInternal(activePageId)) {
+    // only at touch down: the rest of the touch that closed the page above must
+    // not close this page also
+    if (touchEvent.type == EVENT_TYPE_TOUCH_DOWN && activePageId != EEZ_PAGE_ID_NONE && !isPageInternal(activePageId)) {
         auto page = getPageAsset(activePageId);
-        if ((page->flags & CLOSE_PAGE_IF_TOUCHED_OUTSIDE_FLAG) != 0) {
+        if (page && (page->flags & CLOSE_PAGE_IF_TOUCHED_OUTSIDE_FLAG) != 0) {
             int xPage;
             int yPage;
             int wPage;
             int hPage;
             getPageRect(activePageId, getActivePage(), xPage, yPage, wPage, hPage);
 
-            // widgets are checked only at touch down: the rest of the touch that closed
-            // the page above must not close this page also
             if (
                 !pointInsideRect(touchEvent.x, touchEvent.y, xPage, yPage, wPage, hPage) ||
-                (touchEvent.type == EVENT_TYPE_TOUCH_DOWN && isOutsideActivePageWidgets(this, touchEvent.x, touchEvent.y))
+                isOutsideActivePageWidgets(this, touchEvent.x, touchEvent.y)
             ) {
-                int activePageId = getActivePageId();
-
                 // clicked outside page, close page
                 popPage();
 
-                auto widgetCursor = findWidget(touchEvent.x, touchEvent.y);
-
-                if (widgetCursor.widget) {
-                   auto action = getWidgetAction(widgetCursor);
-                   if (action != EEZ_ACTION_ID_NONE && canExecuteActionWhenTouchedOutsideOfActivePage(activePageId, action)) {
-                       processTouchEvent(touchEvent);
-                   }
-                }
+                sendTouchDownBelowClosedPage(this, activePageId, touchEvent);
             }
         }
     }
@@ -501,7 +517,7 @@ static bool isPageTransparent(int pageId) {
     } else if (pageId < 0) {
         assets = g_widgetCursor.assets;
         int externalPageId = g_hooks.resolveExternalPage(pageId, &assets);
-        if (assets) {
+        if (assets && externalPageId > 0 && externalPageId <= (int)assets->pages.count) {
             page = assets->pages[externalPageId - 1];
         }
     }
@@ -672,31 +688,44 @@ bool isRect1FullyCoveredByRect2(int xRect1, int yRect1, int wRect1, int hRect1, 
     return xRect2 <= xRect1 && yRect2 <= yRect1 && xRect2 + wRect2 >= xRect1 + wRect1 && yRect2 + hRect2 >= yRect1 + hRect1;
 }
 
-void AppContext::getPageRect(int pageId, const Page *page, int &x, int &y, int &w, int &h) {
+bool AppContext::getPageRect(int pageId, const Page *page, int &x, int &y, int &w, int &h) {
     if (isPageInternal(pageId)) {
-        x = rect.x + ((InternalPage *)page)->x;
-        y = rect.y + ((InternalPage *)page)->y;
+        // placed in the bounding rect (getBoundingRect), it is already on the
+        // display
+        x = ((InternalPage *)page)->x;
+        y = ((InternalPage *)page)->y;
         w = ((InternalPage *)page)->width;
         h = ((InternalPage *)page)->height;
     } else {
-        auto page = getPageAsset(pageId);
-        if ((page->flags & PAGE_SCALE_TO_FIT) && flow::g_debuggerMode == flow::DEBUGGER_MODE_RUN) {
+        auto pageAsset = getPageAsset(pageId);
+        if (!pageAsset) {
+            x = rect.x;
+            y = rect.y;
+            w = 0;
+            h = 0;
+            return false;
+        }
+        if ((pageAsset->flags & PAGE_SCALE_TO_FIT) && flow::g_debuggerMode == flow::DEBUGGER_MODE_RUN) {
 		    x = rect.x;
 		    y = rect.y;
 		    w = rect.w;
 		    h = rect.h;
         } else {
-            x = rect.x + page->x;
-            y = rect.y + page->y;
-            w = page->width;
-            h = page->height;
+            x = rect.x + pageAsset->x;
+            y = rect.y + pageAsset->y;
+            w = pageAsset->width;
+            h = pageAsset->height;
         }
     }
+    return true;
 }
 
 bool AppContext::isPageFullyCovered(int pageNavigationStackIndex) {
     int xPage, yPage, wPage, hPage;
-    getPageRect(m_pageNavigationStack[pageNavigationStackIndex].pageId, m_pageNavigationStack[pageNavigationStackIndex].page, xPage, yPage, wPage, hPage);
+    if (!getPageRect(m_pageNavigationStack[pageNavigationStackIndex].pageId, m_pageNavigationStack[pageNavigationStackIndex].page, xPage, yPage, wPage, hPage)) {
+        // the page of external assets that are gone is not seen
+        return true;
+    }
 
     for (int i = pageNavigationStackIndex + 1; i <= m_pageNavigationStackPointer; i++) {
         if (isPageTransparent(m_pageNavigationStack[i].pageId)) {
@@ -705,7 +734,9 @@ bool AppContext::isPageFullyCovered(int pageNavigationStackIndex) {
         }
 
         int xPageAbove, yPageAbove, wPageAbove, hPageAbove;
-        getPageRect(m_pageNavigationStack[i].pageId, m_pageNavigationStack[i].page, xPageAbove, yPageAbove, wPageAbove, hPageAbove);
+        if (!getPageRect(m_pageNavigationStack[i].pageId, m_pageNavigationStack[i].page, xPageAbove, yPageAbove, wPageAbove, hPageAbove)) {
+            continue;
+        }
 
         if (isRect1FullyCoveredByRect2(xPage, yPage, wPage, hPage, xPageAbove, yPageAbove, wPageAbove, hPageAbove)) {
             return true;
@@ -1001,33 +1032,35 @@ void AppContext::questionDialog(Value message, Value buttons, void *userParam, v
 }
 
 void AppContext::getBoundingRect(Rect &rectBounding) {
-    if (m_pageNavigationStackPointer >= 0) {
-        int x1 = rect.x + rect.w;
-        int y1 = rect.y + rect.h;
-        int x2 = rect.x;
-        int y2 = rect.y;
+    int x1 = rect.x + rect.w;
+    int y1 = rect.y + rect.h;
+    int x2 = rect.x;
+    int y2 = rect.y;
 
-        for (int i = 0; i <= m_pageNavigationStackPointer; ++i) {
-            if (!isPageInternal(m_pageNavigationStack[i].pageId)) {
-                int xPage, yPage, wPage, hPage;
-                getPageRect(m_pageNavigationStack[i].pageId, m_pageNavigationStack[i].page, xPage, yPage, wPage, hPage);
-                if (xPage < x1) x1 = xPage;
-                if (xPage + wPage > x2) x2 = xPage + wPage;
-                if (yPage < y1) y1 = yPage;
-                if (yPage + hPage > y2) y2 = yPage + hPage;
-            }
+    for (int i = 0; i <= m_pageNavigationStackPointer; ++i) {
+        int xPage, yPage, wPage, hPage;
+        if (
+            !isPageInternal(m_pageNavigationStack[i].pageId) &&
+            getPageRect(m_pageNavigationStack[i].pageId, m_pageNavigationStack[i].page, xPage, yPage, wPage, hPage)
+        ) {
+            if (xPage < x1) x1 = xPage;
+            if (xPage + wPage > x2) x2 = xPage + wPage;
+            if (yPage < y1) y1 = yPage;
+            if (yPage + hPage > y2) y2 = yPage + hPage;
         }
-
-        rectBounding.x = x1;
-        rectBounding.y = y1;
-        rectBounding.w = x2 - x1;
-        rectBounding.h = y2 - y1;
-    } else {
-        rectBounding.x = rect.x;
-        rectBounding.y = rect.y;
-        rectBounding.w = rect.w;
-        rectBounding.h = rect.h;
     }
+
+    if (x1 >= x2 || y1 >= y2) {
+        // no page with a rect: only internal pages and pages of external assets
+        // that are gone
+        rectBounding = rect;
+        return;
+    }
+
+    rectBounding.x = x1;
+    rectBounding.y = y1;
+    rectBounding.w = x2 - x1;
+    rectBounding.h = y2 - y1;
 }
 
 AppContext *getRootAppContext() {

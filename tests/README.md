@@ -81,7 +81,8 @@ TEST_BUG("area/file: what should happen", "G1") {
   each, flow ticks included), `harness::advance(ms)` moves the clock,
   `harness::touch(x, y)` / `harness::release()` set the touch screen state,
   `harness::pixel(x, y)` reads the presented frame, `harness::flowErrors()`,
-  `stopScriptCount()` and `logMessages()` record what the flow reported.
+  `stopScriptCount()`, `stopScriptAssets()` and `logMessages()` record what the
+  flow reported.
 - A known bug that only AddressSanitizer or UBSan show (use after free, a read
   past a buffer, an overflow that happens to work) gets the suffix `@san` on its
   id (`TEST_BUG(name, "C14@san")`): in the `--no-sanitize` build such a test

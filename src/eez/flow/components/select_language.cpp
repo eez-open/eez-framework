@@ -27,7 +27,13 @@ void executeSelectLanguageComponent(FlowState *flowState, unsigned componentInde
 		return;
 	}
 
-	const char *language = languageValue.getString();
+    // a value that is not a string is looked up by its text
+    Value languageString = languageValue.toString(0x3c1e9a57);
+	const char *language = languageString.getString();
+    if (!language) {
+        throwError(flowState, componentIndex, FlowError::PropertyConvert("SelectLanguage", "Language", "string"));
+        return;
+    }
 
     auto &languages = flowState->assets->languages;
 

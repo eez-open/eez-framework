@@ -7554,7 +7554,7 @@
             {
               "objID": "c4d58227-b01a-5e9d-84be-cff846610983",
               "variable": "result",
-              "value": "\"abc\""
+              "value": "0xFFFFFFFF"
             }
           ]
         },
@@ -7574,7 +7574,7 @@
             {
               "objID": "5e838451-7986-525b-a444-21bdf802a339",
               "variable": "result",
-              "value": "'single'"
+              "value": "-2147483648"
             }
           ]
         },
@@ -7594,7 +7594,7 @@
             {
               "objID": "534ef841-1cf3-5f59-9e00-2c22a722e869",
               "variable": "result",
-              "value": "\"\""
+              "value": "5000000000"
             }
           ]
         },
@@ -7614,7 +7614,7 @@
             {
               "objID": "68804719-05ae-588e-bfea-cdcd93871d97",
               "variable": "result",
-              "value": "\"a\\nb\""
+              "value": "5000000000 + 1"
             }
           ]
         },
@@ -7634,7 +7634,7 @@
             {
               "objID": "89c2b1a5-f779-5da1-851a-b54621be1dcd",
               "variable": "result",
-              "value": "\"tab\\there\""
+              "value": "1e30"
             }
           ]
         },
@@ -7654,7 +7654,7 @@
             {
               "objID": "a24afee4-9423-58a6-8391-44f729ee32c4",
               "variable": "result",
-              "value": "\"q\\\"q\""
+              "value": "0xFFFFFFFF & 5"
             }
           ]
         },
@@ -7674,7 +7674,7 @@
             {
               "objID": "a3e3dcda-d073-5d2d-b450-c01c26975059",
               "variable": "result",
-              "value": "\"back\\\\slash\""
+              "value": "~0xFFFFFFFF"
             }
           ]
         },
@@ -7694,7 +7694,7 @@
             {
               "objID": "8bd7fd50-8bfe-548c-9520-e8d66ef845ac",
               "variable": "result",
-              "value": "\"\\x41\\u00e9\""
+              "value": "0x80000000 >> 31"
             }
           ]
         },
@@ -7714,7 +7714,7 @@
             {
               "objID": "f339c154-4748-5f06-b6fd-59aa78b0fb7c",
               "variable": "result",
-              "value": "\"µs\""
+              "value": "\"abc\""
             }
           ]
         },
@@ -7734,7 +7734,7 @@
             {
               "objID": "4dd82e44-d7c0-552f-bb35-d1e1e1966828",
               "variable": "result",
-              "value": "`a${g_int}b`"
+              "value": "'single'"
             }
           ]
         },
@@ -7754,7 +7754,7 @@
             {
               "objID": "44c43115-146a-586d-be8d-210714cf4d27",
               "variable": "result",
-              "value": "`${g_double}`"
+              "value": "\"\""
             }
           ]
         },
@@ -7774,7 +7774,7 @@
             {
               "objID": "aed3d21a-7f5c-5b54-a9e1-fdc9adea7ed8",
               "variable": "result",
-              "value": "`x`"
+              "value": "\"a\\nb\""
             }
           ]
         },
@@ -7794,7 +7794,7 @@
             {
               "objID": "b0873d5b-0c8e-514f-bc94-7905edddd335",
               "variable": "result",
-              "value": "true"
+              "value": "\"tab\\there\""
             }
           ]
         },
@@ -7814,7 +7814,7 @@
             {
               "objID": "58b4ecd7-af6d-525b-9d33-48e1fb81fa8a",
               "variable": "result",
-              "value": "false"
+              "value": "\"q\\\"q\""
             }
           ]
         },
@@ -7834,7 +7834,7 @@
             {
               "objID": "8b3c29df-f424-561f-9eda-b010bf5fb0e3",
               "variable": "result",
-              "value": "null"
+              "value": "\"back\\\\slash\""
             }
           ]
         },
@@ -7854,7 +7854,7 @@
             {
               "objID": "d42a046d-10b0-58ef-87cb-027ab287680a",
               "variable": "result",
-              "value": "g_bool"
+              "value": "\"\\x41\\u00e9\""
             }
           ]
         },
@@ -7874,7 +7874,7 @@
             {
               "objID": "ba379be0-64df-5149-845c-50cd80c58384",
               "variable": "result",
-              "value": "Math.PI"
+              "value": "\"µs\""
             }
           ]
         },
@@ -7894,7 +7894,7 @@
             {
               "objID": "699501bd-5eb4-5217-9eaf-80f12b88b156",
               "variable": "result",
-              "value": "Math.Infinity"
+              "value": "`a${g_int}b`"
             }
           ]
         },
@@ -7914,7 +7914,7 @@
             {
               "objID": "9d967db4-ebbd-57da-ab96-3e0032dba77f",
               "variable": "result",
-              "value": "expr_Mode.Auto"
+              "value": "`${g_double}`"
             }
           ]
         },
@@ -7934,7 +7934,7 @@
             {
               "objID": "022ead17-222a-5eec-8e4c-5160cea2baf3",
               "variable": "result",
-              "value": "expr_Mode.On + 1"
+              "value": "`x`"
             }
           ]
         },
@@ -7954,7 +7954,7 @@
             {
               "objID": "2f07a2f2-ed31-5852-97b1-9c0c79c1a223",
               "variable": "result",
-              "value": "expr_mode"
+              "value": "true"
             }
           ]
         },
@@ -7974,7 +7974,7 @@
             {
               "objID": "26c6c170-c177-5789-9b89-4cb1d1a90daf",
               "variable": "result",
-              "value": "expr_mode == expr_Mode.Auto"
+              "value": "false"
             }
           ]
         },
@@ -7994,7 +7994,7 @@
             {
               "objID": "504212e8-c76f-59ba-8489-080841b2581e",
               "variable": "result",
-              "value": "expr_mode > expr_Mode.On"
+              "value": "null"
             }
           ]
         },
@@ -8014,7 +8014,7 @@
             {
               "objID": "dd428899-60a6-5a75-862d-dce089924f42",
               "variable": "result",
-              "value": "1 + 2"
+              "value": "g_bool"
             }
           ]
         },
@@ -8034,7 +8034,7 @@
             {
               "objID": "29a6f640-e07b-5d1c-b561-21f2d5773699",
               "variable": "result",
-              "value": "-5 + 3"
+              "value": "Math.PI"
             }
           ]
         },
@@ -8054,7 +8054,7 @@
             {
               "objID": "28030360-35d0-5d08-ace1-bea0108514e9",
               "variable": "result",
-              "value": "1 + 0.5"
+              "value": "Math.Infinity"
             }
           ]
         },
@@ -8074,7 +8074,7 @@
             {
               "objID": "eab543ce-fb84-5e03-a759-d0d7108115c4",
               "variable": "result",
-              "value": "0.5 + 1"
+              "value": "expr_Mode.Auto"
             }
           ]
         },
@@ -8094,7 +8094,7 @@
             {
               "objID": "49b0666f-50f1-5a94-bb2f-07f854c86f34",
               "variable": "result",
-              "value": "1.5 + 1"
+              "value": "expr_Mode.On + 1"
             }
           ]
         },
@@ -8114,7 +8114,7 @@
             {
               "objID": "e5a301d6-b3b2-5634-b70c-65b6a7610cdf",
               "variable": "result",
-              "value": "expr_float + 1"
+              "value": "expr_mode"
             }
           ]
         },
@@ -8134,7 +8134,7 @@
             {
               "objID": "056de470-c56f-5845-a48f-804ee74d0419",
               "variable": "result",
-              "value": "expr_float + 0.25"
+              "value": "expr_mode == expr_Mode.Auto"
             }
           ]
         },
@@ -8154,7 +8154,7 @@
             {
               "objID": "d1749035-5597-516c-8c01-9c62c057c38f",
               "variable": "result",
-              "value": "expr_float + expr_float"
+              "value": "expr_mode > expr_Mode.On"
             }
           ]
         },
@@ -8174,7 +8174,7 @@
             {
               "objID": "44eacf24-39eb-5c39-9e90-961e9a083097",
               "variable": "result",
-              "value": "1 + true"
+              "value": "1 + 2"
             }
           ]
         },
@@ -8194,7 +8194,7 @@
             {
               "objID": "1fc8ae27-c9df-5029-b3e2-f215d7aa760e",
               "variable": "result",
-              "value": "true + true"
+              "value": "-5 + 3"
             }
           ]
         },
@@ -8214,7 +8214,7 @@
             {
               "objID": "3750cf99-0845-5e0f-b277-180952e23a7d",
               "variable": "result",
-              "value": "true + 1.5"
+              "value": "1 + 0.5"
             }
           ]
         },
@@ -8234,7 +8234,7 @@
             {
               "objID": "5f3de1a4-84ae-5ff4-bed2-526769db789f",
               "variable": "result",
-              "value": "expr_nat_i64 + 1"
+              "value": "0.5 + 1"
             }
           ]
         },
@@ -8254,7 +8254,7 @@
             {
               "objID": "3b994d07-b9b9-5f05-9e21-6718a5744633",
               "variable": "result",
-              "value": "\"a\" + \"b\""
+              "value": "1.5 + 1"
             }
           ]
         },
@@ -8274,7 +8274,7 @@
             {
               "objID": "f122571a-5f19-5796-9745-163ef717dfd7",
               "variable": "result",
-              "value": "\"n=\" + 5"
+              "value": "expr_float + 1"
             }
           ]
         },
@@ -8294,7 +8294,7 @@
             {
               "objID": "74e17505-6cda-54c8-917e-118218227b7b",
               "variable": "result",
-              "value": "5 + \"x\""
+              "value": "expr_float + 0.25"
             }
           ]
         },
@@ -8314,7 +8314,7 @@
             {
               "objID": "9b665caa-1346-5695-b01b-e2f549a380c9",
               "variable": "result",
-              "value": "\"v=\" + 1.5"
+              "value": "expr_float + expr_float"
             }
           ]
         },
@@ -8334,7 +8334,7 @@
             {
               "objID": "386cbe72-d4cb-5737-8e53-c23e2a8402a5",
               "variable": "result",
-              "value": "\"v=\" + expr_float"
+              "value": "1 + true"
             }
           ]
         },
@@ -8354,7 +8354,7 @@
             {
               "objID": "21f4b099-b2b4-5881-872b-8339c770332d",
               "variable": "result",
-              "value": "\"b=\" + true"
+              "value": "true + true"
             }
           ]
         },
@@ -8374,7 +8374,7 @@
             {
               "objID": "b2007819-672e-5894-bb8a-83c34c6d13dc",
               "variable": "result",
-              "value": "\"\" + expr_nat_u32"
+              "value": "true + 1.5"
             }
           ]
         },
@@ -8394,7 +8394,7 @@
             {
               "objID": "5237e2e7-14e2-5c89-987b-e78dba9fda54",
               "variable": "result",
-              "value": "\"\" + expr_nat_i64"
+              "value": "expr_nat_i64 + 1"
             }
           ]
         },
@@ -8414,7 +8414,7 @@
             {
               "objID": "e065a8bb-b803-5d8c-b73f-27afd1f41d65",
               "variable": "result",
-              "value": "\"\" + expr_nat_u8"
+              "value": "\"a\" + \"b\""
             }
           ]
         },
@@ -8434,7 +8434,7 @@
             {
               "objID": "167ad3d5-1550-55ca-b0bf-6e420183e71a",
               "variable": "result",
-              "value": "\"\" + expr_nat_i8"
+              "value": "\"n=\" + 5"
             }
           ]
         },
@@ -8454,7 +8454,7 @@
             {
               "objID": "096acd6f-0324-5378-b3d6-259762eed121",
               "variable": "result",
-              "value": "g_string + \"!\""
+              "value": "5 + \"x\""
             }
           ]
         },
@@ -8474,7 +8474,7 @@
             {
               "objID": "2b814f16-44c5-5cca-94f5-0b46ce6c64f3",
               "variable": "result",
-              "value": "\"expr_tr_a\" + \"expr_tr_b\""
+              "value": "\"v=\" + 1.5"
             }
           ]
         },
@@ -8494,7 +8494,7 @@
             {
               "objID": "885e073b-0785-5bb3-a936-88f1736a889f",
               "variable": "result",
-              "value": "\"\" + null"
+              "value": "\"v=\" + expr_float"
             }
           ]
         },
@@ -8514,7 +8514,7 @@
             {
               "objID": "7a8306cc-d348-578b-acdb-6c41acb3c90d",
               "variable": "result",
-              "value": "\"x\" + 1234567.5"
+              "value": "\"b=\" + true"
             }
           ]
         },
@@ -8534,7 +8534,7 @@
             {
               "objID": "6d5d0ddf-8e8a-5a47-93bf-b2777fa56048",
               "variable": "result",
-              "value": "\"\" + Math.PI"
+              "value": "\"\" + expr_nat_u32"
             }
           ]
         },
@@ -8554,7 +8554,7 @@
             {
               "objID": "650c914c-9951-59fa-8675-6094aa2121eb",
               "variable": "result",
-              "value": "\"\" + 0.000001"
+              "value": "\"\" + expr_nat_i64"
             }
           ]
         },
@@ -8574,7 +8574,7 @@
             {
               "objID": "1ff886a7-484d-5697-b655-eabb886d1094",
               "variable": "result",
-              "value": "\"\" + (0.1 + 0.2)"
+              "value": "\"\" + expr_nat_u8"
             }
           ]
         },
@@ -8594,7 +8594,7 @@
             {
               "objID": "a49c40c9-4476-58a4-a19a-e7c08ec542c7",
               "variable": "result",
-              "value": "g_int_array + g_int_array"
+              "value": "\"\" + expr_nat_i8"
             }
           ]
         },
@@ -8614,7 +8614,7 @@
             {
               "objID": "7cbee704-31bb-5b8e-8a13-34e6a451823c",
               "variable": "result",
-              "value": "Array.length(Blob.allocate(2) + Blob.allocate(3))"
+              "value": "g_string + \"!\""
             }
           ]
         },
@@ -8634,7 +8634,7 @@
             {
               "objID": "a5c34c44-a29f-59ea-b174-a4fa3de51b56",
               "variable": "result",
-              "value": "Array.length(Blob.allocate(2) + null)"
+              "value": "\"expr_tr_a\" + \"expr_tr_b\""
             }
           ]
         },
@@ -8654,7 +8654,7 @@
             {
               "objID": "e04ccfff-3590-5a4d-895b-737c0523a8bb",
               "variable": "result",
-              "value": "Blob.allocate(2) + 1"
+              "value": "\"\" + null"
             }
           ]
         },
@@ -8674,7 +8674,7 @@
             {
               "objID": "443ee25b-1afb-52cc-8383-bf2e1103cc11",
               "variable": "result",
-              "value": "2147483647 + 1"
+              "value": "\"x\" + 1234567.5"
             }
           ]
         },
@@ -8694,7 +8694,7 @@
             {
               "objID": "66cd1781-a2d4-53ea-9ebb-6c56b783d4cd",
               "variable": "result",
-              "value": "1 + g_int_array"
+              "value": "\"\" + Math.PI"
             }
           ]
         },
@@ -8714,7 +8714,7 @@
             {
               "objID": "4f5a3ed1-78d3-594e-8866-dd707edf8e09",
               "variable": "result",
-              "value": "g_int + expr_nat_undef"
+              "value": "\"\" + 0.000001"
             }
           ]
         },
@@ -8734,7 +8734,7 @@
             {
               "objID": "b7c28f03-6002-59cd-96e4-4dc17ecf4f02",
               "variable": "result",
-              "value": "expr_nat_u32 + 1"
+              "value": "\"\" + (0.1 + 0.2)"
             }
           ]
         },
@@ -8754,7 +8754,7 @@
             {
               "objID": "3a7cfe81-0307-5e0c-92a2-1e7407759682",
               "variable": "result",
-              "value": "expr_nat_u8 + 1"
+              "value": "g_int_array + g_int_array"
             }
           ]
         },
@@ -8774,7 +8774,7 @@
             {
               "objID": "ac466bc1-74c2-599d-b5ce-056a2010b7a7",
               "variable": "result",
-              "value": "7 - 10"
+              "value": "Array.length(Blob.allocate(2) + Blob.allocate(3))"
             }
           ]
         },
@@ -8794,7 +8794,7 @@
             {
               "objID": "2965414a-4203-58f6-9ffe-94d3c5cfbfa5",
               "variable": "result",
-              "value": "2.5 - 1"
+              "value": "Array.length(Blob.allocate(2) + null)"
             }
           ]
         },
@@ -8814,7 +8814,7 @@
             {
               "objID": "265604ea-da95-51dc-8c60-4f154378ba07",
               "variable": "result",
-              "value": "expr_float - 1"
+              "value": "Blob.allocate(2) + 1"
             }
           ]
         },
@@ -8834,7 +8834,7 @@
             {
               "objID": "200b6eed-6fd8-53f5-8ee4-7260a4580615",
               "variable": "result",
-              "value": "true - 1"
+              "value": "2147483647 + 1"
             }
           ]
         },
@@ -8854,7 +8854,7 @@
             {
               "objID": "d4046fbd-12ad-5ccb-b0aa-2a6fc8072533",
               "variable": "result",
-              "value": "\"a\" - 1"
+              "value": "1 + g_int_array"
             }
           ]
         },
@@ -8874,7 +8874,7 @@
             {
               "objID": "e5dd531f-16c1-5f16-8ccf-c1921f8a3c0e",
               "variable": "result",
-              "value": "1 - null"
+              "value": "g_int + expr_nat_undef"
             }
           ]
         },
@@ -8894,7 +8894,7 @@
             {
               "objID": "16b07aa4-7b45-56db-8ae6-5172766b0e98",
               "variable": "result",
-              "value": "-2147483647 - 2"
+              "value": "expr_nat_u32 + 1"
             }
           ]
         },
@@ -8914,7 +8914,7 @@
             {
               "objID": "0302d284-e5c2-5f5b-8a04-1c06e611dea2",
               "variable": "result",
-              "value": "expr_nat_u32 - 1"
+              "value": "expr_nat_u8 + 1"
             }
           ]
         },
@@ -8934,7 +8934,7 @@
             {
               "objID": "5ce42a1c-f409-5520-bbfe-7a77e0b011ea",
               "variable": "result",
-              "value": "expr_nat_i16 - 1"
+              "value": "7 - 10"
             }
           ]
         },
@@ -8954,7 +8954,7 @@
             {
               "objID": "f6acbfc4-d51c-500b-9900-9d3eb29abe5a",
               "variable": "result",
-              "value": "6 * 7"
+              "value": "2.5 - 1"
             }
           ]
         },
@@ -8974,7 +8974,7 @@
             {
               "objID": "8544f4a7-ef89-5801-8400-7c9d343c5c13",
               "variable": "result",
-              "value": "1.5 * 2"
+              "value": "expr_float - 1"
             }
           ]
         },
@@ -8994,7 +8994,7 @@
             {
               "objID": "1fbe41ef-a66d-5901-a257-e8a468343616",
               "variable": "result",
-              "value": "expr_float * 2"
+              "value": "true - 1"
             }
           ]
         },
@@ -9014,7 +9014,7 @@
             {
               "objID": "5662c896-84d1-5c79-9db4-1baf13b019b2",
               "variable": "result",
-              "value": "true * 3"
+              "value": "\"a\" - 1"
             }
           ]
         },
@@ -9034,7 +9034,7 @@
             {
               "objID": "383f3dc3-11a4-5406-8e43-3067144c1364",
               "variable": "result",
-              "value": "expr_nat_i64 * 2"
+              "value": "1 - null"
             }
           ]
         },
@@ -9054,7 +9054,7 @@
             {
               "objID": "06a0834c-b0f7-56b5-b6d7-72762ecb4e41",
               "variable": "result",
-              "value": "\"a\" * 2"
+              "value": "-2147483647 - 2"
             }
           ]
         },
@@ -9074,7 +9074,7 @@
             {
               "objID": "38812520-349c-5d2b-b2db-4519a95d61f3",
               "variable": "result",
-              "value": "65536 * 65536"
+              "value": "expr_nat_u32 - 1"
             }
           ]
         },
@@ -9094,7 +9094,7 @@
             {
               "objID": "bf526678-d85e-5c86-a09f-8df1e5bff942",
               "variable": "result",
-              "value": "expr_nat_i8 * 2"
+              "value": "expr_nat_i16 - 1"
             }
           ]
         },
@@ -9114,7 +9114,7 @@
             {
               "objID": "7afa8eaa-a430-5053-bcf5-da8001c2934b",
               "variable": "result",
-              "value": "expr_nat_u32 * 2"
+              "value": "6 * 7"
             }
           ]
         },
@@ -9134,7 +9134,7 @@
             {
               "objID": "6bfeaee5-144b-5e13-8588-11b0d75518d6",
               "variable": "result",
-              "value": "7 / 2"
+              "value": "1.5 * 2"
             }
           ]
         },
@@ -9154,7 +9154,7 @@
             {
               "objID": "994296f8-3143-56de-aa68-b93b1cba4e24",
               "variable": "result",
-              "value": "6 / 3"
+              "value": "expr_float * 2"
             }
           ]
         },
@@ -9174,7 +9174,7 @@
             {
               "objID": "28057167-e78d-532f-b4cb-3b9e4aa5faf8",
               "variable": "result",
-              "value": "1 / 4"
+              "value": "true * 3"
             }
           ]
         },
@@ -9194,7 +9194,7 @@
             {
               "objID": "ee3d71b2-a668-50b0-a34b-f369c16aed7e",
               "variable": "result",
-              "value": "-7 / 2"
+              "value": "expr_nat_i64 * 2"
             }
           ]
         },
@@ -9214,7 +9214,7 @@
             {
               "objID": "df2c85bd-49ef-55c2-93c5-661e56c4f93c",
               "variable": "result",
-              "value": "5 / 2.0"
+              "value": "\"a\" * 2"
             }
           ]
         },
@@ -9234,7 +9234,7 @@
             {
               "objID": "0ecea950-5a11-54fb-aa76-5c2ba04f9ef5",
               "variable": "result",
-              "value": "true / 2"
+              "value": "65536 * 65536"
             }
           ]
         },
@@ -9254,7 +9254,7 @@
             {
               "objID": "4509a63a-48c3-5a66-95cc-9c2834b614f0",
               "variable": "result",
-              "value": "expr_float / 2"
+              "value": "expr_nat_i8 * 2"
             }
           ]
         },
@@ -9274,7 +9274,7 @@
             {
               "objID": "05b2c09d-837d-5ffe-8b57-4c8c5fe7d366",
               "variable": "result",
-              "value": "expr_nat_i64 / 2"
+              "value": "expr_nat_u32 * 2"
             }
           ]
         },
@@ -9294,7 +9294,7 @@
             {
               "objID": "da451e5b-f5c8-54cb-8f3b-d9588bbd0113",
               "variable": "result",
-              "value": "1.0 / 0"
+              "value": "7 / 2"
             }
           ]
         },
@@ -9314,7 +9314,7 @@
             {
               "objID": "08e262d8-bd41-51dd-9fdb-56853dfb2898",
               "variable": "result",
-              "value": "-1.0 / 0"
+              "value": "6 / 3"
             }
           ]
         },
@@ -9334,7 +9334,7 @@
             {
               "objID": "b96500bb-5b8a-54a5-919e-27a60909e7a4",
               "variable": "result",
-              "value": "0.0 / 0"
+              "value": "1 / 4"
             }
           ]
         },
@@ -9354,7 +9354,7 @@
             {
               "objID": "6356b8d6-b8b5-5913-ae4d-095d516a8e7c",
               "variable": "result",
-              "value": "expr_float / 0"
+              "value": "-7 / 2"
             }
           ]
         },
@@ -9374,7 +9374,7 @@
             {
               "objID": "e7d15dd4-5418-5df4-ad3d-87f5648090ff",
               "variable": "result",
-              "value": "1 / 0"
+              "value": "5 / 2.0"
             }
           ]
         },
@@ -9394,7 +9394,7 @@
             {
               "objID": "851e91a4-d6dd-5712-af61-3b0684356fdc",
               "variable": "result",
-              "value": "expr_nat_i64 / 0"
+              "value": "true / 2"
             }
           ]
         },
@@ -9414,7 +9414,7 @@
             {
               "objID": "384abcfe-cc0c-5ccd-8ba7-85440002c3f8",
               "variable": "result",
-              "value": "\"6\" / 2"
+              "value": "expr_float / 2"
             }
           ]
         },
@@ -9434,7 +9434,7 @@
             {
               "objID": "9bf7d202-7bc4-5ab8-813b-033a4c084e9f",
               "variable": "result",
-              "value": "expr_nat_u32 / 1000"
+              "value": "expr_nat_i64 / 2"
             }
           ]
         },
@@ -9454,7 +9454,7 @@
             {
               "objID": "ee662a87-5c19-5990-b97c-8d9b1bb6f11c",
               "variable": "result",
-              "value": "7 % 3"
+              "value": "1.0 / 0"
             }
           ]
         },
@@ -9474,7 +9474,7 @@
             {
               "objID": "58b5ef96-2c79-591b-84f3-351605c44720",
               "variable": "result",
-              "value": "-7 % 3"
+              "value": "-1.0 / 0"
             }
           ]
         },
@@ -9494,7 +9494,7 @@
             {
               "objID": "ad18c091-ccfa-5fa7-96eb-c8ec67260b89",
               "variable": "result",
-              "value": "7 % -3"
+              "value": "0.0 / 0"
             }
           ]
         },
@@ -9514,7 +9514,7 @@
             {
               "objID": "fc47c198-c374-5918-9397-908f64e802f2",
               "variable": "result",
-              "value": "true % 2"
+              "value": "expr_float / 0"
             }
           ]
         },
@@ -9534,7 +9534,7 @@
             {
               "objID": "6c092697-4a2a-5ec1-b562-96fce40323d2",
               "variable": "result",
-              "value": "7.5 % 2"
+              "value": "1 / 0"
             }
           ]
         },
@@ -9554,7 +9554,7 @@
             {
               "objID": "b70cee54-3ca7-5107-910d-ce802d6c6b63",
               "variable": "result",
-              "value": "expr_float % 2"
+              "value": "expr_nat_i64 / 0"
             }
           ]
         },
@@ -9574,7 +9574,7 @@
             {
               "objID": "7e9638d0-5b95-506d-b782-87288818593a",
               "variable": "result",
-              "value": "expr_nat_i64 % 7"
+              "value": "\"6\" / 2"
             }
           ]
         },
@@ -9594,7 +9594,7 @@
             {
               "objID": "283da20e-0240-5098-b2cb-05c1254cb7f0",
               "variable": "result",
-              "value": "7.0 % 0"
+              "value": "expr_nat_u32 / 1000"
             }
           ]
         },
@@ -9614,7 +9614,7 @@
             {
               "objID": "e92a9eaa-4d7c-54e5-948b-24538e94653b",
               "variable": "result",
-              "value": "7 % 0"
+              "value": "7 % 3"
             }
           ]
         },
@@ -9634,7 +9634,7 @@
             {
               "objID": "9b7d907f-7ffa-52a9-81b8-07fa94dd2b0f",
               "variable": "result",
-              "value": "\"a\" % 2"
+              "value": "-7 % 3"
             }
           ]
         },
@@ -9654,7 +9654,7 @@
             {
               "objID": "2c9d8dd1-dbf2-592b-9e15-88c36cdc0560",
               "variable": "result",
-              "value": "-7.0 % 3"
+              "value": "7 % -3"
             }
           ]
         },
@@ -9674,7 +9674,7 @@
             {
               "objID": "00984404-bbec-50f1-918b-ed9ba5a24581",
               "variable": "result",
-              "value": "-expr_float % 2"
+              "value": "true % 2"
             }
           ]
         },
@@ -9694,7 +9694,7 @@
             {
               "objID": "42503c34-ef56-5ba0-9a7d-e6ebe54e0003",
               "variable": "result",
-              "value": "(-2147483647 - 1) % -1"
+              "value": "7.5 % 2"
             }
           ]
         },
@@ -9714,7 +9714,7 @@
             {
               "objID": "9d08322b-516a-5b0a-8c79-705bdbd50b55",
               "variable": "result",
-              "value": "expr_nat_u32 % 7"
+              "value": "expr_float % 2"
             }
           ]
         },
@@ -9734,7 +9734,7 @@
             {
               "objID": "fc398d9e-70dd-5f44-94d7-d3858675fe7d",
               "variable": "result",
-              "value": "1 << 4"
+              "value": "expr_nat_i64 % 7"
             }
           ]
         },
@@ -9754,7 +9754,7 @@
             {
               "objID": "9ec692ea-a91f-53b3-9361-ea24d4bc1cbb",
               "variable": "result",
-              "value": "-16 >> 2"
+              "value": "7.0 % 0"
             }
           ]
         },
@@ -9774,7 +9774,7 @@
             {
               "objID": "c1ad1198-63b1-506b-8fda-a0840a14fa99",
               "variable": "result",
-              "value": "1 << 31"
+              "value": "7 % 0"
             }
           ]
         },
@@ -9794,7 +9794,7 @@
             {
               "objID": "f2c297ba-575e-5ded-90d6-643fcbbd81d4",
               "variable": "result",
-              "value": "5 & 3"
+              "value": "\"a\" % 2"
             }
           ]
         },
@@ -9814,7 +9814,7 @@
             {
               "objID": "6589df94-8bc8-571e-824b-994dcd9ad1ba",
               "variable": "result",
-              "value": "5 | 3"
+              "value": "-7.0 % 3"
             }
           ]
         },
@@ -9834,7 +9834,7 @@
             {
               "objID": "8a3e5646-6563-56cf-a94e-4e0d6ea5f967",
               "variable": "result",
-              "value": "5 ^ 3"
+              "value": "-expr_float % 2"
             }
           ]
         },
@@ -9854,7 +9854,7 @@
             {
               "objID": "db314d89-ac48-549a-8802-b3abb352b139",
               "variable": "result",
-              "value": "-1 & 255"
+              "value": "(-2147483647 - 1) % -1"
             }
           ]
         },
@@ -9874,7 +9874,7 @@
             {
               "objID": "cf57d065-c05c-5518-84de-09b10d0463a4",
               "variable": "result",
-              "value": "5 ^ -1"
+              "value": "expr_nat_u32 % 7"
             }
           ]
         },
@@ -9894,7 +9894,7 @@
             {
               "objID": "35bbd7f1-fd3c-5011-932e-ebc075babb02",
               "variable": "result",
-              "value": "true | 2"
+              "value": "1 << 4"
             }
           ]
         },
@@ -9914,7 +9914,7 @@
             {
               "objID": "3c9775ae-9ba5-53d7-b078-72088db52850",
               "variable": "result",
-              "value": "expr_nat_u32 >> 1"
+              "value": "-16 >> 2"
             }
           ]
         },
@@ -9934,7 +9934,7 @@
             {
               "objID": "0d6c9ace-cdc8-5999-977b-59641142b70a",
               "variable": "result",
-              "value": "expr_nat_i64 >> 32"
+              "value": "1 << 31"
             }
           ]
         },
@@ -9954,7 +9954,7 @@
             {
               "objID": "7dcc7a34-3812-52a0-9232-f89f8e404cd3",
               "variable": "result",
-              "value": "expr_nat_i64 & 255"
+              "value": "5 & 3"
             }
           ]
         },
@@ -9974,7 +9974,7 @@
             {
               "objID": "c29aa02d-faa3-5767-b147-75169a4cc0e7",
               "variable": "result",
-              "value": "1.5 & 1"
+              "value": "5 | 3"
             }
           ]
         },
@@ -9994,7 +9994,7 @@
             {
               "objID": "633e0379-39ea-52de-b418-99776389af5b",
               "variable": "result",
-              "value": "~1.5"
+              "value": "5 ^ 3"
             }
           ]
         },
@@ -10014,7 +10014,7 @@
             {
               "objID": "bfa2d026-e860-5776-aea7-b9c0f24eb57f",
               "variable": "result",
-              "value": "1 << 32"
+              "value": "-1 & 255"
             }
           ]
         },
@@ -10034,7 +10034,7 @@
             {
               "objID": "c37e9f59-844f-5fa6-acd0-4388feefa06d",
               "variable": "result",
-              "value": "16 >> 33"
+              "value": "5 ^ -1"
             }
           ]
         },
@@ -10054,7 +10054,7 @@
             {
               "objID": "bacccadf-07fc-5bd6-bc07-9aa60c041dc7",
               "variable": "result",
-              "value": "~5"
+              "value": "true | 2"
             }
           ]
         },
@@ -10074,7 +10074,7 @@
             {
               "objID": "c96993df-54a0-5768-9c83-9845b62f877e",
               "variable": "result",
-              "value": "~0"
+              "value": "expr_nat_u32 >> 1"
             }
           ]
         },
@@ -10094,7 +10094,7 @@
             {
               "objID": "be451850-d2e8-51c8-9257-6afe49e7122a",
               "variable": "result",
-              "value": "~-1"
+              "value": "expr_nat_i64 >> 32"
             }
           ]
         },
@@ -10114,7 +10114,7 @@
             {
               "objID": "07be5aef-2d90-57ba-a299-91405afa79db",
               "variable": "result",
-              "value": "~5 < 0"
+              "value": "expr_nat_i64 & 255"
             }
           ]
         },
@@ -10134,7 +10134,7 @@
             {
               "objID": "86ef78ed-c726-5dc8-8974-cb04b8fbc937",
               "variable": "result",
-              "value": "~expr_nat_i64"
+              "value": "1.5 & 1"
             }
           ]
         },
@@ -10154,7 +10154,7 @@
             {
               "objID": "f317cf44-3787-5a55-94a5-13e6966ecc50",
               "variable": "result",
-              "value": "(~5) + 0"
+              "value": "~1.5"
             }
           ]
         },
@@ -10174,7 +10174,7 @@
             {
               "objID": "8ea7f59b-2043-55b7-8a39-79948d6d5e1b",
               "variable": "result",
-              "value": "1 < 2"
+              "value": "1 << 32"
             }
           ]
         },
@@ -10194,7 +10194,7 @@
             {
               "objID": "4b99abf4-a9f2-5837-b0f8-4390b0784315",
               "variable": "result",
-              "value": "2 <= 1"
+              "value": "16 >> 33"
             }
           ]
         },
@@ -10214,7 +10214,7 @@
             {
               "objID": "ac47d031-a6db-5582-ae96-8ece3c41e0c9",
               "variable": "result",
-              "value": "2 <= 2"
+              "value": "~5"
             }
           ]
         },
@@ -10234,7 +10234,7 @@
             {
               "objID": "f285f822-f1af-50cf-8418-0b5c11c7124d",
               "variable": "result",
-              "value": "3 > 2"
+              "value": "~0"
             }
           ]
         },
@@ -10254,7 +10254,7 @@
             {
               "objID": "264ffe63-8488-5bba-a148-84a17e42ace1",
               "variable": "result",
-              "value": "2 > 2"
+              "value": "~-1"
             }
           ]
         },
@@ -10274,7 +10274,7 @@
             {
               "objID": "4d0caec4-a033-592a-8073-d702e8354233",
               "variable": "result",
-              "value": "2 >= 2"
+              "value": "~5 < 0"
             }
           ]
         },
@@ -10294,7 +10294,7 @@
             {
               "objID": "614d9f53-d8d6-598f-a077-afbd1291faa2",
               "variable": "result",
-              "value": "1 >= 2"
+              "value": "~expr_nat_i64"
             }
           ]
         },
@@ -10314,7 +10314,7 @@
             {
               "objID": "e5bb35dd-4727-5359-a904-296fce4cf732",
               "variable": "result",
-              "value": "1 == 1"
+              "value": "(~5) + 0"
             }
           ]
         },
@@ -10334,7 +10334,7 @@
             {
               "objID": "10a93583-8056-5f45-b280-38f113acf1a8",
               "variable": "result",
-              "value": "1 != 1"
+              "value": "1 < 2"
             }
           ]
         },
@@ -10354,7 +10354,7 @@
             {
               "objID": "b8c53c99-3acf-59ca-aa8d-bacc7974de30",
               "variable": "result",
-              "value": "1 == 2"
+              "value": "2 <= 1"
             }
           ]
         },
@@ -10374,7 +10374,7 @@
             {
               "objID": "7b24a133-8bf1-5abd-ba77-176c626642dc",
               "variable": "result",
-              "value": "1 == 1.0"
+              "value": "2 <= 2"
             }
           ]
         },
@@ -10394,7 +10394,7 @@
             {
               "objID": "e80ec5c0-61ab-59a1-8d26-548b4851ee45",
               "variable": "result",
-              "value": "1 < 1.5"
+              "value": "3 > 2"
             }
           ]
         },
@@ -10414,7 +10414,7 @@
             {
               "objID": "11702be6-99cb-5eb1-802b-c7a9db93a6ef",
               "variable": "result",
-              "value": "1.5 <= 1.5"
+              "value": "2 > 2"
             }
           ]
         },
@@ -10434,7 +10434,7 @@
             {
               "objID": "bec3b571-7d5c-5446-a01a-25b873c3c484",
               "variable": "result",
-              "value": "1 == true"
+              "value": "2 >= 2"
             }
           ]
         },
@@ -10454,7 +10454,7 @@
             {
               "objID": "a3cde392-0339-5a77-89fe-2c3bc15293e0",
               "variable": "result",
-              "value": "2 == true"
+              "value": "1 >= 2"
             }
           ]
         },
@@ -10474,7 +10474,7 @@
             {
               "objID": "1aa566f2-0793-5ecf-98e2-fac4ed01e7cb",
               "variable": "result",
-              "value": "true > false"
+              "value": "1 == 1"
             }
           ]
         },
@@ -10494,7 +10494,7 @@
             {
               "objID": "84954225-77ac-510c-b009-d1c5d4ba74de",
               "variable": "result",
-              "value": "\"1\" == 1"
+              "value": "1 != 1"
             }
           ]
         },
@@ -10514,7 +10514,7 @@
             {
               "objID": "8d833508-eea8-589b-8c2e-6f747b7c64e5",
               "variable": "result",
-              "value": "\"\" == 0"
+              "value": "1 == 2"
             }
           ]
         },
@@ -10534,7 +10534,7 @@
             {
               "objID": "a4f9cf5f-26bf-599d-9b95-e9f9cb7f6a8c",
               "variable": "result",
-              "value": "\"abc\" == 0"
+              "value": "1 == 1.0"
             }
           ]
         },
@@ -10554,7 +10554,7 @@
             {
               "objID": "5f17045b-dafa-5c35-bc39-bacc5376fedb",
               "variable": "result",
-              "value": "\"a\" == \"a\""
+              "value": "1 < 1.5"
             }
           ]
         },
@@ -10574,7 +10574,7 @@
             {
               "objID": "49dfe6f3-fa73-5c6e-9f97-56b938b50697",
               "variable": "result",
-              "value": "\"abc\" == \"abd\""
+              "value": "1.5 <= 1.5"
             }
           ]
         },
@@ -10594,7 +10594,7 @@
             {
               "objID": "947d5707-e702-52e1-b472-19cdb8c58332",
               "variable": "result",
-              "value": "\"abc\" != \"abd\""
+              "value": "1 == true"
             }
           ]
         },
@@ -10614,7 +10614,7 @@
             {
               "objID": "cd6c0571-31c5-55d1-a8e1-76a470406d12",
               "variable": "result",
-              "value": "\"a\" < \"b\""
+              "value": "2 == true"
             }
           ]
         },
@@ -10634,7 +10634,7 @@
             {
               "objID": "35a9075d-a5c9-5852-b47d-c370964dc489",
               "variable": "result",
-              "value": "\"b\" < \"a\""
+              "value": "true > false"
             }
           ]
         },
@@ -10654,7 +10654,7 @@
             {
               "objID": "a726eb88-0253-5826-8858-ce396f66a2ec",
               "variable": "result",
-              "value": "\"B\" < \"a\""
+              "value": "\"1\" == 1"
             }
           ]
         },
@@ -10674,7 +10674,7 @@
             {
               "objID": "336bf2c5-e856-5d1d-98e5-70dcb6b158b1",
               "variable": "result",
-              "value": "\"b\" > \"a\""
+              "value": "\"\" == 0"
             }
           ]
         },
@@ -10694,7 +10694,7 @@
             {
               "objID": "85406e61-b79b-53c3-b581-7534f7a44e96",
               "variable": "result",
-              "value": "\"a\" >= \"a\""
+              "value": "\"abc\" == 0"
             }
           ]
         },
@@ -10714,7 +10714,7 @@
             {
               "objID": "adb5e01d-203f-552e-ab2d-39e8a20918ee",
               "variable": "result",
-              "value": "\"10\" < \"9\""
+              "value": "\"a\" == \"a\""
             }
           ]
         },
@@ -10734,7 +10734,7 @@
             {
               "objID": "044d719b-2f16-5fcc-9325-9cc95442d7f7",
               "variable": "result",
-              "value": "\"10\" > 9"
+              "value": "\"abc\" == \"abd\""
             }
           ]
         },
@@ -10754,7 +10754,7 @@
             {
               "objID": "a152eb21-1f42-5730-af35-c9bbecc28e25",
               "variable": "result",
-              "value": "\"abc\" < 5"
+              "value": "\"abc\" != \"abd\""
             }
           ]
         },
@@ -10774,7 +10774,7 @@
             {
               "objID": "a6c0a2f0-1c2b-5a91-b387-b64757b83424",
               "variable": "result",
-              "value": "g_string == \"text\""
+              "value": "\"a\" < \"b\""
             }
           ]
         },
@@ -10794,7 +10794,7 @@
             {
               "objID": "7115ce84-cfa0-5b6c-ad71-f2cef3b098aa",
               "variable": "result",
-              "value": "null == null"
+              "value": "\"b\" < \"a\""
             }
           ]
         },
@@ -10814,7 +10814,7 @@
             {
               "objID": "df79dd4c-9c17-5d09-9555-4cdedcbc7c62",
               "variable": "result",
-              "value": "expr_nat_undef == null"
+              "value": "\"B\" < \"a\""
             }
           ]
         },
@@ -10834,7 +10834,7 @@
             {
               "objID": "73059889-d553-517a-82aa-b31126a31b08",
               "variable": "result",
-              "value": "null == 0"
+              "value": "\"b\" > \"a\""
             }
           ]
         },
@@ -10854,7 +10854,7 @@
             {
               "objID": "a3221d62-191e-5ceb-a064-de980a4fc11c",
               "variable": "result",
-              "value": "null == false"
+              "value": "\"a\" >= \"a\""
             }
           ]
         },
@@ -10874,7 +10874,7 @@
             {
               "objID": "8cd0f175-20a3-54e4-8ead-7d00c61f64e1",
               "variable": "result",
-              "value": "\"a\" == null"
+              "value": "\"10\" < \"9\""
             }
           ]
         },
@@ -10894,7 +10894,7 @@
             {
               "objID": "eab83fb1-8c16-5dd6-8ebc-4ca7f0a2d65a",
               "variable": "result",
-              "value": "g_int_array == g_int_array"
+              "value": "\"10\" > 9"
             }
           ]
         },
@@ -10914,7 +10914,7 @@
             {
               "objID": "efddb50d-d5ce-579c-9b64-760909d9027e",
               "variable": "result",
-              "value": "[1] == [1]"
+              "value": "\"abc\" < 5"
             }
           ]
         },
@@ -10934,7 +10934,7 @@
             {
               "objID": "e44a995e-070c-51ca-952e-00ea72852275",
               "variable": "result",
-              "value": "Blob.allocate(2) == Blob.allocate(2)"
+              "value": "g_string == \"text\""
             }
           ]
         },
@@ -10954,7 +10954,7 @@
             {
               "objID": "681fcbe7-622f-566b-958d-ddff4b616606",
               "variable": "result",
-              "value": "expr_nat_u32 > 2147483647"
+              "value": "null == null"
             }
           ]
         },
@@ -10974,7 +10974,7 @@
             {
               "objID": "90b228f7-8b79-5a7a-8746-974c04c591e4",
               "variable": "result",
-              "value": "expr_nat_i64 > 4294967296.0"
+              "value": "expr_nat_undef == null"
             }
           ]
         },
@@ -10994,7 +10994,7 @@
             {
               "objID": "6c4c6e8f-40a1-5fa5-b4fe-2017eef22ef6",
               "variable": "result",
-              "value": "expr_nat_i64 == 5000000000.0"
+              "value": "null == 0"
             }
           ]
         },
@@ -11014,7 +11014,7 @@
             {
               "objID": "3c983940-1524-574e-aa78-0ac8756c75a8",
               "variable": "result",
-              "value": "expr_nat_u8 == 200"
+              "value": "null == false"
             }
           ]
         },
@@ -11034,7 +11034,7 @@
             {
               "objID": "616bc793-8f18-52a3-a960-83440aab443f",
               "variable": "result",
-              "value": "expr_nat_i8 < 0"
+              "value": "\"a\" == null"
             }
           ]
         },
@@ -11054,7 +11054,7 @@
             {
               "objID": "88a854b5-ccf7-552b-b82f-4dc8e1f09573",
               "variable": "result",
-              "value": "expr_nat_volt == 2.5"
+              "value": "g_int_array == g_int_array"
             }
           ]
         },
@@ -11074,7 +11074,7 @@
             {
               "objID": "a79fcb70-4337-579e-b888-3043b347de30",
               "variable": "result",
-              "value": "expr_float == 2.5"
+              "value": "[1] == [1]"
             }
           ]
         },
@@ -11094,7 +11094,7 @@
             {
               "objID": "c3e53068-ed8a-50e5-a7cc-9ad9189ed4c8",
               "variable": "result",
-              "value": "0.0 / 0 < 1"
+              "value": "Blob.allocate(2) == Blob.allocate(2)"
             }
           ]
         },
@@ -11114,7 +11114,7 @@
             {
               "objID": "2ae460e4-95af-5f4f-a6b3-04583fc6ddab",
               "variable": "result",
-              "value": "0.0 / 0 == 0.0 / 0"
+              "value": "expr_nat_u32 > 2147483647"
             }
           ]
         },
@@ -11134,7 +11134,7 @@
             {
               "objID": "1aeb684e-e546-5275-9e1b-44ad6dcfb54c",
               "variable": "result",
-              "value": "Date.make(2024, 1, 1, 0, 0, 0, 0) < Date.make(2024, 1, 2, 0, 0, 0, 0)"
+              "value": "expr_nat_i64 > 4294967296.0"
             }
           ]
         },
@@ -11154,7 +11154,7 @@
             {
               "objID": "d8904d7b-8362-5f89-b3db-8f6293f65155",
               "variable": "result",
-              "value": "Date.make(2024, 1, 1, 0, 0, 0, 0) == Date.make(2024, 1, 1, 0, 0, 0, 0)"
+              "value": "expr_nat_i64 == 5000000000.0"
             }
           ]
         },
@@ -11174,7 +11174,7 @@
             {
               "objID": "4a50d892-482c-5986-b71f-1bf6670a7cc3",
               "variable": "result",
-              "value": "expr_nat_u32 == -1294967296"
+              "value": "expr_nat_u8 == 200"
             }
           ]
         },
@@ -11194,7 +11194,7 @@
             {
               "objID": "3e702a3a-8afc-539a-a8b3-9d2a6f619c08",
               "variable": "result",
-              "value": "expr_nat_volt == expr_float"
+              "value": "expr_nat_i8 < 0"
             }
           ]
         },
@@ -11214,7 +11214,7 @@
             {
               "objID": "a82722ff-7d2d-5434-9d67-8334f0ae9958",
               "variable": "result",
-              "value": "expr_float == Flow.parseFloat(\"2.5\")"
+              "value": "expr_nat_volt == 2.5"
             }
           ]
         },
@@ -11234,7 +11234,7 @@
             {
               "objID": "8f3e16b2-fa28-51df-9cba-1d76f8ae11b3",
               "variable": "result",
-              "value": "0.5 + 1 == 1.5"
+              "value": "expr_float == 2.5"
             }
           ]
         },
@@ -11254,7 +11254,7 @@
             {
               "objID": "17007d41-7fd9-54c9-a7c2-16be29993d0a",
               "variable": "result",
-              "value": "0.5 + 1 != 1.5"
+              "value": "0.0 / 0 < 1"
             }
           ]
         },
@@ -11274,7 +11274,7 @@
             {
               "objID": "12dd7b6c-685b-5848-b334-241a8d62d586",
               "variable": "result",
-              "value": "2.5 <= 5.0 / 2"
+              "value": "0.0 / 0 == 0.0 / 0"
             }
           ]
         },
@@ -11294,7 +11294,7 @@
             {
               "objID": "0ccc8b29-5d77-59de-a6fa-5240c3b80623",
               "variable": "result",
-              "value": "5.0 / 2 > 2.5"
+              "value": "Date.make(2024, 1, 1, 0, 0, 0, 0) < Date.make(2024, 1, 2, 0, 0, 0, 0)"
             }
           ]
         },
@@ -11314,7 +11314,7 @@
             {
               "objID": "11c200d4-9acd-5747-b24b-8ab2d290a023",
               "variable": "result",
-              "value": "g_double * 1 == g_double"
+              "value": "Date.make(2024, 1, 1, 0, 0, 0, 0) == Date.make(2024, 1, 1, 0, 0, 0, 0)"
             }
           ]
         },
@@ -11334,7 +11334,7 @@
             {
               "objID": "69f8e5aa-e01d-57f7-b5d3-4137ee537946",
               "variable": "result",
-              "value": "0.0 / 0 > 1"
+              "value": "expr_nat_u32 == -1294967296"
             }
           ]
         },
@@ -11354,7 +11354,7 @@
             {
               "objID": "b6b3c8b8-bd34-5ed6-b910-8b5528ed9657",
               "variable": "result",
-              "value": "0.0 / 0 >= 5"
+              "value": "expr_nat_volt == expr_float"
             }
           ]
         },
@@ -11374,7 +11374,7 @@
             {
               "objID": "423688fd-8653-577e-b451-13d67287bd7f",
               "variable": "result",
-              "value": "expr_nat_undef > 0"
+              "value": "expr_float == Flow.parseFloat(\"2.5\")"
             }
           ]
         },
@@ -11394,7 +11394,7 @@
             {
               "objID": "7cccd6a1-caa3-5f2f-8d3f-499a15831233",
               "variable": "result",
-              "value": "expr_nat_undef >= 0"
+              "value": "0.5 + 1 == 1.5"
             }
           ]
         },
@@ -11414,7 +11414,7 @@
             {
               "objID": "bf9df90e-a266-516d-8bc5-f9226aa63b19",
               "variable": "result",
-              "value": "\"abc\" > 5"
+              "value": "0.5 + 1 != 1.5"
             }
           ]
         },
@@ -11434,7 +11434,7 @@
             {
               "objID": "2182ef9f-2a25-5dcd-91fc-1d3fbd8e6662",
               "variable": "result",
-              "value": "true && false"
+              "value": "2.5 <= 5.0 / 2"
             }
           ]
         },
@@ -11454,7 +11454,7 @@
             {
               "objID": "9e915f68-0057-5c60-9e5f-eb3d05ddf8d0",
               "variable": "result",
-              "value": "true && true"
+              "value": "5.0 / 2 > 2.5"
             }
           ]
         },
@@ -11474,7 +11474,7 @@
             {
               "objID": "894af12c-4ae4-538b-a018-ed33c2e2fd77",
               "variable": "result",
-              "value": "true || false"
+              "value": "g_double * 1 == g_double"
             }
           ]
         },
@@ -11494,7 +11494,7 @@
             {
               "objID": "202f0348-cea3-57b8-8ac9-53a04b334df1",
               "variable": "result",
-              "value": "false || false"
+              "value": "0.0 / 0 > 1"
             }
           ]
         },
@@ -11514,7 +11514,7 @@
             {
               "objID": "21ec2292-9c9a-5cc2-b0b0-278df6fbfe8f",
               "variable": "result",
-              "value": "1 && 2"
+              "value": "0.0 / 0 >= 5"
             }
           ]
         },
@@ -11534,7 +11534,7 @@
             {
               "objID": "4e35eca5-cb8e-563b-a731-f786a0e30321",
               "variable": "result",
-              "value": "0 || \"x\""
+              "value": "expr_nat_undef > 0"
             }
           ]
         },
@@ -11554,7 +11554,7 @@
             {
               "objID": "cabff640-5f67-50f4-a887-6843689732cf",
               "variable": "result",
-              "value": "\"\" && true"
+              "value": "expr_nat_undef >= 0"
             }
           ]
         },
@@ -11574,7 +11574,7 @@
             {
               "objID": "52d0582a-8bb8-595b-bfb0-0a2d75568abb",
               "variable": "result",
-              "value": "g_int_array && true"
+              "value": "\"abc\" > 5"
             }
           ]
         },
@@ -11594,7 +11594,7 @@
             {
               "objID": "6bb5dd3d-acc6-57a2-b296-853db173af48",
               "variable": "result",
-              "value": "expr_empty_array || false"
+              "value": "0.0 / 0 <= 1"
             }
           ]
         },
@@ -11614,7 +11614,7 @@
             {
               "objID": "4624134b-f1d9-5268-815d-128222b8aab9",
               "variable": "result",
-              "value": "null || false"
+              "value": "expr_nat_volt >= expr_float"
             }
           ]
         },
@@ -11634,7 +11634,7 @@
             {
               "objID": "64924b6e-8702-5ab7-a514-3287217ff41d",
               "variable": "result",
-              "value": "false && g_int_array[5]"
+              "value": "expr_nat_u32 < expr_nat_i64"
             }
           ]
         },
@@ -11654,7 +11654,7 @@
             {
               "objID": "f0b4e8a1-a948-52dd-8b42-47778d329b3a",
               "variable": "result",
-              "value": "true || g_int_array[5]"
+              "value": "true && false"
             }
           ]
         },
@@ -11674,7 +11674,7 @@
             {
               "objID": "b7675cbb-bb97-5803-8030-6027961d5cb0",
               "variable": "result",
-              "value": "true && g_int_array[5]"
+              "value": "true && true"
             }
           ]
         },
@@ -11694,7 +11694,7 @@
             {
               "objID": "21d48aff-18aa-5022-9990-c1bfb2c88879",
               "variable": "result",
-              "value": "g_int_array[5] || true"
+              "value": "true || false"
             }
           ]
         },
@@ -11714,7 +11714,7 @@
             {
               "objID": "94bbd6ba-78ac-5ea0-a8cb-7bfeaca82a5b",
               "variable": "result",
-              "value": "!true"
+              "value": "false || false"
             }
           ]
         },
@@ -11734,7 +11734,7 @@
             {
               "objID": "6003344f-20d7-5268-aa77-0d2fcbeb6357",
               "variable": "result",
-              "value": "!0"
+              "value": "1 && 2"
             }
           ]
         },
@@ -11754,7 +11754,7 @@
             {
               "objID": "06cd1248-5f38-5172-9595-620988214644",
               "variable": "result",
-              "value": "!0.0"
+              "value": "0 || \"x\""
             }
           ]
         },
@@ -11774,7 +11774,7 @@
             {
               "objID": "be4b161c-36b4-50a9-a75c-ba3d38fc0c8c",
               "variable": "result",
-              "value": "!\"\""
+              "value": "\"\" && true"
             }
           ]
         },
@@ -11794,7 +11794,7 @@
             {
               "objID": "ba9085d5-d8ba-584d-856f-c52a8bfe70e0",
               "variable": "result",
-              "value": "!\"abc\""
+              "value": "g_int_array && true"
             }
           ]
         },
@@ -11814,7 +11814,7 @@
             {
               "objID": "1661f982-2d81-5f02-ac1f-276854300a9b",
               "variable": "result",
-              "value": "!null"
+              "value": "expr_empty_array || false"
             }
           ]
         },
@@ -11834,7 +11834,7 @@
             {
               "objID": "b35f69a5-be0c-508c-818f-01d138dafa2d",
               "variable": "result",
-              "value": "!expr_nat_undef"
+              "value": "null || false"
             }
           ]
         },
@@ -11854,7 +11854,7 @@
             {
               "objID": "8e225974-2816-5dfa-b831-a1c142fa7cf6",
               "variable": "result",
-              "value": "!g_int_array"
+              "value": "false && g_int_array[5]"
             }
           ]
         },
@@ -11874,7 +11874,7 @@
             {
               "objID": "c70a260e-2ecf-5ad6-bd7c-636fbd2d0ded",
               "variable": "result",
-              "value": "!g_int_array[5]"
+              "value": "true || g_int_array[5]"
             }
           ]
         },
@@ -11894,7 +11894,7 @@
             {
               "objID": "83ce46c0-08bc-54cc-9062-46182cfcc65f",
               "variable": "result",
-              "value": "0.0 / 0 || false"
+              "value": "true && g_int_array[5]"
             }
           ]
         },
@@ -11914,7 +11914,7 @@
             {
               "objID": "50914784-d7da-56f1-b9bc-ad5ada31dcd5",
               "variable": "result",
-              "value": "!(0.0 / 0)"
+              "value": "g_int_array[5] || true"
             }
           ]
         },
@@ -11934,7 +11934,7 @@
             {
               "objID": "b44da66a-caa8-5d65-af00-3989b24c05f6",
               "variable": "result",
-              "value": "-g_int"
+              "value": "!true"
             }
           ]
         },
@@ -11954,7 +11954,7 @@
             {
               "objID": "52cecbd6-3e69-5327-9c26-35fdc8d16362",
               "variable": "result",
-              "value": "-g_double"
+              "value": "!0"
             }
           ]
         },
@@ -11974,7 +11974,7 @@
             {
               "objID": "08236b20-dca1-549f-b512-5d3f1936368d",
               "variable": "result",
-              "value": "-expr_float"
+              "value": "!0.0"
             }
           ]
         },
@@ -11994,7 +11994,7 @@
             {
               "objID": "afb5eb27-4a60-50e4-9800-cf28b4d6136b",
               "variable": "result",
-              "value": "+g_int"
+              "value": "!\"\""
             }
           ]
         },
@@ -12014,7 +12014,7 @@
             {
               "objID": "18d28c9b-5f45-5203-b9c0-c6f721f7612b",
               "variable": "result",
-              "value": "+g_double"
+              "value": "!\"abc\""
             }
           ]
         },
@@ -12034,7 +12034,7 @@
             {
               "objID": "48bf956c-f0ef-5ecd-a490-268677e3036a",
               "variable": "result",
-              "value": "+expr_float"
+              "value": "!null"
             }
           ]
         },
@@ -12054,7 +12054,7 @@
             {
               "objID": "7ce04d7a-987b-5745-a5df-db5fbe72396c",
               "variable": "result",
-              "value": "-expr_nat_i64"
+              "value": "!expr_nat_undef"
             }
           ]
         },
@@ -12074,7 +12074,7 @@
             {
               "objID": "61f3c52e-844e-528b-8758-2ff8bb3beb0f",
               "variable": "result",
-              "value": "-\"5\""
+              "value": "!g_int_array"
             }
           ]
         },
@@ -12094,7 +12094,7 @@
             {
               "objID": "c051135d-cc8e-5446-b1fd-d8c1b9a52363",
               "variable": "result",
-              "value": "-true"
+              "value": "!g_int_array[5]"
             }
           ]
         },
@@ -12114,7 +12114,7 @@
             {
               "objID": "e01eba63-6315-5ea3-ac0e-66181088a437",
               "variable": "result",
-              "value": "-expr_nat_u32"
+              "value": "0.0 / 0 || false"
             }
           ]
         },
@@ -12134,7 +12134,7 @@
             {
               "objID": "66795d6e-cebd-5204-84fa-79d72788c3bf",
               "variable": "result",
-              "value": "-expr_nat_u8"
+              "value": "!(0.0 / 0)"
             }
           ]
         },
@@ -12154,7 +12154,7 @@
             {
               "objID": "4e16a74e-24d0-5aed-b02a-fb7e49075baf",
               "variable": "result",
-              "value": "+expr_nat_u8"
+              "value": "!(expr_float * 0 / 0)"
             }
           ]
         },
@@ -12174,7 +12174,7 @@
             {
               "objID": "c63f457d-ec69-5868-ac6f-9648cb2592bb",
               "variable": "result",
-              "value": "-(-2147483647 - 1)"
+              "value": "-g_int"
             }
           ]
         },
@@ -12194,7 +12194,7 @@
             {
               "objID": "acbaafc5-05ce-52c9-ae45-60580d425b7b",
               "variable": "result",
-              "value": "1 < 2 ? \"yes\" : \"no\""
+              "value": "-g_double"
             }
           ]
         },
@@ -12214,7 +12214,7 @@
             {
               "objID": "b79bdfd2-2ad2-5848-8a42-0658c7d454a6",
               "variable": "result",
-              "value": "false ? 1 : 2"
+              "value": "-expr_float"
             }
           ]
         },
@@ -12234,7 +12234,7 @@
             {
               "objID": "f620900f-1078-5a34-a5e9-a86659f9a441",
               "variable": "result",
-              "value": "0 ? \"a\" : \"b\""
+              "value": "+g_int"
             }
           ]
         },
@@ -12254,7 +12254,7 @@
             {
               "objID": "684e1ace-54a9-539e-b6dc-4125424833f1",
               "variable": "result",
-              "value": "\"\" ? 1 : 2"
+              "value": "+g_double"
             }
           ]
         },
@@ -12274,7 +12274,7 @@
             {
               "objID": "cfedfc47-23a3-5ec6-9cfd-dd605125a419",
               "variable": "result",
-              "value": "\"0\" ? 1 : 2"
+              "value": "+expr_float"
             }
           ]
         },
@@ -12294,7 +12294,7 @@
             {
               "objID": "0b5954c0-7a7d-585d-826a-e86729b4e0e6",
               "variable": "result",
-              "value": "null ? 1 : 2"
+              "value": "-expr_nat_i64"
             }
           ]
         },
@@ -12314,7 +12314,7 @@
             {
               "objID": "ef2dc9f9-28a9-5d8c-a069-15c5fcd68490",
               "variable": "result",
-              "value": "g_int_array ? 1 : 2"
+              "value": "-\"5\""
             }
           ]
         },
@@ -12334,7 +12334,7 @@
             {
               "objID": "aecbb4d1-6499-5ab6-8209-e71963fdd68a",
               "variable": "result",
-              "value": "g_bool ? 1 : \"a\""
+              "value": "-true"
             }
           ]
         },
@@ -12354,7 +12354,7 @@
             {
               "objID": "d77b48bd-ee50-55ad-9e38-69b2c6ee9c50",
               "variable": "result",
-              "value": "!g_bool ? 1 : \"a\""
+              "value": "-expr_nat_u32"
             }
           ]
         },
@@ -12374,7 +12374,7 @@
             {
               "objID": "b6edcda7-ae39-56a1-864f-71cd482d597e",
               "variable": "result",
-              "value": "g_int > 3 ? (g_int > 4 ? \"a\" : \"b\") : \"c\""
+              "value": "-expr_nat_u8"
             }
           ]
         },
@@ -12394,7 +12394,7 @@
             {
               "objID": "fbc3f55f-e091-5cae-98b6-6c2082b7b4de",
               "variable": "result",
-              "value": "true ? 1 : g_int_array[5]"
+              "value": "+expr_nat_u8"
             }
           ]
         },
@@ -12414,7 +12414,7 @@
             {
               "objID": "35d58ad4-e848-56b6-aa4f-65fcdb3a9bb1",
               "variable": "result",
-              "value": "false ? g_int_array[5] : 3"
+              "value": "-(-2147483647 - 1)"
             }
           ]
         },
@@ -12434,7 +12434,7 @@
             {
               "objID": "d5652038-0650-53b0-9175-c95caad3e07b",
               "variable": "result",
-              "value": "true ? g_int_array[5] : 3"
+              "value": "1 < 2 ? \"yes\" : \"no\""
             }
           ]
         },
@@ -12454,7 +12454,7 @@
             {
               "objID": "898d20f4-7261-5325-ab8f-7cd7698d16c8",
               "variable": "result",
-              "value": "g_int_array[5] ? 1 : 2"
+              "value": "false ? 1 : 2"
             }
           ]
         },
@@ -12474,7 +12474,7 @@
             {
               "objID": "540fb081-00b4-593e-99ab-8f7e87d54ad3",
               "variable": "result",
-              "value": "0.0 / 0 ? 1 : 2"
+              "value": "0 ? \"a\" : \"b\""
             }
           ]
         },
@@ -12494,7 +12494,7 @@
             {
               "objID": "f60cd5d8-3bea-5029-99c8-b75397f65910",
               "variable": "result",
-              "value": "g_int < 0 ? Math.min(g_int_array[5], 1) : 0"
+              "value": "\"\" ? 1 : 2"
             }
           ]
         },
@@ -12514,7 +12514,7 @@
             {
               "objID": "772bf64d-6352-51d9-ac62-e02d3a4e96eb",
               "variable": "result",
-              "value": "g_bool ? (g_int > 3 && g_int < 10) : false"
+              "value": "\"0\" ? 1 : 2"
             }
           ]
         },
@@ -12534,7 +12534,7 @@
             {
               "objID": "0d11bdb0-8011-5aba-b69d-ec4e921b6bca",
               "variable": "result",
-              "value": "(g_int > 3 || g_bool) ? \"a\" : \"b\""
+              "value": "null ? 1 : 2"
             }
           ]
         },
@@ -12554,7 +12554,7 @@
             {
               "objID": "98980a8e-b53c-5f7a-bf87-3cd1b19a5120",
               "variable": "result",
-              "value": "(false ? 1 : 2) + 1"
+              "value": "g_int_array ? 1 : 2"
             }
           ]
         },
@@ -12574,7 +12574,7 @@
             {
               "objID": "e839677d-730d-57e6-be62-0c6ba6eb8d3f",
               "variable": "result",
-              "value": "String.format(\"%d\", g_bool ? 1 : 2)"
+              "value": "g_bool ? 1 : \"a\""
             }
           ]
         },
@@ -12594,7 +12594,7 @@
             {
               "objID": "504e959c-f390-55fe-9148-aac598ab8df6",
               "variable": "result",
-              "value": "g_bool && (g_int == 5 || g_int_array[5])"
+              "value": "!g_bool ? 1 : \"a\""
             }
           ]
         },
@@ -12614,7 +12614,7 @@
             {
               "objID": "bffdd8b5-99f6-54ae-87e2-070333928bf7",
               "variable": "result",
-              "value": "false || (g_int_array[5] && true)"
+              "value": "g_int > 3 ? (g_int > 4 ? \"a\" : \"b\") : \"c\""
             }
           ]
         },
@@ -12634,7 +12634,7 @@
             {
               "objID": "29576b0c-ee36-5cb2-bdb2-4e2d8da26f62",
               "variable": "result",
-              "value": "!g_bool ? g_int_array[5] : g_int"
+              "value": "true ? 1 : g_int_array[5]"
             }
           ]
         },
@@ -12654,7 +12654,7 @@
             {
               "objID": "f6ee692c-d529-5a6e-9def-9b330ebbe15f",
               "variable": "result",
-              "value": "g_int_array[0]"
+              "value": "false ? g_int_array[5] : 3"
             }
           ]
         },
@@ -12674,7 +12674,7 @@
             {
               "objID": "d7095ffe-9892-575c-ab9b-61ff74532a76",
               "variable": "result",
-              "value": "g_int_array[1]"
+              "value": "true ? g_int_array[5] : 3"
             }
           ]
         },
@@ -12694,7 +12694,7 @@
             {
               "objID": "e4803ffa-75a1-580d-b840-afffb7226965",
               "variable": "result",
-              "value": "g_int_array[2]"
+              "value": "g_int_array[5] ? 1 : 2"
             }
           ]
         },
@@ -12714,7 +12714,7 @@
             {
               "objID": "84bc5d5f-6278-5e39-a4a6-86141e58ca85",
               "variable": "result",
-              "value": "g_int_array[\"1\"]"
+              "value": "0.0 / 0 ? 1 : 2"
             }
           ]
         },
@@ -12734,7 +12734,7 @@
             {
               "objID": "9d9b2827-4f56-5da8-b3aa-2db6a7423729",
               "variable": "result",
-              "value": "g_int_array[1.7]"
+              "value": "g_int < 0 ? Math.min(g_int_array[5], 1) : 0"
             }
           ]
         },
@@ -12754,7 +12754,7 @@
             {
               "objID": "1c2e1aee-389b-5c77-b7af-885a38885e14",
               "variable": "result",
-              "value": "g_int_array[true]"
+              "value": "g_bool ? (g_int > 3 && g_int < 10) : false"
             }
           ]
         },
@@ -12774,7 +12774,7 @@
             {
               "objID": "d1e06cde-6807-55a3-8146-c9ef356e25ad",
               "variable": "result",
-              "value": "g_int_array[5]"
+              "value": "(g_int > 3 || g_bool) ? \"a\" : \"b\""
             }
           ]
         },
@@ -12794,7 +12794,7 @@
             {
               "objID": "c0c43816-85ca-5129-b2c1-c42237755519",
               "variable": "result",
-              "value": "g_int_array[-1]"
+              "value": "(false ? 1 : 2) + 1"
             }
           ]
         },
@@ -12814,7 +12814,7 @@
             {
               "objID": "5af53bcf-3b9d-567e-a7d4-e69eab92c07f",
               "variable": "result",
-              "value": "[1, 2, 3][g_int - 4]"
+              "value": "String.format(\"%d\", g_bool ? 1 : 2)"
             }
           ]
         },
@@ -12834,7 +12834,7 @@
             {
               "objID": "869ea23d-0121-5ed8-84a1-290dd690a64f",
               "variable": "result",
-              "value": "expr_str_array[2]"
+              "value": "g_bool && (g_int == 5 || g_int_array[5])"
             }
           ]
         },
@@ -12854,7 +12854,7 @@
             {
               "objID": "e55d84f2-8fcd-5a81-a736-18c8afe25ba9",
               "variable": "result",
-              "value": "expr_dbl_array[1]"
+              "value": "false || (g_int_array[5] && true)"
             }
           ]
         },
@@ -12874,7 +12874,7 @@
             {
               "objID": "ccb7dbd2-54a6-5223-a53b-dda4e7456b20",
               "variable": "result",
-              "value": "expr_matrix[1][0]"
+              "value": "!g_bool ? g_int_array[5] : g_int"
             }
           ]
         },
@@ -12894,7 +12894,7 @@
             {
               "objID": "7ed9a826-e3f8-5865-8ff2-ff2df65785c8",
               "variable": "result",
-              "value": "expr_matrix[1]"
+              "value": "g_int_array[0]"
             }
           ]
         },
@@ -12914,7 +12914,7 @@
             {
               "objID": "d385e070-b8b1-551b-8f0e-fee683222bb5",
               "variable": "result",
-              "value": "expr_point.x"
+              "value": "g_int_array[1]"
             }
           ]
         },
@@ -12934,7 +12934,7 @@
             {
               "objID": "fcbaf1ec-8f53-5d6e-a5ff-8f343147b3b6",
               "variable": "result",
-              "value": "expr_point.y"
+              "value": "g_int_array[2]"
             }
           ]
         },
@@ -12954,7 +12954,7 @@
             {
               "objID": "9e685d00-1394-537a-8469-401a78836bd7",
               "variable": "result",
-              "value": "expr_rect.name"
+              "value": "g_int_array[\"1\"]"
             }
           ]
         },
@@ -12974,7 +12974,7 @@
             {
               "objID": "30cd553d-c104-55c5-98b7-2c5a0b523e74",
               "variable": "result",
-              "value": "expr_rect.p.y"
+              "value": "g_int_array[1.7]"
             }
           ]
         },
@@ -12994,7 +12994,7 @@
             {
               "objID": "99bf46ab-d3c1-59b0-b0ce-55b6c62e8fc5",
               "variable": "result",
-              "value": "expr_rect.tags[1]"
+              "value": "g_int_array[true]"
             }
           ]
         },
@@ -13014,7 +13014,7 @@
             {
               "objID": "165e900f-f390-5cf3-ab08-a5c70f707642",
               "variable": "result",
-              "value": "expr_rect.w"
+              "value": "g_int_array[5]"
             }
           ]
         },
@@ -13034,7 +13034,7 @@
             {
               "objID": "a7247560-0682-5bda-a31d-d10d550c4803",
               "variable": "result",
-              "value": "expr_points[1].y"
+              "value": "g_int_array[-1]"
             }
           ]
         },
@@ -13054,7 +13054,7 @@
             {
               "objID": "9c9a6592-a6a7-5ff4-b4cc-1d1da948e994",
               "variable": "result",
-              "value": "expr_points[2].x"
+              "value": "[1, 2, 3][g_int - 4]"
             }
           ]
         },
@@ -13074,7 +13074,7 @@
             {
               "objID": "d2f5d3b0-adfc-50a1-875d-9694b4acb7bd",
               "variable": "result",
-              "value": "expr_nat_dyn[1]"
+              "value": "expr_str_array[2]"
             }
           ]
         },
@@ -13094,7 +13094,7 @@
             {
               "objID": "481e47d5-9b4f-56e5-a98a-894370bb5fff",
               "variable": "result",
-              "value": "expr_nat_dyn[3]"
+              "value": "expr_dbl_array[1]"
             }
           ]
         },
@@ -13114,7 +13114,7 @@
             {
               "objID": "6949daac-4bcb-50a6-af9c-ac6fea501c34",
               "variable": "result",
-              "value": "Array.allocate(2)[0]"
+              "value": "expr_matrix[1][0]"
             }
           ]
         },
@@ -13134,7 +13134,7 @@
             {
               "objID": "9f93b30c-0837-5f5a-ac13-c6ebacbd3461",
               "variable": "result",
-              "value": "Blob.allocate(4)[0]"
+              "value": "expr_matrix[1]"
             }
           ]
         },
@@ -13154,7 +13154,7 @@
             {
               "objID": "5a162e08-a873-53e7-ae55-d82feb4d62d4",
               "variable": "result",
-              "value": "Crypto.sha256(\"abc\")[0]"
+              "value": "expr_point.x"
             }
           ]
         },
@@ -13174,7 +13174,7 @@
             {
               "objID": "cec9bc8e-0345-54a5-a845-a3e723cfe98d",
               "variable": "result",
-              "value": "Crypto.sha256(\"abc\")[31]"
+              "value": "expr_point.y"
             }
           ]
         },
@@ -13194,7 +13194,7 @@
             {
               "objID": "85fc9e53-15c3-5891-b47d-1e604023a7d1",
               "variable": "result",
-              "value": "Flow.makeValue(\"struct:expr_Point\", {x: 3, y: 4}).y"
+              "value": "expr_rect.name"
             }
           ]
         },
@@ -13214,7 +13214,7 @@
             {
               "objID": "35d1be94-c007-51e8-a134-e57c605fe35a",
               "variable": "result",
-              "value": "Flow.makeValue(\"struct:expr_Point\", {y: 4}).x"
+              "value": "expr_rect.p.y"
             }
           ]
         },
@@ -13234,7 +13234,7 @@
             {
               "objID": "72ac2b6c-ddf8-55df-99b2-b4bb3d1c46d2",
               "variable": "result",
-              "value": "Flow.makeValue(\"struct:expr_Rect\", {name: \"n\", p: Flow.makeValue(\"struct:expr_Point\", {x: 7, y: 8}), tags: [\"u\", \"v\"], w: 2.0}).p.y"
+              "value": "expr_rect.tags[1]"
             }
           ]
         },
@@ -13254,7 +13254,7 @@
             {
               "objID": "cb27a0b2-fac6-5caf-b45f-827cf4e78553",
               "variable": "result",
-              "value": "Flow.makeValue(\"struct:expr_Rect\", {name: \"n\", tags: [\"u\", \"v\"]}).tags[1]"
+              "value": "expr_rect.w"
             }
           ]
         },
@@ -13274,7 +13274,7 @@
             {
               "objID": "4799ad56-65e7-546c-a1a7-91839ad15351",
               "variable": "result",
-              "value": "[Flow.makeValue(\"struct:expr_Point\", {x: 1, y: 2})][0].y"
+              "value": "expr_points[1].y"
             }
           ]
         },
@@ -13294,7 +13294,7 @@
             {
               "objID": "8edd163f-4acb-555e-8917-3f8382d5d231",
               "variable": "result",
-              "value": "expr_points[0]"
+              "value": "expr_points[2].x"
             }
           ]
         },
@@ -13314,7 +13314,7 @@
             {
               "objID": "4452d264-02aa-5cbf-ab17-9e655ce9b028",
               "variable": "result",
-              "value": "String.split(\"a,b\", \",\")[1]"
+              "value": "expr_nat_dyn[1]"
             }
           ]
         },
@@ -13334,7 +13334,7 @@
             {
               "objID": "71b34155-a068-5499-8aca-a125f960c964",
               "variable": "result",
-              "value": "g_int_array[3]"
+              "value": "expr_nat_dyn[3]"
             }
           ]
         },
@@ -13354,7 +13354,7 @@
             {
               "objID": "d3106e3b-509c-5d5a-85aa-44c234a56789",
               "variable": "result",
-              "value": "g_int_array[\"x\"]"
+              "value": "Array.allocate(2)[0]"
             }
           ]
         },
@@ -13374,7 +13374,7 @@
             {
               "objID": "3a100ea9-4b92-58fe-9084-68e627cff37a",
               "variable": "result",
-              "value": "Blob.allocate(2)[2]"
+              "value": "Blob.allocate(4)[0]"
             }
           ]
         },
@@ -13394,7 +13394,7 @@
             {
               "objID": "469f83fb-230b-53fe-a28d-d609a8579963",
               "variable": "result",
-              "value": "[1, 2, 3]"
+              "value": "Crypto.sha256(\"abc\")[0]"
             }
           ]
         },
@@ -13414,7 +13414,7 @@
             {
               "objID": "ebf83fdf-e04b-5830-a12b-879847e187ac",
               "variable": "result",
-              "value": "[]"
+              "value": "Crypto.sha256(\"abc\")[31]"
             }
           ]
         },
@@ -13434,7 +13434,7 @@
             {
               "objID": "3d04c454-9669-5be7-8745-a4fa29081fd7",
               "variable": "result",
-              "value": "[g_int, g_double, \"s\", true, null]"
+              "value": "Flow.makeValue(\"struct:expr_Point\", {x: 3, y: 4}).y"
             }
           ]
         },
@@ -13454,7 +13454,7 @@
             {
               "objID": "5dc40be1-e7e9-5928-96ac-d49b058bbcff",
               "variable": "result",
-              "value": "[[1, 2], [3]]"
+              "value": "Flow.makeValue(\"struct:expr_Point\", {y: 4}).x"
             }
           ]
         },
@@ -13474,7 +13474,7 @@
             {
               "objID": "312f566d-0f9c-55b5-832f-1e1a168b89c1",
               "variable": "result",
-              "value": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]"
+              "value": "Flow.makeValue(\"struct:expr_Rect\", {name: \"n\", p: Flow.makeValue(\"struct:expr_Point\", {x: 7, y: 8}), tags: [\"u\", \"v\"], w: 2.0}).p.y"
             }
           ]
         },
@@ -13494,7 +13494,7 @@
             {
               "objID": "53d07e74-c857-534a-8e12-413e536cba8e",
               "variable": "result",
-              "value": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]"
+              "value": "Flow.makeValue(\"struct:expr_Rect\", {name: \"n\", tags: [\"u\", \"v\"]}).tags[1]"
             }
           ]
         },
@@ -13514,7 +13514,7 @@
             {
               "objID": "8aa0422c-9654-5e69-a5e5-e7342c515829",
               "variable": "result",
-              "value": "[g_int_array[5]]"
+              "value": "[Flow.makeValue(\"struct:expr_Point\", {x: 1, y: 2})][0].y"
             }
           ]
         },
@@ -13534,7 +13534,7 @@
             {
               "objID": "9359aa8e-14ed-5b9a-87ab-b10dbc5f5a72",
               "variable": "result",
-              "value": "Array.length(g_int_array)"
+              "value": "expr_points[0]"
             }
           ]
         },
@@ -13554,7 +13554,7 @@
             {
               "objID": "c0026b28-9a8a-55ce-a5d3-fcd036135278",
               "variable": "result",
-              "value": "Array.length([])"
+              "value": "String.split(\"a,b\", \",\")[1]"
             }
           ]
         },
@@ -13574,7 +13574,7 @@
             {
               "objID": "76406b8a-f8c2-5c67-8e81-cb0abb0b15e2",
               "variable": "result",
-              "value": "Array.length(expr_point)"
+              "value": "g_int_array[3]"
             }
           ]
         },
@@ -13594,7 +13594,7 @@
             {
               "objID": "9848c11a-6467-5ae3-8e51-891f2ca6816a",
               "variable": "result",
-              "value": "Array.length(Blob.allocate(5))"
+              "value": "g_int_array[\"x\"]"
             }
           ]
         },
@@ -13614,7 +13614,7 @@
             {
               "objID": "5ba51c75-8842-504d-ac2b-d606cddda78c",
               "variable": "result",
-              "value": "Array.length(expr_nat_dyn)"
+              "value": "Blob.allocate(2)[2]"
             }
           ]
         },
@@ -13634,7 +13634,7 @@
             {
               "objID": "89345f5a-0f10-54ca-a3d8-8ea71497758d",
               "variable": "result",
-              "value": "Array.length(expr_str_array) + 1"
+              "value": "[1, 2, 3]"
             }
           ]
         },
@@ -13654,7 +13654,7 @@
             {
               "objID": "bf1086e4-2f7d-5bd6-b170-d261607722ca",
               "variable": "result",
-              "value": "Array.length(g_int_array) - 4"
+              "value": "[]"
             }
           ]
         },
@@ -13674,7 +13674,7 @@
             {
               "objID": "a88f48e9-7804-5615-8e62-29d02481c4f6",
               "variable": "result",
-              "value": "Array.length(g_int_array) > -1"
+              "value": "[g_int, g_double, \"s\", true, null]"
             }
           ]
         },
@@ -13694,7 +13694,7 @@
             {
               "objID": "1d0cebbe-a722-5ac0-a164-40490e47149a",
               "variable": "result",
-              "value": "Array.length(\"abc\")"
+              "value": "[[1, 2], [3]]"
             }
           ]
         },
@@ -13714,7 +13714,7 @@
             {
               "objID": "d5d90966-638b-5f4b-a98a-98e50e694700",
               "variable": "result",
-              "value": "Array.slice(g_int_array, 1)"
+              "value": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]"
             }
           ]
         },
@@ -13734,7 +13734,7 @@
             {
               "objID": "3bf23b6d-d4f9-582d-a459-55ca7d10a9db",
               "variable": "result",
-              "value": "Array.slice(g_int_array, 0, 2)"
+              "value": "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]"
             }
           ]
         },
@@ -13754,7 +13754,7 @@
             {
               "objID": "ce55f070-13d2-5432-8feb-77ef52ddf01c",
               "variable": "result",
-              "value": "Array.slice(g_int_array)"
+              "value": "[g_int_array[5]]"
             }
           ]
         },
@@ -13774,7 +13774,7 @@
             {
               "objID": "dfbb0c3e-8239-5a3f-a887-3fea0e1839ca",
               "variable": "result",
-              "value": "Array.slice(g_int_array, 3)"
+              "value": "[1, g_int_array[5], 3]"
             }
           ]
         },
@@ -13794,7 +13794,7 @@
             {
               "objID": "f8629140-a1f9-5493-8d62-1bb94622ffd5",
               "variable": "result",
-              "value": "Array.slice(5, 1)"
+              "value": "Array.length(g_int_array)"
             }
           ]
         },
@@ -13814,7 +13814,7 @@
             {
               "objID": "b70cfa2f-38c3-5bb3-ac96-3d6360f82d29",
               "variable": "result",
-              "value": "Array.slice(g_int_array, 1, 10)"
+              "value": "Array.length([])"
             }
           ]
         },
@@ -13834,7 +13834,7 @@
             {
               "objID": "2474f899-d76d-5945-9fda-1b432d2ce217",
               "variable": "result",
-              "value": "Array.slice(g_int_array, 5)"
+              "value": "Array.length(expr_point)"
             }
           ]
         },
@@ -13854,7 +13854,7 @@
             {
               "objID": "967f81db-0359-5210-9ce3-77f358b7ad6a",
               "variable": "result",
-              "value": "Array.slice(g_int_array, -1)"
+              "value": "Array.length(Blob.allocate(5))"
             }
           ]
         },
@@ -13874,7 +13874,7 @@
             {
               "objID": "0737a647-6d0f-569a-b8d5-b07680605aa2",
               "variable": "result",
-              "value": "Array.slice(g_int_array, 0, -1)"
+              "value": "Array.length(expr_nat_dyn)"
             }
           ]
         },
@@ -13894,7 +13894,7 @@
             {
               "objID": "93b857c0-9dcf-52fe-b1f4-4287c9c35a24",
               "variable": "result",
-              "value": "Array.slice(g_int_array, 2, 1)"
+              "value": "Array.length(expr_str_array) + 1"
             }
           ]
         },
@@ -13914,7 +13914,7 @@
             {
               "objID": "0d310899-772a-5e81-9cad-5371e9afc07c",
               "variable": "result",
-              "value": "Array.slice(g_int_array, g_int_array[9], 2)"
+              "value": "Array.length(g_int_array) - 4"
             }
           ]
         },
@@ -13934,7 +13934,7 @@
             {
               "objID": "0972f426-9690-59d5-bd36-0ce14d548fce",
               "variable": "result",
-              "value": "Array.slice(g_int_array[9], 1)"
+              "value": "Array.length(g_int_array) > -1"
             }
           ]
         },
@@ -13954,7 +13954,7 @@
             {
               "objID": "3170b348-275d-5466-beab-7ec2c0fc1d1f",
               "variable": "result",
-              "value": "Array.length(Array.allocate(3))"
+              "value": "Array.length(\"abc\")"
             }
           ]
         },
@@ -13974,7 +13974,7 @@
             {
               "objID": "791d51dd-4240-588d-90cb-e03c8e556bff",
               "variable": "result",
-              "value": "Array.allocate(0)"
+              "value": "Array.slice(g_int_array, 1)"
             }
           ]
         },
@@ -13994,7 +13994,7 @@
             {
               "objID": "d9bd6681-6ce8-593e-87b4-0dc7f967c883",
               "variable": "result",
-              "value": "Array.allocate(-1)"
+              "value": "Array.slice(g_int_array, 0, 2)"
             }
           ]
         },
@@ -14014,7 +14014,7 @@
             {
               "objID": "39b8ab27-b084-5a80-ab40-f035e6583cbf",
               "variable": "result",
-              "value": "Array.append(g_int_array, 40)"
+              "value": "Array.slice(g_int_array)"
             }
           ]
         },
@@ -14034,7 +14034,7 @@
             {
               "objID": "691d21e2-6684-54c3-a14c-5145baf0f574",
               "variable": "result",
-              "value": "Array.append([], \"x\")"
+              "value": "Array.slice(g_int_array, 3)"
             }
           ]
         },
@@ -14054,7 +14054,7 @@
             {
               "objID": "1ab42a14-024f-5277-97d1-550b19fb2093",
               "variable": "result",
-              "value": "Array.append(5, 1)"
+              "value": "Array.slice(5, 1)"
             }
           ]
         },
@@ -14074,7 +14074,7 @@
             {
               "objID": "1d333c40-170e-5264-97fd-fff2173dd2a0",
               "variable": "result",
-              "value": "Array.append(g_int_array, g_int_array[9])"
+              "value": "Array.slice(g_int_array, 1, 10)"
             }
           ]
         },
@@ -14094,7 +14094,7 @@
             {
               "objID": "9acc3162-83bd-5fc8-ab0d-c6348ffb3dad",
               "variable": "result",
-              "value": "Array.append(g_int_array[9], 1)"
+              "value": "Array.slice(g_int_array, 5)"
             }
           ]
         },
@@ -14114,7 +14114,7 @@
             {
               "objID": "3a62f90a-6578-5821-9f78-938d8e9c4f40",
               "variable": "result",
-              "value": "Array.insert(g_int_array, 1, 15)"
+              "value": "Array.slice(g_int_array, -1)"
             }
           ]
         },
@@ -14134,7 +14134,7 @@
             {
               "objID": "6130dc77-f03c-5a41-abd6-f0473f0b5b76",
               "variable": "result",
-              "value": "Array.insert(g_int_array, 0, 5)"
+              "value": "Array.slice(g_int_array, 0, -1)"
             }
           ]
         },
@@ -14154,7 +14154,7 @@
             {
               "objID": "e5b09854-50ec-54c3-86af-63e334f70ff9",
               "variable": "result",
-              "value": "Array.insert(g_int_array, 10, 40)"
+              "value": "Array.slice(g_int_array, 2, 1)"
             }
           ]
         },
@@ -14174,7 +14174,7 @@
             {
               "objID": "fc96b8c0-2d80-5012-9313-4312e64fa1d1",
               "variable": "result",
-              "value": "Array.insert(g_int_array, -1, 5)"
+              "value": "Array.slice(g_int_array, -2, -1)"
             }
           ]
         },
@@ -14194,7 +14194,7 @@
             {
               "objID": "aeda6e69-a3f1-5f69-ad9a-a58d97bcbce4",
               "variable": "result",
-              "value": "Array.insert(g_int_array[9], 0, 1)"
+              "value": "Array.slice(g_int_array, -10)"
             }
           ]
         },
@@ -14214,7 +14214,7 @@
             {
               "objID": "8b11a57d-0723-59df-b60a-ddb0fc0ad3a3",
               "variable": "result",
-              "value": "Array.remove(g_int_array, 1)"
+              "value": "Array.slice(g_int_array, g_int_array[9], 2)"
             }
           ]
         },
@@ -14234,7 +14234,7 @@
             {
               "objID": "55cdadb0-9b05-56a0-8d0a-9fc624f16f51",
               "variable": "result",
-              "value": "Array.remove(g_int_array, 0)"
+              "value": "Array.slice(g_int_array[9], 1)"
             }
           ]
         },
@@ -14254,7 +14254,7 @@
             {
               "objID": "08f6d414-a5ac-5fbb-8d32-8fcd733b6f57",
               "variable": "result",
-              "value": "Array.remove(g_int_array, 3)"
+              "value": "Array.length(Array.allocate(3))"
             }
           ]
         },
@@ -14274,7 +14274,7 @@
             {
               "objID": "00ec9049-f08a-5dcc-a805-0f83ef2afa21",
               "variable": "result",
-              "value": "Array.remove(g_int_array[9], 1)"
+              "value": "Array.allocate(0)"
             }
           ]
         },
@@ -14294,7 +14294,7 @@
             {
               "objID": "6acb843c-e21d-57ef-a148-c47d14e11fa3",
               "variable": "result",
-              "value": "Array.clone(g_int_array)"
+              "value": "Array.allocate(-1)"
             }
           ]
         },
@@ -14314,7 +14314,7 @@
             {
               "objID": "37e2a623-2b4a-537e-aa0b-ead85bf4b8c0",
               "variable": "result",
-              "value": "Array.clone(expr_matrix)"
+              "value": "Array.append(g_int_array, 40)"
             }
           ]
         },
@@ -14334,7 +14334,7 @@
             {
               "objID": "c7dca444-2885-53c8-a15e-cc597e0968ca",
               "variable": "result",
-              "value": "Array.clone(expr_rect).p.x"
+              "value": "Array.append([], \"x\")"
             }
           ]
         },
@@ -14354,7 +14354,7 @@
             {
               "objID": "ce3d3bd3-e5c0-5418-a19b-cea52f71be60",
               "variable": "result",
-              "value": "Array.clone(5)"
+              "value": "Array.append(5, 1)"
             }
           ]
         },
@@ -14374,7 +14374,7 @@
             {
               "objID": "8f529713-c54d-569a-b2e6-83f4baa0e1a2",
               "variable": "result",
-              "value": "Array.clone(\"abc\")"
+              "value": "Array.append(g_int_array, g_int_array[9])"
             }
           ]
         },
@@ -14394,7 +14394,7 @@
             {
               "objID": "3ff80ca5-77ba-5d16-8193-cbe4c0f68a95",
               "variable": "result",
-              "value": "Array.isEqual(g_int_array, [10, 20, 30])"
+              "value": "Array.append(g_int_array[9], 1)"
             }
           ]
         },
@@ -14414,7 +14414,7 @@
             {
               "objID": "1b97c0cc-9678-5493-9674-28417ed53029",
               "variable": "result",
-              "value": "Array.isEqual(g_int_array, [10, 20])"
+              "value": "Array.insert(g_int_array, 1, 15)"
             }
           ]
         },
@@ -14434,7 +14434,7 @@
             {
               "objID": "ac894328-ab77-5c69-9f0e-0512b4248708",
               "variable": "result",
-              "value": "Array.isEqual([1, [2, 3]], [1, [2, 3]])"
+              "value": "Array.insert(g_int_array, 0, 5)"
             }
           ]
         },
@@ -14454,7 +14454,7 @@
             {
               "objID": "3d2b6b5c-6bc7-588a-ab2b-24746dd2a29f",
               "variable": "result",
-              "value": "Array.isEqual([1, [2, 3]], [1, [2, 4]])"
+              "value": "Array.insert(g_int_array, 10, 40)"
             }
           ]
         },
@@ -14474,7 +14474,7 @@
             {
               "objID": "d0e7f21e-7225-53de-9ba8-d65b66ff53fd",
               "variable": "result",
-              "value": "Array.isEqual([1.0], [1])"
+              "value": "Array.insert(g_int_array, -1, 5)"
             }
           ]
         },
@@ -14494,7 +14494,7 @@
             {
               "objID": "44b12250-40d1-5a01-bc10-5a09df02dcf3",
               "variable": "result",
-              "value": "Array.isEqual(g_int_array[9], [1])"
+              "value": "Array.insert(g_int_array[9], 0, 1)"
             }
           ]
         },
@@ -14514,7 +14514,7 @@
             {
               "objID": "cee79616-9ce5-56a5-8e55-2059eb217717",
               "variable": "result",
-              "value": "Array.isEqual([0.5], [1.0 / 2])"
+              "value": "Array.remove(g_int_array, 1)"
             }
           ]
         },
@@ -14534,7 +14534,7 @@
             {
               "objID": "c3bc42b1-b3ae-5cf4-9142-ae32349e2ca8",
               "variable": "result",
-              "value": "Struct.isEqual(expr_point, Flow.makeValue(\"struct:expr_Point\", {x: 1, y: 2}))"
+              "value": "Array.remove(g_int_array, 0)"
             }
           ]
         },
@@ -14554,7 +14554,7 @@
             {
               "objID": "b5d27b1d-be6a-5f6c-95cb-76857c2e1329",
               "variable": "result",
-              "value": "Struct.clone(expr_point).y"
+              "value": "Array.remove(g_int_array, 3)"
             }
           ]
         },
@@ -14574,7 +14574,7 @@
             {
               "objID": "3218f743-e357-5ad3-9b0d-1781f095f2cd",
               "variable": "result",
-              "value": "Flow.makeValue(\"struct:expr_Point\", {x: 3, y: 4})"
+              "value": "Array.remove(g_int_array[9], 1)"
             }
           ]
         },
@@ -14594,7 +14594,7 @@
             {
               "objID": "63a66951-8c1b-596c-8c4d-a2fae04cd508",
               "variable": "result",
-              "value": "String.length(\"hello\")"
+              "value": "Array.clone(g_int_array)"
             }
           ]
         },
@@ -14614,7 +14614,7 @@
             {
               "objID": "6d945a55-1263-5212-8650-9aa33bac62d7",
               "variable": "result",
-              "value": "String.length(\"\")"
+              "value": "Array.clone(expr_matrix)"
             }
           ]
         },
@@ -14634,7 +14634,7 @@
             {
               "objID": "939abb6d-ea0e-54be-aa54-a1b05098e350",
               "variable": "result",
-              "value": "String.length(g_string)"
+              "value": "Array.clone(expr_rect).p.x"
             }
           ]
         },
@@ -14654,7 +14654,7 @@
             {
               "objID": "a3b296c6-7304-5ed8-9f8f-e3b7ca8fb55f",
               "variable": "result",
-              "value": "String.length(5)"
+              "value": "Array.clone(5)"
             }
           ]
         },
@@ -14674,7 +14674,7 @@
             {
               "objID": "b160c32a-8bb9-574a-be74-85b0770b0004",
               "variable": "result",
-              "value": "String.length(\"µs\")"
+              "value": "Array.clone(\"abc\")"
             }
           ]
         },
@@ -14694,7 +14694,7 @@
             {
               "objID": "eb6e8c88-2501-5975-919a-97730b91c779",
               "variable": "result",
-              "value": "String.substring(\"hello\", 1, 3)"
+              "value": "Array.isEqual(g_int_array, [10, 20, 30])"
             }
           ]
         },
@@ -14714,7 +14714,7 @@
             {
               "objID": "7447ff81-8814-5d9e-b662-6f0bc7fe3bc9",
               "variable": "result",
-              "value": "String.substring(\"hello\", 1)"
+              "value": "Array.isEqual(g_int_array, [10, 20])"
             }
           ]
         },
@@ -14734,7 +14734,7 @@
             {
               "objID": "1e4821ce-1699-5b31-84e5-3aef575e0dbc",
               "variable": "result",
-              "value": "String.substring(\"hello\", 2, 99)"
+              "value": "Array.isEqual([1, [2, 3]], [1, [2, 3]])"
             }
           ]
         },
@@ -14754,7 +14754,7 @@
             {
               "objID": "85e1f2d4-018c-5a0f-be60-452c40ffec76",
               "variable": "result",
-              "value": "String.substring(\"hello\", -2, 2)"
+              "value": "Array.isEqual([1, [2, 3]], [1, [2, 4]])"
             }
           ]
         },
@@ -14774,7 +14774,7 @@
             {
               "objID": "8d44a7b1-1a01-5180-9f3b-0680a5eeb4f0",
               "variable": "result",
-              "value": "String.substring(\"hello\", 1.9, 3)"
+              "value": "Array.isEqual([1.0], [1])"
             }
           ]
         },
@@ -14794,7 +14794,7 @@
             {
               "objID": "a04eba5f-b3ae-5768-8686-2c0c22e665a9",
               "variable": "result",
-              "value": "String.substring(5, 1)"
+              "value": "Array.isEqual(g_int_array[9], [1])"
             }
           ]
         },
@@ -14814,7 +14814,7 @@
             {
               "objID": "255b7578-1fa2-5424-bf95-6eeb7aa415f4",
               "variable": "result",
-              "value": "String.substring(\"hello\", 1, g_int_array[9])"
+              "value": "Array.isEqual([0.5], [1.0 / 2])"
             }
           ]
         },
@@ -14834,7 +14834,7 @@
             {
               "objID": "d17bf994-cb85-5be6-be6e-27533d384128",
               "variable": "result",
-              "value": "String.substring(\"hello\", 3, 1)"
+              "value": "Struct.isEqual(expr_point, Flow.makeValue(\"struct:expr_Point\", {x: 1, y: 2}))"
             }
           ]
         },
@@ -14854,7 +14854,7 @@
             {
               "objID": "c669edb0-fca5-5bc7-af70-1e5c5e572c89",
               "variable": "result",
-              "value": "String.substring(\"µs\", 1)"
+              "value": "Struct.clone(expr_point).y"
             }
           ]
         },
@@ -14874,7 +14874,7 @@
             {
               "objID": "3918116b-6f07-5519-92ef-eaad175163cc",
               "variable": "result",
-              "value": "String.substring(\"hello\", g_int_array[9], 3)"
+              "value": "Flow.makeValue(\"struct:expr_Point\", {x: 3, y: 4})"
             }
           ]
         },
@@ -14894,7 +14894,7 @@
             {
               "objID": "e3cf18bd-f134-5574-8c92-ee524056526d",
               "variable": "result",
-              "value": "String.find(\"hello\", \"ll\")"
+              "value": "String.length(\"hello\")"
             }
           ]
         },
@@ -14914,7 +14914,7 @@
             {
               "objID": "24ce302a-1eae-547e-840e-77d6efdc6384",
               "variable": "result",
-              "value": "String.find(\"hello\", \"z\")"
+              "value": "String.length(\"\")"
             }
           ]
         },
@@ -14934,7 +14934,7 @@
             {
               "objID": "c59ea40a-1db3-55cc-acd9-0dc26c9f9284",
               "variable": "result",
-              "value": "String.find(\"hello\", \"\")"
+              "value": "String.length(g_string)"
             }
           ]
         },
@@ -14954,7 +14954,7 @@
             {
               "objID": "d9700d0c-dcec-50f7-ab46-831d7f93e2c8",
               "variable": "result",
-              "value": "String.find(12345, 3)"
+              "value": "String.length(5)"
             }
           ]
         },
@@ -14974,7 +14974,7 @@
             {
               "objID": "6ed5e12c-36ef-545b-8cfb-ba6ad375208a",
               "variable": "result",
-              "value": "String.find(\"aµb\", \"b\")"
+              "value": "String.length(\"µs\")"
             }
           ]
         },
@@ -14994,7 +14994,7 @@
             {
               "objID": "ab75738f-0062-50b1-bc99-e1f3ae11ac23",
               "variable": "result",
-              "value": "String.find(g_int_array[9], \"a\")"
+              "value": "String.length(\"😀\")"
             }
           ]
         },
@@ -15014,7 +15014,7 @@
             {
               "objID": "6282fdd0-9333-52d8-9dad-8f977a8b6b17",
               "variable": "result",
-              "value": "String.padStart(\"5\", 3, \"0\")"
+              "value": "String.substring(\"hello\", 1, 3)"
             }
           ]
         },
@@ -15034,7 +15034,7 @@
             {
               "objID": "2a7cad21-cf7e-51d4-b531-15e0c0b4b1ff",
               "variable": "result",
-              "value": "String.padStart(\"abc\", 2, \"0\")"
+              "value": "String.substring(\"hello\", 1)"
             }
           ]
         },
@@ -15054,7 +15054,7 @@
             {
               "objID": "dab4c94f-c09b-5b91-b0e4-64e6b542387b",
               "variable": "result",
-              "value": "String.padStart(\"5\", 5, \"ab\")"
+              "value": "String.substring(\"hello\", 2, 99)"
             }
           ]
         },
@@ -15074,7 +15074,7 @@
             {
               "objID": "d01e57e3-1924-5764-b56d-87c3c25d5253",
               "variable": "result",
-              "value": "String.padStart(5, 3, \"0\")"
+              "value": "String.substring(\"hello\", -2, 2)"
             }
           ]
         },
@@ -15094,7 +15094,7 @@
             {
               "objID": "a8246a7b-570d-5c5c-8355-dc3a8512fa22",
               "variable": "result",
-              "value": "String.padStart(\"5\", -1, \"0\")"
+              "value": "String.substring(\"hello\", 1.9, 3)"
             }
           ]
         },
@@ -15114,7 +15114,7 @@
             {
               "objID": "ed8bbfb3-b883-55bb-aca7-093a5a0be84d",
               "variable": "result",
-              "value": "String.padStart(\"\", 3, \"ab\")"
+              "value": "String.substring(5, 1)"
             }
           ]
         },
@@ -15134,7 +15134,7 @@
             {
               "objID": "aea5a5ab-9b2c-59a2-ad61-fe0892158d86",
               "variable": "result",
-              "value": "String.padStart(\"5\", 3, \"\")"
+              "value": "String.substring(\"hello\", 1, g_int_array[9])"
             }
           ]
         },
@@ -15154,7 +15154,7 @@
             {
               "objID": "6e1b36a9-6381-58c7-879b-66f25646f62c",
               "variable": "result",
-              "value": "String.padStart(\"µ\", 3, \"0\")"
+              "value": "String.substring(\"hello\", 3, 1)"
             }
           ]
         },
@@ -15174,7 +15174,7 @@
             {
               "objID": "0c947754-8250-54a5-9626-68fae374f8ad",
               "variable": "result",
-              "value": "String.padStart(g_int_array[9], 3, \"0\")"
+              "value": "String.substring(\"µs\", 1)"
             }
           ]
         },
@@ -15194,7 +15194,7 @@
             {
               "objID": "ac8d5399-3210-5a07-9c7c-421211fe1b35",
               "variable": "result",
-              "value": "String.split(\"a,b,c\", \",\")"
+              "value": "String.substring(\"a😀b\", 1, 2)"
             }
           ]
         },
@@ -15214,7 +15214,7 @@
             {
               "objID": "b4c42fe5-d2d4-55cb-b6ae-c1d8f96cdb6c",
               "variable": "result",
-              "value": "String.split(\"abc\", \",\")"
+              "value": "String.substring(\"hello\", g_int_array[9], 3)"
             }
           ]
         },
@@ -15234,7 +15234,7 @@
             {
               "objID": "9b023046-f5f8-5ab9-8b22-9bea62072beb",
               "variable": "result",
-              "value": "String.split(\"a b\", 5)"
+              "value": "String.find(\"hello\", \"ll\")"
             }
           ]
         },
@@ -15254,7 +15254,7 @@
             {
               "objID": "f2270a09-6cf3-5607-9ec6-636a6e248820",
               "variable": "result",
-              "value": "String.split(\"a,,b\", \",\")"
+              "value": "String.find(\"hello\", \"z\")"
             }
           ]
         },
@@ -15274,7 +15274,7 @@
             {
               "objID": "1fb38b1f-eeca-514d-94b2-e9be040a3714",
               "variable": "result",
-              "value": "String.split(\"a-b--c\", \"--\")"
+              "value": "String.find(\"hello\", \"\")"
             }
           ]
         },
@@ -15294,7 +15294,7 @@
             {
               "objID": "6f275f92-f84c-5afa-8c3f-f415efde9b11",
               "variable": "result",
-              "value": "String.split(\"abc\", \"\")"
+              "value": "String.find(12345, 3)"
             }
           ]
         },
@@ -15314,7 +15314,7 @@
             {
               "objID": "7da518f3-76a5-51f5-9638-47a961752a40",
               "variable": "result",
-              "value": "String.split(\"\", \",\")"
+              "value": "String.find(\"aµb\", \"b\")"
             }
           ]
         },
@@ -15334,7 +15334,7 @@
             {
               "objID": "b9a7ae00-96cf-53a6-a9b1-51c216ec70d2",
               "variable": "result",
-              "value": "String.split(g_int_array[9], \",\")"
+              "value": "String.find(g_int_array[9], \"a\")"
             }
           ]
         },
@@ -15354,7 +15354,7 @@
             {
               "objID": "e1669411-cf81-57a0-8142-210d516e8c68",
               "variable": "result",
-              "value": "String.fromCodePoint(65)"
+              "value": "String.padStart(\"5\", 3, \"0\")"
             }
           ]
         },
@@ -15374,7 +15374,7 @@
             {
               "objID": "604fc733-10a2-5a13-a208-5cd86387566e",
               "variable": "result",
-              "value": "String.fromCodePoint(181)"
+              "value": "String.padStart(\"abc\", 2, \"0\")"
             }
           ]
         },
@@ -15394,7 +15394,7 @@
             {
               "objID": "87b855f4-7311-5923-954c-cbb337fa8106",
               "variable": "result",
-              "value": "String.fromCodePoint(8364)"
+              "value": "String.padStart(\"5\", 5, \"ab\")"
             }
           ]
         },
@@ -15414,7 +15414,7 @@
             {
               "objID": "108fd9ea-7653-54f4-b686-618482d22e26",
               "variable": "result",
-              "value": "String.fromCodePoint(128512)"
+              "value": "String.padStart(5, 3, \"0\")"
             }
           ]
         },
@@ -15434,7 +15434,7 @@
             {
               "objID": "13937d15-e3ea-5280-8f05-67894ef35687",
               "variable": "result",
-              "value": "String.fromCodePoint(\"66\")"
+              "value": "String.padStart(\"5\", -1, \"0\")"
             }
           ]
         },
@@ -15454,7 +15454,7 @@
             {
               "objID": "45344efd-b5e2-58e7-aa41-a3a58f58f4ce",
               "variable": "result",
-              "value": "String.fromCodePoint(-1)"
+              "value": "String.padStart(\"\", 3, \"ab\")"
             }
           ]
         },
@@ -15474,7 +15474,7 @@
             {
               "objID": "53799044-1017-56b5-93dc-6309ab8049f6",
               "variable": "result",
-              "value": "String.codePointAt(\"ABC\", 1)"
+              "value": "String.padStart(\"5\", 3, \"\")"
             }
           ]
         },
@@ -15494,7 +15494,7 @@
             {
               "objID": "dab73503-9656-5d16-8739-2739c1191169",
               "variable": "result",
-              "value": "String.codePointAt(\"aµb\", 1)"
+              "value": "String.padStart(\"µ\", 3, \"0\")"
             }
           ]
         },
@@ -15514,7 +15514,7 @@
             {
               "objID": "1ca01912-3637-57d5-aa9b-85af3473f728",
               "variable": "result",
-              "value": "String.codePointAt(\"aµb\", 2)"
+              "value": "String.padStart(\"a\", 4, \"µx\")"
             }
           ]
         },
@@ -15534,7 +15534,7 @@
             {
               "objID": "1fb77c90-1735-5fa2-ac4d-db15b0cee0c7",
               "variable": "result",
-              "value": "String.codePointAt(\"😀\", 0)"
+              "value": "String.padStart(g_int_array[9], 3, \"0\")"
             }
           ]
         },
@@ -15554,7 +15554,7 @@
             {
               "objID": "3e67a1b6-207a-5a25-aa2c-f5ba086794e7",
               "variable": "result",
-              "value": "String.codePointAt(\"abc\", 5)"
+              "value": "String.split(\"a,b,c\", \",\")"
             }
           ]
         },
@@ -15574,7 +15574,7 @@
             {
               "objID": "129e24b5-e5f2-5cc6-835c-bd5d8e59f3e5",
               "variable": "result",
-              "value": "String.codePointAt(g_int_array[9], 0)"
+              "value": "String.split(\"abc\", \",\")"
             }
           ]
         },
@@ -15594,7 +15594,7 @@
             {
               "objID": "641d1b2d-85c6-5f98-a72c-aa7764b035ff",
               "variable": "result",
-              "value": "String.format(\"%d\", 42)"
+              "value": "String.split(\"a b\", 5)"
             }
           ]
         },
@@ -15614,7 +15614,7 @@
             {
               "objID": "30fc1516-c2b1-5518-b93d-11c9f45176e3",
               "variable": "result",
-              "value": "String.format(\"%5d\", 42)"
+              "value": "String.split(\"a,,b\", \",\")"
             }
           ]
         },
@@ -15634,7 +15634,7 @@
             {
               "objID": "2449aae3-7296-5371-a865-665cfa8d3a19",
               "variable": "result",
-              "value": "String.format(\"%05d\", 42)"
+              "value": "String.split(\"a-b--c\", \"--\")"
             }
           ]
         },
@@ -15654,7 +15654,7 @@
             {
               "objID": "7fbbb49a-9e37-55df-a5ab-9ae849cb2c01",
               "variable": "result",
-              "value": "String.format(\"%d\", -7)"
+              "value": "String.split(\"abc\", \"\")"
             }
           ]
         },
@@ -15674,7 +15674,7 @@
             {
               "objID": "fd91dbed-9066-5add-a185-a9c92ad8bea4",
               "variable": "result",
-              "value": "String.format(\"%x\", 255)"
+              "value": "String.split(\"\", \",\")"
             }
           ]
         },
@@ -15694,7 +15694,7 @@
             {
               "objID": "f8f9946c-0570-587d-b2d3-bf231dd59d61",
               "variable": "result",
-              "value": "String.format(\"%X\", 255)"
+              "value": "String.split(\",a,\", \",\")"
             }
           ]
         },
@@ -15714,7 +15714,7 @@
             {
               "objID": "8527bc1e-8c2d-55fb-a6ca-de5bee54cfea",
               "variable": "result",
-              "value": "String.format(\"%.2f\", 3.14159)"
+              "value": "String.split(\"aµ\", \"\")"
             }
           ]
         },
@@ -15734,7 +15734,7 @@
             {
               "objID": "c933aef1-1ec7-53fa-9970-6073511e04f4",
               "variable": "result",
-              "value": "String.format(\"%.1f\", g_double)"
+              "value": "String.split(\"\", \"\")"
             }
           ]
         },
@@ -15754,7 +15754,7 @@
             {
               "objID": "b3e48c2a-5238-536e-bf56-8821c31ae177",
               "variable": "result",
-              "value": "String.format(\"%.3f\", expr_float)"
+              "value": "String.split(g_int_array[9], \",\")"
             }
           ]
         },
@@ -15774,7 +15774,7 @@
             {
               "objID": "2fc2539e-3fd4-5622-8713-f96371afe6bf",
               "variable": "result",
-              "value": "String.format(\"%.2f\", 5)"
+              "value": "String.fromCodePoint(65)"
             }
           ]
         },
@@ -15794,7 +15794,7 @@
             {
               "objID": "0f260966-0572-59a9-87e7-e0b89902666a",
               "variable": "result",
-              "value": "String.format(\"%s\", \"abc\")"
+              "value": "String.fromCodePoint(181)"
             }
           ]
         },
@@ -15814,7 +15814,7 @@
             {
               "objID": "fb655b78-c122-59fe-abc0-6678cec3f9f1",
               "variable": "result",
-              "value": "String.format(\"\", 1)"
+              "value": "String.fromCodePoint(8364)"
             }
           ]
         },
@@ -15834,7 +15834,7 @@
             {
               "objID": "7b5fb092-b91c-544e-bc07-80e56e1ec453",
               "variable": "result",
-              "value": "String.format(\"%q\", 1)"
+              "value": "String.fromCodePoint(128512)"
             }
           ]
         },
@@ -15854,7 +15854,7 @@
             {
               "objID": "106cc0c8-8d85-568c-8f73-9db205f66a83",
               "variable": "result",
-              "value": "String.format(5, 1)"
+              "value": "String.fromCodePoint(\"66\")"
             }
           ]
         },
@@ -15874,7 +15874,7 @@
             {
               "objID": "0e90e91a-d194-59fb-8e3b-bef6759cfa7d",
               "variable": "result",
-              "value": "String.format(\"%d\", g_int_array[9])"
+              "value": "String.fromCodePoint(-1)"
             }
           ]
         },
@@ -15894,7 +15894,7 @@
             {
               "objID": "06d733eb-84c7-522b-adbb-b723f66813ec",
               "variable": "result",
-              "value": "String.format(\"%02d\", 2.0)"
+              "value": "String.fromCodePoint(1114112)"
             }
           ]
         },
@@ -15914,7 +15914,7 @@
             {
               "objID": "a2dc1470-ebcb-5d52-98a8-c4ae6339d0d8",
               "variable": "result",
-              "value": "String.format(\"%d\", Math.floor(expr_float))"
+              "value": "String.codePointAt(\"ABC\", 1)"
             }
           ]
         },
@@ -15934,7 +15934,7 @@
             {
               "objID": "616db4dc-098a-562e-afc4-3c66817bf207",
               "variable": "result",
-              "value": "String.format(\"%d\", \"42\")"
+              "value": "String.codePointAt(\"aµb\", 1)"
             }
           ]
         },
@@ -15954,7 +15954,7 @@
             {
               "objID": "fd125c70-0f73-5002-8531-bcb448c1a472",
               "variable": "result",
-              "value": "String.format(\"%ld\", expr_Mode.Neg)"
+              "value": "String.codePointAt(\"aµb\", 2)"
             }
           ]
         },
@@ -15974,7 +15974,7 @@
             {
               "objID": "b980cc99-8992-5177-9b1f-f68016a143a7",
               "variable": "result",
-              "value": "String.format(\"%s %s\", \"a\")"
+              "value": "String.codePointAt(\"😀\", 0)"
             }
           ]
         },
@@ -15994,7 +15994,7 @@
             {
               "objID": "6a82fe2f-9867-5aa9-8de9-5ffbbc8520f3",
               "variable": "result",
-              "value": "String.format(g_int_array[9], 1)"
+              "value": "String.codePointAt(\"abc\", 5)"
             }
           ]
         },
@@ -16014,7 +16014,7 @@
             {
               "objID": "08381d7b-6311-5c0b-861c-f397156cf4fa",
               "variable": "result",
-              "value": "Math.sin(0.0)"
+              "value": "String.codePointAt(g_int_array[9], 0)"
             }
           ]
         },
@@ -16034,7 +16034,7 @@
             {
               "objID": "56e7d213-b233-554a-a44e-a2e0ffec8942",
               "variable": "result",
-              "value": "Math.sin(Math.PI / 2)"
+              "value": "String.format(\"%d\", 42)"
             }
           ]
         },
@@ -16054,7 +16054,7 @@
             {
               "objID": "538b0bb2-5d44-5eba-876e-278091a4b65d",
               "variable": "result",
-              "value": "Math.cos(0.0)"
+              "value": "String.format(\"%5d\", 42)"
             }
           ]
         },
@@ -16074,7 +16074,7 @@
             {
               "objID": "8c0e9e42-2a94-5d42-b461-dc811919eb2d",
               "variable": "result",
-              "value": "Math.cos(Math.PI)"
+              "value": "String.format(\"%05d\", 42)"
             }
           ]
         },
@@ -16094,7 +16094,7 @@
             {
               "objID": "b62dd414-2397-5a37-9082-b686d14bec30",
               "variable": "result",
-              "value": "Math.sin(expr_float)"
+              "value": "String.format(\"%d\", -7)"
             }
           ]
         },
@@ -16114,7 +16114,7 @@
             {
               "objID": "a2d9df69-9405-5361-a733-e3f84743f656",
               "variable": "result",
-              "value": "Math.cos(expr_float)"
+              "value": "String.format(\"%x\", 255)"
             }
           ]
         },
@@ -16134,7 +16134,7 @@
             {
               "objID": "8142a89c-771f-5da4-ae1c-fac0d496659f",
               "variable": "result",
-              "value": "Math.log(10.0)"
+              "value": "String.format(\"%X\", 255)"
             }
           ]
         },
@@ -16154,7 +16154,7 @@
             {
               "objID": "dbd2a550-292e-5f90-8477-46e409303867",
               "variable": "result",
-              "value": "Math.log(0.0)"
+              "value": "String.format(\"%.2f\", 3.14159)"
             }
           ]
         },
@@ -16174,7 +16174,7 @@
             {
               "objID": "d117cbd1-caa1-5ae8-ba25-da70aeca8573",
               "variable": "result",
-              "value": "Math.log(-1.0)"
+              "value": "String.format(\"%.1f\", g_double)"
             }
           ]
         },
@@ -16194,7 +16194,7 @@
             {
               "objID": "812ae9b1-a111-5631-9b14-083f7b0398c8",
               "variable": "result",
-              "value": "Math.log10(1000.0)"
+              "value": "String.format(\"%.3f\", expr_float)"
             }
           ]
         },
@@ -16214,7 +16214,7 @@
             {
               "objID": "0de965d4-d93c-584c-8f5f-dbc4009cee4b",
               "variable": "result",
-              "value": "Math.log(expr_float)"
+              "value": "String.format(\"%.2f\", 5)"
             }
           ]
         },
@@ -16234,7 +16234,7 @@
             {
               "objID": "41696ba8-193f-5513-a86e-104ce11ccc1d",
               "variable": "result",
-              "value": "Math.log10(expr_float)"
+              "value": "String.format(\"%s\", \"abc\")"
             }
           ]
         },
@@ -16254,7 +16254,7 @@
             {
               "objID": "c6c4178d-ac66-54a1-a57a-60e95faef358",
               "variable": "result",
-              "value": "Math.sin(\"1\")"
+              "value": "String.format(\"\", 1)"
             }
           ]
         },
@@ -16274,7 +16274,7 @@
             {
               "objID": "92456c50-1149-58d8-b8c9-0ede1f7dffde",
               "variable": "result",
-              "value": "Math.sin(1)"
+              "value": "String.format(\"%q\", 1)"
             }
           ]
         },
@@ -16294,7 +16294,7 @@
             {
               "objID": "02de6e25-6881-5c0b-a053-3d3a41c72aae",
               "variable": "result",
-              "value": "Math.log10(100)"
+              "value": "String.format(5, 1)"
             }
           ]
         },
@@ -16314,7 +16314,7 @@
             {
               "objID": "ec227aae-76c4-5d2b-9353-da77806a5695",
               "variable": "result",
-              "value": "Math.sin(expr_nat_i64)"
+              "value": "String.format(\"%d\", g_int_array[9])"
             }
           ]
         },
@@ -16334,7 +16334,7 @@
             {
               "objID": "9f7fc9c9-eb66-52ac-81a4-a17c18817cc9",
               "variable": "result",
-              "value": "Math.log10(expr_nat_u32)"
+              "value": "String.format(\"%02d\", 2.0)"
             }
           ]
         },
@@ -16354,7 +16354,7 @@
             {
               "objID": "68b362e4-566d-519f-baea-142cebb5a885",
               "variable": "result",
-              "value": "Math.pow(2, 10)"
+              "value": "String.format(\"%d\", Math.floor(expr_float))"
             }
           ]
         },
@@ -16374,7 +16374,7 @@
             {
               "objID": "563c3553-e0c3-5018-b178-237dfeb63433",
               "variable": "result",
-              "value": "Math.pow(2.0, 0.5)"
+              "value": "String.format(\"%d\", \"42\")"
             }
           ]
         },
@@ -16394,7 +16394,7 @@
             {
               "objID": "4a37b06a-13dc-53b3-a6be-10efd89bff7a",
               "variable": "result",
-              "value": "Math.pow(expr_float, 2)"
+              "value": "String.format(\"%ld\", expr_Mode.Neg)"
             }
           ]
         },
@@ -16414,7 +16414,7 @@
             {
               "objID": "5b3b968c-3c00-5cab-96f7-71c0013c7151",
               "variable": "result",
-              "value": "Math.pow(expr_float, expr_float)"
+              "value": "String.format(\"%s %s\", \"a\")"
             }
           ]
         },
@@ -16434,7 +16434,7 @@
             {
               "objID": "3c325c5c-7a67-5a11-a74d-efc6b06b6118",
               "variable": "result",
-              "value": "Math.pow(-8.0, 1.0 / 3)"
+              "value": "String.format(g_int_array[9], 1)"
             }
           ]
         },
@@ -16454,7 +16454,7 @@
             {
               "objID": "8c5de949-77f2-5084-aa79-73a94444ae8a",
               "variable": "result",
-              "value": "Math.pow(2, g_int_array[9])"
+              "value": "Math.sin(0.0)"
             }
           ]
         },
@@ -16474,7 +16474,7 @@
             {
               "objID": "3c18143d-6ea8-5525-94ff-95ed200c3107",
               "variable": "result",
-              "value": "Math.pow(expr_nat_i64, 2)"
+              "value": "Math.sin(Math.PI / 2)"
             }
           ]
         },
@@ -16494,7 +16494,7 @@
             {
               "objID": "098dc4c1-bdf0-5022-a604-3da55abfa4c3",
               "variable": "result",
-              "value": "Math.pow(g_int_array[9], 2)"
+              "value": "Math.cos(0.0)"
             }
           ]
         },
@@ -16514,7 +16514,7 @@
             {
               "objID": "f785b7ab-938c-552e-9c79-e7dcfef975bf",
               "variable": "result",
-              "value": "Math.abs(-3)"
+              "value": "Math.cos(Math.PI)"
             }
           ]
         },
@@ -16534,7 +16534,7 @@
             {
               "objID": "0d6a6e70-0c0b-542f-b328-99955216e310",
               "variable": "result",
-              "value": "Math.abs(-2.5)"
+              "value": "Math.sin(expr_float)"
             }
           ]
         },
@@ -16554,7 +16554,7 @@
             {
               "objID": "114ce8a6-cf49-5796-abbc-b8b572a12c16",
               "variable": "result",
-              "value": "Math.abs(-expr_float)"
+              "value": "Math.cos(expr_float)"
             }
           ]
         },
@@ -16574,7 +16574,7 @@
             {
               "objID": "16fa432f-3484-509d-888c-c9ad850a40cd",
               "variable": "result",
-              "value": "Math.abs(-expr_nat_i64)"
+              "value": "Math.log(10.0)"
             }
           ]
         },
@@ -16594,7 +16594,7 @@
             {
               "objID": "650413c0-9404-5f1b-b27b-1f5c16cc639d",
               "variable": "result",
-              "value": "Math.abs(expr_nat_i8)"
+              "value": "Math.log(0.0)"
             }
           ]
         },
@@ -16614,7 +16614,7 @@
             {
               "objID": "3459e827-1ad8-59a1-a2d2-3056a7c1a912",
               "variable": "result",
-              "value": "Math.abs(\"-3\")"
+              "value": "Math.log(-1.0)"
             }
           ]
         },
@@ -16634,7 +16634,7 @@
             {
               "objID": "01d09af0-36ae-5962-ba6d-2bab86532900",
               "variable": "result",
-              "value": "Math.abs(-2147483647 - 1)"
+              "value": "Math.log10(1000.0)"
             }
           ]
         },
@@ -16654,7 +16654,7 @@
             {
               "objID": "dbb49c8f-406c-59bb-bd21-e27cfd4a62a4",
               "variable": "result",
-              "value": "Math.floor(2.7)"
+              "value": "Math.log(expr_float)"
             }
           ]
         },
@@ -16674,7 +16674,7 @@
             {
               "objID": "b8b38d19-828e-53ed-9506-05c20a9b63d8",
               "variable": "result",
-              "value": "Math.floor(-2.5)"
+              "value": "Math.log10(expr_float)"
             }
           ]
         },
@@ -16694,7 +16694,7 @@
             {
               "objID": "a1118407-fd57-57f0-8d12-1959cccfbb17",
               "variable": "result",
-              "value": "Math.ceil(2.1)"
+              "value": "Math.sin(\"1\")"
             }
           ]
         },
@@ -16714,7 +16714,7 @@
             {
               "objID": "0f5a1593-a8b5-5f30-9619-7f0e2b81e5f8",
               "variable": "result",
-              "value": "Math.ceil(-2.5)"
+              "value": "Math.sin(1)"
             }
           ]
         },
@@ -16734,7 +16734,7 @@
             {
               "objID": "e6452859-a54b-5590-b6fb-046a7e021bee",
               "variable": "result",
-              "value": "Math.floor(5)"
+              "value": "Math.log10(100)"
             }
           ]
         },
@@ -16754,7 +16754,7 @@
             {
               "objID": "aec7d873-7b57-5fcb-941b-e76e449a599e",
               "variable": "result",
-              "value": "Math.floor(expr_float)"
+              "value": "Math.sin(expr_nat_i64)"
             }
           ]
         },
@@ -16774,7 +16774,7 @@
             {
               "objID": "4d26e063-1b79-5330-b848-f6b881fa8ff0",
               "variable": "result",
-              "value": "Math.ceil(expr_float)"
+              "value": "Math.log10(expr_nat_u32)"
             }
           ]
         },
@@ -16794,7 +16794,7 @@
             {
               "objID": "7e80460c-10b3-58b4-a29f-ad831493d8cd",
               "variable": "result",
-              "value": "Math.floor(\"2.5\")"
+              "value": "Math.pow(2, 10)"
             }
           ]
         },
@@ -16814,7 +16814,7 @@
             {
               "objID": "8c4a34e1-4d7d-5629-a879-40096ca09a83",
               "variable": "result",
-              "value": "Math.floor(expr_nat_i64)"
+              "value": "Math.pow(2.0, 0.5)"
             }
           ]
         },
@@ -16834,7 +16834,7 @@
             {
               "objID": "426bb689-01c1-53be-afc0-4b556d9e8d98",
               "variable": "result",
-              "value": "Math.ceil(expr_nat_i64)"
+              "value": "Math.pow(expr_float, 2)"
             }
           ]
         },
@@ -16854,7 +16854,7 @@
             {
               "objID": "7f92b6fe-5ef7-5df4-92d2-8a2ce6e4ca68",
               "variable": "result",
-              "value": "Math.round(2.5)"
+              "value": "Math.pow(expr_float, expr_float)"
             }
           ]
         },
@@ -16874,7 +16874,7 @@
             {
               "objID": "fd9f2a1b-aea8-5bfd-934f-888db0bdcc18",
               "variable": "result",
-              "value": "Math.round(2.4)"
+              "value": "Math.pow(-8.0, 1.0 / 3)"
             }
           ]
         },
@@ -16894,7 +16894,7 @@
             {
               "objID": "cb8cb466-fac5-5aaf-b90b-ff588956c513",
               "variable": "result",
-              "value": "Math.round(2.346, 2)"
+              "value": "Math.pow(2, g_int_array[9])"
             }
           ]
         },
@@ -16914,7 +16914,7 @@
             {
               "objID": "82c54155-378e-5afe-b3e7-8e7d4ad91de9",
               "variable": "result",
-              "value": "Math.round(expr_float)"
+              "value": "Math.pow(expr_nat_i64, 2)"
             }
           ]
         },
@@ -16934,7 +16934,7 @@
             {
               "objID": "77c22db9-1b97-5be2-ad1c-d15a89ea3e0d",
               "variable": "result",
-              "value": "Math.round(5)"
+              "value": "Math.pow(g_int_array[9], 2)"
             }
           ]
         },
@@ -16954,7 +16954,7 @@
             {
               "objID": "5311313c-dca4-5e26-b902-0b51fc1dead2",
               "variable": "result",
-              "value": "Math.round(-2.5)"
+              "value": "Math.abs(-3)"
             }
           ]
         },
@@ -16974,7 +16974,7 @@
             {
               "objID": "7238dc3b-15ce-5ec7-9c64-c9aca12cbb32",
               "variable": "result",
-              "value": "Math.round(0.123456789012, 11)"
+              "value": "Math.abs(-2.5)"
             }
           ]
         },
@@ -16994,7 +16994,7 @@
             {
               "objID": "781698ff-a356-54ee-9f5d-a9fa6b71c52c",
               "variable": "result",
-              "value": "Math.round(2.5, g_int_array[9])"
+              "value": "Math.abs(-expr_float)"
             }
           ]
         },
@@ -17014,7 +17014,7 @@
             {
               "objID": "c72a4e4b-a99e-5957-b7d9-cf6a368ca151",
               "variable": "result",
-              "value": "Math.round(expr_nat_i64)"
+              "value": "Math.abs(-expr_nat_i64)"
             }
           ]
         },
@@ -17034,7 +17034,7 @@
             {
               "objID": "43d0ac72-35c6-5a6c-be69-b207ab55f2c0",
               "variable": "result",
-              "value": "Math.round(g_int_array[9], 2)"
+              "value": "Math.abs(expr_nat_i8)"
             }
           ]
         },
@@ -17054,7 +17054,7 @@
             {
               "objID": "18d7a9d8-21fb-5eb5-8f15-91a25405b965",
               "variable": "result",
-              "value": "Math.min(3, 1, 2)"
+              "value": "Math.abs(\"-3\")"
             }
           ]
         },
@@ -17074,7 +17074,7 @@
             {
               "objID": "a8bb5548-76ba-56a9-a215-5d9213d6ace2",
               "variable": "result",
-              "value": "Math.max(3, 1, 2)"
+              "value": "Math.abs(-2147483647 - 1)"
             }
           ]
         },
@@ -17094,7 +17094,7 @@
             {
               "objID": "efb54a2a-b324-5807-8fe0-377250b6950c",
               "variable": "result",
-              "value": "Math.min(1.5, 2)"
+              "value": "Math.floor(2.7)"
             }
           ]
         },
@@ -17114,7 +17114,7 @@
             {
               "objID": "16182b7f-89e5-50f9-8bac-caa21bd84e5c",
               "variable": "result",
-              "value": "Math.min(2, 1.5)"
+              "value": "Math.floor(-2.5)"
             }
           ]
         },
@@ -17134,7 +17134,7 @@
             {
               "objID": "42b1922c-db21-53d0-b920-4608a87b5859",
               "variable": "result",
-              "value": "Math.max(1, 2.5)"
+              "value": "Math.ceil(2.1)"
             }
           ]
         },
@@ -17154,7 +17154,7 @@
             {
               "objID": "607f2b9e-c73d-5e36-8a0d-570605819c08",
               "variable": "result",
-              "value": "Math.max(1, 2, 3, 4, 5, 6, 7, 8)"
+              "value": "Math.ceil(-2.5)"
             }
           ]
         },
@@ -17174,7 +17174,7 @@
             {
               "objID": "cd68d24c-0cd3-5975-a9a6-43d8a380549f",
               "variable": "result",
-              "value": "Math.max(expr_nat_u32, 1)"
+              "value": "Math.floor(5)"
             }
           ]
         },
@@ -17194,7 +17194,7 @@
             {
               "objID": "1ced84a1-f69d-5190-a7b5-9e99bdebcf33",
               "variable": "result",
-              "value": "Math.min(expr_nat_u32, 1)"
+              "value": "Math.floor(expr_float)"
             }
           ]
         },
@@ -17214,7 +17214,7 @@
             {
               "objID": "f53292cb-5120-56b3-9929-db1fe97c51df",
               "variable": "result",
-              "value": "Math.max(1, 0.0 / 0)"
+              "value": "Math.ceil(expr_float)"
             }
           ]
         },
@@ -17234,7 +17234,7 @@
             {
               "objID": "71649cbe-b41e-515b-a84d-ade6584f8342",
               "variable": "result",
-              "value": "Math.min(0.0 / 0, 1)"
+              "value": "Math.floor(\"2.5\")"
             }
           ]
         },
@@ -17254,7 +17254,7 @@
             {
               "objID": "196d0621-67b3-5dd8-bcef-82af7430c40d",
               "variable": "result",
-              "value": "Math.max(1, g_int_array[9])"
+              "value": "Math.floor(expr_nat_i64)"
             }
           ]
         },
@@ -17274,7 +17274,7 @@
             {
               "objID": "4328443b-f5c9-5d7a-8229-9915e2bca4c5",
               "variable": "result",
-              "value": "Math.max(0.0 / 0, 1)"
+              "value": "Math.ceil(expr_nat_i64)"
             }
           ]
         },
@@ -17294,7 +17294,7 @@
             {
               "objID": "4d6724bb-9d4c-5ede-a5ae-e1ac910d8f25",
               "variable": "result",
-              "value": "Math.min(1, 0.0 / 0)"
+              "value": "Math.round(2.5)"
             }
           ]
         },
@@ -17314,7 +17314,7 @@
             {
               "objID": "a71aa16b-648b-502c-bcde-5e7948b199cc",
               "variable": "result",
-              "value": "Math.min(g_int_array[5], 1) + 1"
+              "value": "Math.round(2.4)"
             }
           ]
         },
@@ -17334,7 +17334,7 @@
             {
               "objID": "f15d01a1-0cfb-519b-af81-4b763c741ae6",
               "variable": "result",
-              "value": "Date.make(2024, 3, 15, 10, 20, 30, 456)"
+              "value": "Math.round(2.346, 2)"
             }
           ]
         },
@@ -17354,7 +17354,7 @@
             {
               "objID": "94817dfd-1495-5d0e-878b-c59298613437",
               "variable": "result",
-              "value": "Date.make(1970, 1, 1, 0, 0, 0, 0)"
+              "value": "Math.round(expr_float)"
             }
           ]
         },
@@ -17374,7 +17374,7 @@
             {
               "objID": "4b6b5299-41e9-53a4-85f1-c16e446aeb8c",
               "variable": "result",
-              "value": "Date.getYear(Date.make(2024, 3, 15, 10, 20, 30, 456))"
+              "value": "Math.round(-expr_float)"
             }
           ]
         },
@@ -17394,7 +17394,7 @@
             {
               "objID": "52ab727d-3063-5709-aca2-b1acb118392a",
               "variable": "result",
-              "value": "Date.getMonth(Date.make(2024, 3, 15, 10, 20, 30, 456))"
+              "value": "Math.round(5)"
             }
           ]
         },
@@ -17414,7 +17414,7 @@
             {
               "objID": "7802a06d-f824-53f5-8714-4e734d7ac144",
               "variable": "result",
-              "value": "Date.getDay(Date.make(2024, 3, 15, 10, 20, 30, 456))"
+              "value": "Math.round(-2.5)"
             }
           ]
         },
@@ -17434,7 +17434,7 @@
             {
               "objID": "93befc7a-c6cb-51e6-84c6-2eac468d79d7",
               "variable": "result",
-              "value": "Date.getHours(Date.make(2024, 3, 15, 10, 20, 30, 456))"
+              "value": "Math.round(1.005, 2)"
             }
           ]
         },
@@ -17454,7 +17454,7 @@
             {
               "objID": "5190542b-d4ac-5cd7-8554-ce88deffb715",
               "variable": "result",
-              "value": "Date.getMinutes(Date.make(2024, 3, 15, 10, 20, 30, 456))"
+              "value": "Math.round(-1.005, 2)"
             }
           ]
         },
@@ -17474,7 +17474,7 @@
             {
               "objID": "cf896003-961b-5426-a09f-e6e1e8facd4a",
               "variable": "result",
-              "value": "Date.getSeconds(Date.make(2024, 3, 15, 10, 20, 30, 456))"
+              "value": "Math.round(0.123456789012, 11)"
             }
           ]
         },
@@ -17494,7 +17494,7 @@
             {
               "objID": "5955936d-26d7-53a4-984a-98b470b43944",
               "variable": "result",
-              "value": "Date.getMilliseconds(Date.make(2024, 3, 15, 10, 20, 30, 456))"
+              "value": "Math.round(2.5, g_int_array[9])"
             }
           ]
         },
@@ -17514,7 +17514,7 @@
             {
               "objID": "41dd03bd-021c-5234-9636-d05851466cfb",
               "variable": "result",
-              "value": "Date.getDay(Date.make(2024, 2, 29, 0, 0, 0, 0))"
+              "value": "Math.round(2.5, -1)"
             }
           ]
         },
@@ -17534,7 +17534,7 @@
             {
               "objID": "e962b970-cbd7-5172-95bb-821b98e1cd40",
               "variable": "result",
-              "value": "Date.getMonth(Date.make(2023, 2, 29, 0, 0, 0, 0))"
+              "value": "Math.round(expr_nat_i64)"
             }
           ]
         },
@@ -17554,7 +17554,7 @@
             {
               "objID": "2348d71e-78fa-57f8-822c-ecee19f9c60e",
               "variable": "result",
-              "value": "Date.getDay(Date.make(2100, 3, 1, 0, 0, 0, 0))"
+              "value": "Math.round(g_int_array[9], 2)"
             }
           ]
         },
@@ -17574,7 +17574,7 @@
             {
               "objID": "490cca0e-49c4-547c-9cc4-c484c3682ea9",
               "variable": "result",
-              "value": "Date.getSeconds(Date.make(2024, 1, 1, 0, 0, 0, 1500))"
+              "value": "Math.min(3, 1, 2)"
             }
           ]
         },
@@ -17594,7 +17594,7 @@
             {
               "objID": "164623ad-74eb-55a6-9135-8432bea08dc7",
               "variable": "result",
-              "value": "Date.toLocaleString(Date.make(2024, 3, 15, 10, 20, 30, 456))"
+              "value": "Math.max(3, 1, 2)"
             }
           ]
         },
@@ -17614,7 +17614,7 @@
             {
               "objID": "13a03bd9-333a-50e9-920b-1ad6e91da2dd",
               "variable": "result",
-              "value": "\"\" + Date.make(2024, 3, 15, 10, 20, 30, 456)"
+              "value": "Math.min(1.5, 2)"
             }
           ]
         },
@@ -17634,7 +17634,7 @@
             {
               "objID": "3388ccd4-32e0-563f-9797-31ecbfeb74ee",
               "variable": "result",
-              "value": "Date.fromString(\"2024-03-15T10:20:30.456\")"
+              "value": "Math.min(2, 1.5)"
             }
           ]
         },
@@ -17654,7 +17654,7 @@
             {
               "objID": "b686c525-0db9-59b2-8b42-e90d8850ac5b",
               "variable": "result",
-              "value": "Date.getHours(Date.fromString(\"2024-03-15T10:20:30.456Z\"))"
+              "value": "Math.max(1, 2.5)"
             }
           ]
         },
@@ -17674,7 +17674,7 @@
             {
               "objID": "b743eec7-2bd7-5388-9dba-2cc1377fab71",
               "variable": "result",
-              "value": "Date.getYear(5)"
+              "value": "Math.max(1, 2, 3, 4, 5, 6, 7, 8)"
             }
           ]
         },
@@ -17694,7 +17694,7 @@
             {
               "objID": "b3330e7c-d168-59bb-a422-fca431f2b83d",
               "variable": "result",
-              "value": "Date.toString(\"x\")"
+              "value": "Math.max(expr_nat_u32, 1)"
             }
           ]
         },
@@ -17714,7 +17714,7 @@
             {
               "objID": "6983f975-65ae-5bf0-bb3a-a1f51c75108b",
               "variable": "result",
-              "value": "Date.toString(Date.make(2024, 3, 15, 10, 20, 30, 456))"
+              "value": "Math.min(expr_nat_u32, 1)"
             }
           ]
         },
@@ -17734,7 +17734,7 @@
             {
               "objID": "27b66fc9-129a-5652-9022-84513079d6eb",
               "variable": "result",
-              "value": "Date.getYear(Date.make(2024, 13, 1, 0, 0, 0, 0))"
+              "value": "Math.max(1, 0.0 / 0)"
             }
           ]
         },
@@ -17754,7 +17754,7 @@
             {
               "objID": "0e2c9639-59f8-5f40-b1e4-27d0f95c268b",
               "variable": "result",
-              "value": "Date.getMonth(Date.make(2024, 14, 1, 0, 0, 0, 0))"
+              "value": "Math.min(0.0 / 0, 1)"
             }
           ]
         },
@@ -17774,7 +17774,7 @@
             {
               "objID": "e00d0caf-d78a-59ee-9400-f212d26a12f6",
               "variable": "result",
-              "value": "Date.getYear(Date.make(2024, 0, 1, 0, 0, 0, 0))"
+              "value": "Math.max(1, g_int_array[9])"
             }
           ]
         },
@@ -17794,7 +17794,7 @@
             {
               "objID": "8d0b9321-d8e5-51dd-8efe-208d6ded6d71",
               "variable": "result",
-              "value": "Date.getYear(Date.make(1960, 1, 1, 0, 0, 0, 0))"
+              "value": "Math.max(0.0 / 0, 1)"
             }
           ]
         },
@@ -17814,7 +17814,7 @@
             {
               "objID": "b8c182ce-a372-5a24-b6c2-11e3e33385ac",
               "variable": "result",
-              "value": "Date.getYear(Date.make(2300, 1, 1, 0, 0, 0, 0))"
+              "value": "Math.min(1, 0.0 / 0)"
             }
           ]
         },
@@ -17834,7 +17834,7 @@
             {
               "objID": "7d40886d-48cb-5c77-9433-09d9860b5ebc",
               "variable": "result",
-              "value": "Date.getMilliseconds(Date.fromString(\"2024-03-15T10:20:30.5\"))"
+              "value": "Math.max(1, 0.0 / 0, 2)"
             }
           ]
         },
@@ -17854,7 +17854,7 @@
             {
               "objID": "2e7a5ef4-553f-55a7-a6f4-6836a39d56d8",
               "variable": "result",
-              "value": "Date.make(g_int_array[9], 1, 1, 0, 0, 0, 0)"
+              "value": "Math.min(g_int_array[5], 1) + 1"
             }
           ]
         },
@@ -17874,7 +17874,7 @@
             {
               "objID": "8885beca-da8d-5443-b294-f3de647afd7a",
               "variable": "result",
-              "value": "Date.now()"
+              "value": "Date.make(2024, 3, 15, 10, 20, 30, 456)"
             }
           ]
         },
@@ -17894,7 +17894,7 @@
             {
               "objID": "a3372df3-0a8d-52d5-9f1e-8d9ca5a263a5",
               "variable": "result",
-              "value": "Date.getHours(Date.now())"
+              "value": "Date.make(1970, 1, 1, 0, 0, 0, 0)"
             }
           ]
         },
@@ -17914,7 +17914,7 @@
             {
               "objID": "a6757fff-dfc6-535d-ba3c-3f8267af0e6b",
               "variable": "result",
-              "value": "System.getTick()"
+              "value": "Date.getYear(Date.make(2024, 3, 15, 10, 20, 30, 456))"
             }
           ]
         },
@@ -17934,7 +17934,7 @@
             {
               "objID": "61647bf7-9bd7-5c20-a9bf-11d256447d29",
               "variable": "result",
-              "value": "System.getTick() / 1000"
+              "value": "Date.getMonth(Date.make(2024, 3, 15, 10, 20, 30, 456))"
             }
           ]
         },
@@ -17954,7 +17954,7 @@
             {
               "objID": "ea3c0cd0-a567-58db-a78e-3f67f88e0251",
               "variable": "result",
-              "value": "Flow.getBitmapIndex(\"expr_dot\")"
+              "value": "Date.getDay(Date.make(2024, 3, 15, 10, 20, 30, 456))"
             }
           ]
         },
@@ -17974,7 +17974,7 @@
             {
               "objID": "90e3b194-a4ac-52b8-b1b1-ae2d28f1e547",
               "variable": "result",
-              "value": "Flow.index(0)"
+              "value": "Date.getHours(Date.make(2024, 3, 15, 10, 20, 30, 456))"
             }
           ]
         },
@@ -17994,7 +17994,7 @@
             {
               "objID": "293357d8-ba11-5606-a373-706a04954b02",
               "variable": "result",
-              "value": "Flow.index(1)"
+              "value": "Date.getMinutes(Date.make(2024, 3, 15, 10, 20, 30, 456))"
             }
           ]
         },
@@ -18014,7 +18014,7 @@
             {
               "objID": "bcffc314-488e-54f9-a156-d8bbc43f722d",
               "variable": "result",
-              "value": "Flow.index(5)"
+              "value": "Date.getSeconds(Date.make(2024, 3, 15, 10, 20, 30, 456))"
             }
           ]
         },
@@ -18034,7 +18034,7 @@
             {
               "objID": "b03af2b8-a273-5d15-9707-6fd0210b2fb6",
               "variable": "result",
-              "value": "$index"
+              "value": "Date.getMilliseconds(Date.make(2024, 3, 15, 10, 20, 30, 456))"
             }
           ]
         },
@@ -18054,7 +18054,7 @@
             {
               "objID": "e807bfc8-fdfa-5031-89c5-f2c68a909acc",
               "variable": "result",
-              "value": "Flow.isPageActive()"
+              "value": "Date.getDay(Date.make(2024, 2, 29, 0, 0, 0, 0))"
             }
           ]
         },
@@ -18074,7 +18074,7 @@
             {
               "objID": "b47befc4-7fd5-5bb4-a5cd-f40ff8b87955",
               "variable": "result",
-              "value": "Flow.pageTimelinePosition()"
+              "value": "Date.getMonth(Date.make(2023, 2, 29, 0, 0, 0, 0))"
             }
           ]
         },
@@ -18094,7 +18094,7 @@
             {
               "objID": "217636ef-cf6c-5505-ace2-d9f07a169eef",
               "variable": "result",
-              "value": "Flow.makeArrayValue(\"array:integer\", 3)"
+              "value": "Date.getDay(Date.make(2100, 3, 1, 0, 0, 0, 0))"
             }
           ]
         },
@@ -18114,7 +18114,7 @@
             {
               "objID": "bc6908b1-2b2e-5103-9191-bf3e78031a06",
               "variable": "result",
-              "value": "Flow.makeArrayValue(\"array:integer\", 0)"
+              "value": "Date.getSeconds(Date.make(2024, 1, 1, 0, 0, 0, 1500))"
             }
           ]
         },
@@ -18134,7 +18134,7 @@
             {
               "objID": "81a82cb3-020d-558d-a240-5b38a404ab2b",
               "variable": "result",
-              "value": "Flow.makeArrayValue(\"array:integer\", -1)"
+              "value": "Date.toLocaleString(Date.make(2024, 3, 15, 10, 20, 30, 456))"
             }
           ]
         },
@@ -18154,7 +18154,7 @@
             {
               "objID": "0c9bce97-956a-58b1-88f2-d931921c7710",
               "variable": "result",
-              "value": "Flow.languages()"
+              "value": "\"\" + Date.make(2024, 3, 15, 10, 20, 30, 456)"
             }
           ]
         },
@@ -18174,7 +18174,7 @@
             {
               "objID": "a484b1a9-d428-5bbb-bd6f-ac3e8bbebefd",
               "variable": "result",
-              "value": "Flow.themes()"
+              "value": "Date.fromString(\"2024-03-15T10:20:30.456\")"
             }
           ]
         },
@@ -18194,7 +18194,7 @@
             {
               "objID": "4e8783ec-b81d-5f18-9f4c-c81af9af414d",
               "variable": "result",
-              "value": "Flow.translate(\"expr_hello\")"
+              "value": "Date.getHours(Date.fromString(\"2024-03-15T10:20:30.456Z\"))"
             }
           ]
         },
@@ -18214,7 +18214,7 @@
             {
               "objID": "7368cc11-2778-5fb8-aeaf-da7ba3b2663c",
               "variable": "result",
-              "value": "T\"expr_bye\""
+              "value": "Date.getYear(5)"
             }
           ]
         },
@@ -18234,7 +18234,7 @@
             {
               "objID": "a972baf6-b80f-5b36-ad3a-5d88d94691ad",
               "variable": "result",
-              "value": "Flow.parseInteger(\"42\")"
+              "value": "Date.toString(\"x\")"
             }
           ]
         },
@@ -18254,7 +18254,7 @@
             {
               "objID": "ad56aa32-6fba-5f19-801a-80bd6b32a86d",
               "variable": "result",
-              "value": "Flow.parseInteger(\"-17\")"
+              "value": "Date.toString(Date.make(2024, 3, 15, 10, 20, 30, 456))"
             }
           ]
         },
@@ -18274,7 +18274,7 @@
             {
               "objID": "9511b66c-d216-5310-9ca4-579f5b6884d3",
               "variable": "result",
-              "value": "Flow.parseInteger(\" 42 \")"
+              "value": "Date.getYear(Date.make(2024, 13, 1, 0, 0, 0, 0))"
             }
           ]
         },
@@ -18294,7 +18294,7 @@
             {
               "objID": "c03b9f6f-9f9a-5f12-b985-05a270b7ae72",
               "variable": "result",
-              "value": "Flow.parseInteger(3.7)"
+              "value": "Date.getMonth(Date.make(2024, 14, 1, 0, 0, 0, 0))"
             }
           ]
         },
@@ -18314,7 +18314,7 @@
             {
               "objID": "2f6371a0-39ad-5a83-ab59-e480983de767",
               "variable": "result",
-              "value": "Flow.parseInteger(\"abc\")"
+              "value": "Date.getYear(Date.make(2024, 0, 1, 0, 0, 0, 0))"
             }
           ]
         },
@@ -18334,7 +18334,7 @@
             {
               "objID": "85852d0f-90da-5f77-9b9e-6798c76239ed",
               "variable": "result",
-              "value": "Flow.parseInteger(\"42abc\")"
+              "value": "Date.getYear(Date.make(1960, 1, 1, 0, 0, 0, 0))"
             }
           ]
         },
@@ -18354,7 +18354,7 @@
             {
               "objID": "8a0b7f72-1091-5f17-a34b-4ef2c56744fb",
               "variable": "result",
-              "value": "Flow.parseInteger(\"\")"
+              "value": "Date.getYear(Date.make(2300, 1, 1, 0, 0, 0, 0))"
             }
           ]
         },
@@ -18374,7 +18374,7 @@
             {
               "objID": "d1ec37e4-d536-57a3-9bd1-74cd8c4a0e4d",
               "variable": "result",
-              "value": "Flow.parseInteger(\"3000000000\")"
+              "value": "Date.getMilliseconds(Date.fromString(\"2024-03-15T10:20:30.5\"))"
             }
           ]
         },
@@ -18394,7 +18394,7 @@
             {
               "objID": "7d5c70ce-5049-5285-90c6-589cd835d1c2",
               "variable": "result",
-              "value": "Flow.parseFloat(\"2.5\")"
+              "value": "Date.make(g_int_array[9], 1, 1, 0, 0, 0, 0)"
             }
           ]
         },
@@ -18414,7 +18414,7 @@
             {
               "objID": "dff9d50b-b4d1-57a9-9a24-0951a9ad0644",
               "variable": "result",
-              "value": "Flow.parseFloat(\"1e3\")"
+              "value": "Date.now()"
             }
           ]
         },
@@ -18434,7 +18434,7 @@
             {
               "objID": "5ef1703e-b7e2-5bbc-9054-d26489e7a8b8",
               "variable": "result",
-              "value": "Flow.parseFloat(\"x\")"
+              "value": "Date.getHours(Date.now())"
             }
           ]
         },
@@ -18454,7 +18454,7 @@
             {
               "objID": "5a871ae2-b134-569e-ab49-e290f2914a2d",
               "variable": "result",
-              "value": "Flow.parseDouble(\"0.1\")"
+              "value": "System.getTick()"
             }
           ]
         },
@@ -18474,7 +18474,7 @@
             {
               "objID": "c02d4450-7400-5839-8ad9-2fba09c8bf9c",
               "variable": "result",
-              "value": "Flow.parseDouble(\" -1.5e-3 \")"
+              "value": "System.getTick() / 1000"
             }
           ]
         },
@@ -18494,7 +18494,7 @@
             {
               "objID": "03d3b014-c28b-508e-86fd-aa0a02fb835f",
               "variable": "result",
-              "value": "Flow.parseDouble(\"\")"
+              "value": "Flow.getBitmapIndex(\"expr_dot\")"
             }
           ]
         },
@@ -18514,7 +18514,7 @@
             {
               "objID": "f13077e6-2dd2-5245-815b-00defb1d7d70",
               "variable": "result",
-              "value": "Flow.toInteger(2.9)"
+              "value": "Flow.index(0)"
             }
           ]
         },
@@ -18534,7 +18534,7 @@
             {
               "objID": "5ddc7ffc-4d4f-5e6e-850f-a9c27c51041f",
               "variable": "result",
-              "value": "Flow.toInteger(-2.9)"
+              "value": "Flow.index(1)"
             }
           ]
         },
@@ -18554,7 +18554,7 @@
             {
               "objID": "34d7841d-78b0-55ea-baf5-f9a8be41455c",
               "variable": "result",
-              "value": "Flow.toInteger(\"12\")"
+              "value": "Flow.index(5)"
             }
           ]
         },
@@ -18574,7 +18574,7 @@
             {
               "objID": "7d3d9a81-c8c9-5e81-a065-5791cd680ed9",
               "variable": "result",
-              "value": "Flow.toInteger(true)"
+              "value": "$index"
             }
           ]
         },
@@ -18594,7 +18594,7 @@
             {
               "objID": "cf5c4de4-08e1-5faa-8916-c7d8629a0d65",
               "variable": "result",
-              "value": "Flow.toInteger(expr_nat_i64)"
+              "value": "Flow.isPageActive()"
             }
           ]
         },
@@ -18614,7 +18614,7 @@
             {
               "objID": "c45c27e2-44ae-5972-b318-040e78005814",
               "variable": "result",
-              "value": "Flow.getBitmapIndex(\"nope\")"
+              "value": "Flow.pageTimelinePosition()"
             }
           ]
         },
@@ -18634,7 +18634,7 @@
             {
               "objID": "1f7ee9f8-928e-54f0-9c35-2fe6c14c8e14",
               "variable": "result",
-              "value": "Array.length(Crypto.sha256(\"abc\"))"
+              "value": "Flow.makeArrayValue(\"array:integer\", 3)"
             }
           ]
         },
@@ -18654,7 +18654,7 @@
             {
               "objID": "d297dd99-a0a3-5160-a112-6009e4a2438d",
               "variable": "result",
-              "value": "Crypto.sha256(Blob.allocate(1))[0]"
+              "value": "Flow.makeArrayValue(\"array:integer\", 0)"
             }
           ]
         },
@@ -18674,7 +18674,7 @@
             {
               "objID": "3bf95ce7-9301-5990-95c4-f68f3f4ca776",
               "variable": "result",
-              "value": "Crypto.sha256(\"\")[0]"
+              "value": "Flow.makeArrayValue(\"array:integer\", -1)"
             }
           ]
         },
@@ -18694,7 +18694,7 @@
             {
               "objID": "8f4c5e14-4920-5f03-ac58-faf97b68ea74",
               "variable": "result",
-              "value": "Crypto.sha256(5)"
+              "value": "Flow.languages()"
             }
           ]
         },
@@ -18713,6 +18713,546 @@
             },
             {
               "objID": "17e64ed2-5ea1-5c20-9076-dfe48aeffd1a",
+              "variable": "result",
+              "value": "Flow.themes()"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "d7e7e203-6bd6-5fc7-8b39-71b40967b93d",
+          "left": 200,
+          "top": 45760,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "fe82059f-3b6a-517a-b4c5-1650f2336982",
+              "variable": "label",
+              "value": "\"case:572\""
+            },
+            {
+              "objID": "b5b82b13-e6ce-5d29-af19-61e44f8f739a",
+              "variable": "result",
+              "value": "Flow.translate(\"expr_hello\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "2c6b5619-d888-53cf-8eeb-2ee602fdf01c",
+          "left": 200,
+          "top": 45840,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "4ec5a244-5594-587c-a552-d742b3663742",
+              "variable": "label",
+              "value": "\"case:573\""
+            },
+            {
+              "objID": "d5e3390c-1d55-55bb-8908-65270219e45e",
+              "variable": "result",
+              "value": "T\"expr_bye\""
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "cbf0f7de-c854-5784-8d2a-240a09b6a5ee",
+          "left": 200,
+          "top": 45920,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "90b5b8ab-eec4-5371-b589-70446353a2a3",
+              "variable": "label",
+              "value": "\"case:574\""
+            },
+            {
+              "objID": "e6fd528f-fd0a-5030-b56b-e4ec1e99e36a",
+              "variable": "result",
+              "value": "Flow.parseInteger(\"42\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "f300bd96-eca8-555c-8e39-409427283bc1",
+          "left": 200,
+          "top": 46000,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "c8abfe79-f470-5ae1-8dbd-5ace5d7106bd",
+              "variable": "label",
+              "value": "\"case:575\""
+            },
+            {
+              "objID": "8d90af46-f6ed-5a10-97ca-16eec90724a4",
+              "variable": "result",
+              "value": "Flow.parseInteger(\"-17\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "f7b7bf99-d539-5337-8272-9a9fbddd0c2e",
+          "left": 200,
+          "top": 46080,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "a2315723-cfde-538a-bbf3-12df781adeef",
+              "variable": "label",
+              "value": "\"case:576\""
+            },
+            {
+              "objID": "9cf94dc5-2cd2-5c63-90b9-d03932229501",
+              "variable": "result",
+              "value": "Flow.parseInteger(\" 42 \")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "4654f3bb-07d7-5f61-a2fd-625a75f0080c",
+          "left": 200,
+          "top": 46160,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "cf71c897-a127-5919-8954-c41e8170e7ab",
+              "variable": "label",
+              "value": "\"case:577\""
+            },
+            {
+              "objID": "7fdc3774-5e9a-535c-af5b-f0fd52063525",
+              "variable": "result",
+              "value": "Flow.parseInteger(3.7)"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "bda06090-22fe-5777-9834-169015b80482",
+          "left": 200,
+          "top": 46240,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "717c39b4-2460-51fe-b6f3-7a270e4b3b7c",
+              "variable": "label",
+              "value": "\"case:578\""
+            },
+            {
+              "objID": "0ff347ff-630e-509d-a8f7-b3dd14f1f94a",
+              "variable": "result",
+              "value": "Flow.parseInteger(\"abc\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "985d5d12-1217-5160-8c33-3f8a7c2408e5",
+          "left": 200,
+          "top": 46320,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "4ca09793-ecc4-5ef5-9a03-1a11f41de154",
+              "variable": "label",
+              "value": "\"case:579\""
+            },
+            {
+              "objID": "ba2f923b-0949-558f-9513-2b3d876ec51d",
+              "variable": "result",
+              "value": "Flow.parseInteger(\"42abc\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "94f8cf65-5b09-5d24-8ab8-6b4e4b4a9862",
+          "left": 200,
+          "top": 46400,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "5ddc0513-a2b4-5c4d-a969-03a952b98e20",
+              "variable": "label",
+              "value": "\"case:580\""
+            },
+            {
+              "objID": "68dfe138-8db9-5945-accd-59739bb01c46",
+              "variable": "result",
+              "value": "Flow.parseInteger(\"\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "0c078bc7-3647-5140-ab09-112e17d2d1b5",
+          "left": 200,
+          "top": 46480,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "199620f9-44fe-5540-ad5f-af20a6892545",
+              "variable": "label",
+              "value": "\"case:581\""
+            },
+            {
+              "objID": "8c4045e2-3068-589e-bd94-78fcea540070",
+              "variable": "result",
+              "value": "Flow.parseInteger(\"3000000000\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "9dbdf886-7af5-5ef8-9d81-6ea2b0927fa0",
+          "left": 200,
+          "top": 46560,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "823e0cbf-da3a-5a51-aeef-525a4b15099b",
+              "variable": "label",
+              "value": "\"case:582\""
+            },
+            {
+              "objID": "e032b79b-7b5f-5711-a4d9-cd1094d1ebe4",
+              "variable": "result",
+              "value": "Flow.parseFloat(\"2.5\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "33ac9a8c-f0cc-5162-bde9-664b377b6644",
+          "left": 200,
+          "top": 46640,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "8f16c604-1d8f-5c01-973a-be16bbc9405d",
+              "variable": "label",
+              "value": "\"case:583\""
+            },
+            {
+              "objID": "571a570a-bf09-5421-8a5c-731f30666f6d",
+              "variable": "result",
+              "value": "Flow.parseFloat(\"1e3\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "96f788a0-ba95-54ed-8404-1715260b80f8",
+          "left": 200,
+          "top": 46720,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "7752c7e4-97fa-5739-bb5c-d343a18bf4a2",
+              "variable": "label",
+              "value": "\"case:584\""
+            },
+            {
+              "objID": "f6f7e5b4-08e9-5598-bedb-64be5115aa4e",
+              "variable": "result",
+              "value": "Flow.parseFloat(\"x\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "b51ae053-ca2c-52ad-8f0f-679360cda554",
+          "left": 200,
+          "top": 46800,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "918ffe97-114f-5be1-bffc-d9dae331e583",
+              "variable": "label",
+              "value": "\"case:585\""
+            },
+            {
+              "objID": "c0830974-9927-563b-aa1a-f88140d5ff52",
+              "variable": "result",
+              "value": "Flow.parseDouble(\"0.1\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "df548759-162c-550f-9752-55bf2f4e00a9",
+          "left": 200,
+          "top": 46880,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "a6a4779a-00e8-5d10-83a5-957d72a0aa7d",
+              "variable": "label",
+              "value": "\"case:586\""
+            },
+            {
+              "objID": "8d5999d5-2517-516f-85ee-df4a633ca5e6",
+              "variable": "result",
+              "value": "Flow.parseDouble(\" -1.5e-3 \")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "8c167bcf-db6e-5358-a576-4baf15685e9b",
+          "left": 200,
+          "top": 46960,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "191aafe5-8759-5185-898f-cd2abbbcacc2",
+              "variable": "label",
+              "value": "\"case:587\""
+            },
+            {
+              "objID": "d7a1b0fd-f5fb-50ad-a961-17b0f2dcf238",
+              "variable": "result",
+              "value": "Flow.parseDouble(\"\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "468e0da9-d0a1-5e71-919f-ce3c38df1c78",
+          "left": 200,
+          "top": 47040,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "31f836e4-1bd4-5d92-9120-7e6911e5debd",
+              "variable": "label",
+              "value": "\"case:588\""
+            },
+            {
+              "objID": "a9769b31-dd12-58fe-8772-f09300b1c89e",
+              "variable": "result",
+              "value": "Flow.toInteger(2.9)"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "f4070ae7-99f7-5f58-b3e9-2209e11627c6",
+          "left": 200,
+          "top": 47120,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "826797f1-3b92-5272-a9ab-e19c44085c5a",
+              "variable": "label",
+              "value": "\"case:589\""
+            },
+            {
+              "objID": "4f331b2a-8dbf-5618-a06e-106647a40dd7",
+              "variable": "result",
+              "value": "Flow.toInteger(-2.9)"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "2c8ee3c0-ac8c-55fd-bc44-f7165ae4b2cd",
+          "left": 200,
+          "top": 47200,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "7ef1e317-0d4d-59d0-a655-5f7c84967f13",
+              "variable": "label",
+              "value": "\"case:590\""
+            },
+            {
+              "objID": "bc0de2ae-ad50-5bdb-9ac0-01c07e0a844c",
+              "variable": "result",
+              "value": "Flow.toInteger(\"12\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "2a9a8f8b-3ba7-55df-b2f1-86839562c1aa",
+          "left": 200,
+          "top": 47280,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "446c3423-d9a2-51b8-b93d-ca6aaaeb02bf",
+              "variable": "label",
+              "value": "\"case:591\""
+            },
+            {
+              "objID": "bbe0013a-f0d0-5f40-96a1-8017fc115999",
+              "variable": "result",
+              "value": "Flow.toInteger(true)"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "fd2ff560-7ccb-5c02-80e6-12a603d4b110",
+          "left": 200,
+          "top": 47360,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "29816cd8-1598-5b6a-b3ec-50bbae514565",
+              "variable": "label",
+              "value": "\"case:592\""
+            },
+            {
+              "objID": "d1df2124-4d52-543d-897d-8f91b782c6b2",
+              "variable": "result",
+              "value": "Flow.toInteger(expr_nat_i64)"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "09535fc4-172b-506c-ba2f-8fef25db21d9",
+          "left": 200,
+          "top": 47440,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "e2a8969e-ab45-53a6-bd13-69617045ff74",
+              "variable": "label",
+              "value": "\"case:593\""
+            },
+            {
+              "objID": "6a720997-7492-5756-8bca-2b5c3dd7b877",
+              "variable": "result",
+              "value": "Flow.getBitmapIndex(\"nope\")"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "246a9ec5-d694-5d4e-9940-a953c2791307",
+          "left": 200,
+          "top": 47520,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "d0c51e60-eed3-5b11-a131-32519f6849c4",
+              "variable": "label",
+              "value": "\"case:594\""
+            },
+            {
+              "objID": "772b1b66-3d9a-5e1a-b96a-bee4fa89da06",
+              "variable": "result",
+              "value": "Array.length(Crypto.sha256(\"abc\"))"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "cc4fc92e-2096-5b9f-87dd-39532ef6f1b1",
+          "left": 200,
+          "top": 47600,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "a98802b0-157f-5e92-a028-78b448fa0eec",
+              "variable": "label",
+              "value": "\"case:595\""
+            },
+            {
+              "objID": "cc57d429-f486-59c2-a78c-639a352ce183",
+              "variable": "result",
+              "value": "Crypto.sha256(Blob.allocate(1))[0]"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "0b9a3a6a-5de9-51eb-b67c-c653b8582771",
+          "left": 200,
+          "top": 47680,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "79a4d8bb-1d48-5a1f-9e76-18c1ffc35de0",
+              "variable": "label",
+              "value": "\"case:596\""
+            },
+            {
+              "objID": "e905908d-ca28-5fa1-9cb1-2b093337203c",
+              "variable": "result",
+              "value": "Crypto.sha256(\"\")[0]"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "f0a083b6-36c3-544a-9a07-94c2a986e944",
+          "left": 200,
+          "top": 47760,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "e355b4b5-e5ce-5ce3-94ea-4816a35a860f",
+              "variable": "label",
+              "value": "\"case:597\""
+            },
+            {
+              "objID": "e6b88163-7f38-55be-95a5-3d88c5e5d1b6",
+              "variable": "result",
+              "value": "Crypto.sha256(5)"
+            }
+          ]
+        },
+        {
+          "type": "SetVariableActionComponent",
+          "objID": "1885ca15-0425-5920-b0a1-d95841558536",
+          "left": 200,
+          "top": 47840,
+          "width": 400,
+          "height": 70,
+          "entries": [
+            {
+              "objID": "9c48235c-1224-55d3-bd05-601120a07b9e",
+              "variable": "label",
+              "value": "\"case:598\""
+            },
+            {
+              "objID": "79b635b7-7788-5998-8dd8-edbeb8db700b",
               "variable": "result",
               "value": "Array.length(Blob.allocate(10))"
             }
@@ -22722,6 +23262,195 @@
           "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
           "output": "@seqout",
           "target": "9088e6b2-09c9-53ac-8f21-f44b5ab3e017",
+          "input": "@seqin"
+        },
+        {
+          "objID": "db7f0c11-2a55-5137-b3bf-168cf9884748",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "d7e7e203-6bd6-5fc7-8b39-71b40967b93d",
+          "input": "@seqin"
+        },
+        {
+          "objID": "742cdc90-0331-5232-8a9f-219415111276",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "2c6b5619-d888-53cf-8eeb-2ee602fdf01c",
+          "input": "@seqin"
+        },
+        {
+          "objID": "e85f759e-706e-546b-a02d-6cf0208935c8",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "cbf0f7de-c854-5784-8d2a-240a09b6a5ee",
+          "input": "@seqin"
+        },
+        {
+          "objID": "b4486b3f-4bb5-5c15-a256-21cc6750cfbb",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "f300bd96-eca8-555c-8e39-409427283bc1",
+          "input": "@seqin"
+        },
+        {
+          "objID": "c954a2f0-8ed6-5ffa-a5ce-f09777d87430",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "f7b7bf99-d539-5337-8272-9a9fbddd0c2e",
+          "input": "@seqin"
+        },
+        {
+          "objID": "37642609-ffbc-5399-b259-579aba301dec",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "4654f3bb-07d7-5f61-a2fd-625a75f0080c",
+          "input": "@seqin"
+        },
+        {
+          "objID": "80f60238-b2da-585c-9006-0d9bb8d02bc3",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "bda06090-22fe-5777-9834-169015b80482",
+          "input": "@seqin"
+        },
+        {
+          "objID": "8e791c96-5686-59c4-89b1-2af82cfcb294",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "985d5d12-1217-5160-8c33-3f8a7c2408e5",
+          "input": "@seqin"
+        },
+        {
+          "objID": "31adc660-97ac-554d-854e-a13979af52cf",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "94f8cf65-5b09-5d24-8ab8-6b4e4b4a9862",
+          "input": "@seqin"
+        },
+        {
+          "objID": "dcd28b63-ffa4-55a2-b77d-446dfbc5351f",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "0c078bc7-3647-5140-ab09-112e17d2d1b5",
+          "input": "@seqin"
+        },
+        {
+          "objID": "cac0a4a4-ddde-5b49-acd5-592da9a9ec12",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "9dbdf886-7af5-5ef8-9d81-6ea2b0927fa0",
+          "input": "@seqin"
+        },
+        {
+          "objID": "e857a6ab-03a7-5017-bb3c-265d2aa887fa",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "33ac9a8c-f0cc-5162-bde9-664b377b6644",
+          "input": "@seqin"
+        },
+        {
+          "objID": "94612301-a2c9-5eea-997e-6d3dc31d2785",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "96f788a0-ba95-54ed-8404-1715260b80f8",
+          "input": "@seqin"
+        },
+        {
+          "objID": "5f71922b-fd1f-5356-8956-d00dc1081f07",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "b51ae053-ca2c-52ad-8f0f-679360cda554",
+          "input": "@seqin"
+        },
+        {
+          "objID": "3195af12-46ae-5b4e-abc4-fcd3b7d49870",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "df548759-162c-550f-9752-55bf2f4e00a9",
+          "input": "@seqin"
+        },
+        {
+          "objID": "99b6a68d-59c7-54c9-bc3f-358fbb114ca6",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "8c167bcf-db6e-5358-a576-4baf15685e9b",
+          "input": "@seqin"
+        },
+        {
+          "objID": "9b9a04c0-a9a4-57bd-8687-b9e9b1f399be",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "468e0da9-d0a1-5e71-919f-ce3c38df1c78",
+          "input": "@seqin"
+        },
+        {
+          "objID": "d6eb7504-ac35-5080-bee7-2a2403ab6bb8",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "f4070ae7-99f7-5f58-b3e9-2209e11627c6",
+          "input": "@seqin"
+        },
+        {
+          "objID": "e6c54ee5-0a08-5292-9c5b-a312ca5e6b95",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "2c8ee3c0-ac8c-55fd-bc44-f7165ae4b2cd",
+          "input": "@seqin"
+        },
+        {
+          "objID": "2adad1ef-f67b-5651-886b-6716ebdb908b",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "2a9a8f8b-3ba7-55df-b2f1-86839562c1aa",
+          "input": "@seqin"
+        },
+        {
+          "objID": "9452fcdf-4da5-55d0-9761-27ab9e69711c",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "fd2ff560-7ccb-5c02-80e6-12a603d4b110",
+          "input": "@seqin"
+        },
+        {
+          "objID": "d2ec1ee8-e22c-5042-bc77-75cae6fc6679",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "09535fc4-172b-506c-ba2f-8fef25db21d9",
+          "input": "@seqin"
+        },
+        {
+          "objID": "1ca89201-b91b-5665-9ec1-76b057bdd853",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "246a9ec5-d694-5d4e-9940-a953c2791307",
+          "input": "@seqin"
+        },
+        {
+          "objID": "9cc41f34-b1d9-5209-8d50-fcf8c3fe5ea6",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "cc4fc92e-2096-5b9f-87dd-39532ef6f1b1",
+          "input": "@seqin"
+        },
+        {
+          "objID": "248509d2-6323-5443-9399-673d1b02590f",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "0b9a3a6a-5de9-51eb-b67c-c653b8582771",
+          "input": "@seqin"
+        },
+        {
+          "objID": "f0f340aa-86f6-5c7c-9ddc-708807876b91",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "f0a083b6-36c3-544a-9a07-94c2a986e944",
+          "input": "@seqin"
+        },
+        {
+          "objID": "ffd277e8-9de9-55c0-82b0-1b1a94a5f4b9",
+          "source": "f2a36b11-327b-5f37-abb7-dae76c58fcd3",
+          "output": "@seqout",
+          "target": "1885ca15-0425-5920-b0a1-d95841558536",
           "input": "@seqin"
         }
       ],

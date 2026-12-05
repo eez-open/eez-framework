@@ -64,27 +64,112 @@ static bool g_isStopped = true;
 // some flow states, at any level of the tree, are marked with deleteOnNextTick
 static bool g_hasFlowStatesToDelete = false;
 
+// The external assets whose flows run: start(assets) adds them, the end of
+// their stop removes them. The flows change the global variables in the
+// assets memory, the end of the stop puts their initial values back (the
+// values the flows assigned are released before the assets can be freed).
+struct StartedAssets {
+    Assets *assets;
+    // stop(assets) was called: their flow states are freed at the end of the
+    // next tick, then the stop ends
+    bool stopping;
+    InitialValues *initialValues;
+    StartedAssets *next;
+};
+
+static StartedAssets *g_firstStartedAssets;
+
 static void doStop();
 static void freeFlowStatesToDelete(FlowState *parentFlowState);
+static void endStops();
 
 ////////////////////////////////////////////////////////////////////////////////
 
+static StartedAssets *findStartedAssets(Assets *assets) {
+    for (auto startedAssets = g_firstStartedAssets; startedAssets; startedAssets = startedAssets->next) {
+        if (startedAssets->assets == assets) {
+            return startedAssets;
+        }
+    }
+    return nullptr;
+}
+
+// the flows of the assets run (not stopped, not stopping)
+static bool isStarted(Assets *assets) {
+    if (isFlowStopped() || g_isStopping) {
+        return false;
+    }
+    if (!assets->external) {
+        return true;
+    }
+    auto startedAssets = findStartedAssets(assets);
+    return startedAssets && !startedAssets->stopping;
+}
+
+// the global variables get their initial values back, the assets are not
+// started any more
+static void endStop(StartedAssets *startedAssets) {
+    restoreInitialValues(startedAssets->initialValues);
+    free(startedAssets->initialValues);
+
+    StartedAssets **link = &g_firstStartedAssets;
+    while (*link != startedAssets) {
+        link = &(*link)->next;
+    }
+    *link = startedAssets->next;
+    free(startedAssets);
+}
+
+// ends the stops of the external assets whose flow states were freed
+static void endStops() {
+    for (auto startedAssets = g_firstStartedAssets; startedAssets; ) {
+        auto next = startedAssets->next;
+        if (startedAssets->stopping) {
+            endStop(startedAssets);
+        }
+        startedAssets = next;
+    }
+}
+
+// A start of external assets that run changes nothing. Their global variables
+// have the initial values: the values at the first start, put back at the end
+// of a stop (or at a restart before the stop ends).
 unsigned start(Assets *assets) {
 	auto flowDefinition = static_cast<FlowDefinition *>(assets->flowDefinition);
 	if (!flowDefinition || flowDefinition->flows.count == 0) {
 		return 0;
 	}
 
-    // only the main assets start the engine: starting external assets doesn't
-    // cancel a stop, and while the engine is stopped their flows don't run
-    if (!assets->external) {
+    if (assets->external) {
+        auto startedAssets = findStartedAssets(assets);
+        if (startedAssets) {
+            if (startedAssets->stopping) {
+                // a restart before the stop ended: the flow states of the
+                // stop are freed in the next tick (they are marked stopped),
+                // new ones are created
+                restoreInitialValues(startedAssets->initialValues);
+                startedAssets->stopping = false;
+            }
+        } else {
+            startedAssets = (StartedAssets *)alloc(sizeof(StartedAssets), 0x2f6b81d4);
+            if (!startedAssets) {
+                return 0;
+            }
+            startedAssets->assets = assets;
+            startedAssets->stopping = false;
+            startedAssets->initialValues = saveInitialValues(assets);
+            startedAssets->next = g_firstStartedAssets;
+            g_firstStartedAssets = startedAssets;
+        }
+    } else {
+        // only the main assets start the engine: starting external assets
+        // doesn't cancel a stop, and while the engine is stopped their flows
+        // don't run
         g_isStopped = false;
         g_isStopping = false;
-    }
 
-    initGlobalVariables(assets);
+        initGlobalVariables(assets);
 
-    if (!assets->external) {
 	    queueReset();
         watchListReset();
     }
@@ -171,6 +256,8 @@ void tick() {
         g_hasFlowStatesToDelete = false;
         freeFlowStatesToDelete(nullptr);
     }
+
+    endStops();
 }
 
 // Frees the flow states marked with deleteOnNextTick among the children of the
@@ -192,17 +279,32 @@ static void freeFlowStatesToDelete(FlowState *parentFlowState) {
     }
 }
 
-// Marks the flow states of the assets with deleteOnNextTick, at any level of the
-// tree (e.g. an external layout in a main page, also the layouts a user widget
-// keeps for later).
-static void markFlowStatesToDelete(FlowState *firstFlowState, Assets *assets) {
+// The flow state and its children execute nothing more and are freed at the
+// end of the next tick.
+static void markFlowStateStopped(FlowState *flowState) {
+    flowState->error = true;
+    flowState->stopped = true;
+    flowState->deleteOnNextTick = true;
+    for (FlowState *child = flowState->firstChild; child; child = child->nextSibling) {
+        markFlowStateStopped(child);
+    }
+}
+
+// Marks the flow states of the assets stopped, at any level of the tree (e.g.
+// an external layout in a main page, also the layouts a user widget keeps for
+// later). Returns false if there are none.
+static bool markFlowStatesStopped(FlowState *firstFlowState, Assets *assets) {
+    bool marked = false;
     for (FlowState *flowState = firstFlowState; flowState; flowState = flowState->nextSibling) {
         if (flowState->assets == assets) {
-            flowState->deleteOnNextTick = true;
+            markFlowStateStopped(flowState);
             g_hasFlowStatesToDelete = true;
+            marked = true;
+        } else if (markFlowStatesStopped(flowState->firstChild, assets)) {
+            marked = true;
         }
-        markFlowStatesToDelete(flowState->firstChild, assets);
     }
+    return marked;
 }
 
 void stop() {
@@ -215,7 +317,16 @@ void stop(Assets* assets) {
     }
 
     if (assets->external) {
-        markFlowStatesToDelete(g_firstFlowState, assets);
+        bool hasFlowStates = markFlowStatesStopped(g_firstFlowState, assets);
+        auto startedAssets = findStartedAssets(assets);
+        if (startedAssets) {
+            if (hasFlowStates) {
+                startedAssets->stopping = true;
+            } else {
+                // the host can free the assets now
+                endStop(startedAssets);
+            }
+        }
     } else {
         g_isStopping = true;
     }
@@ -235,6 +346,11 @@ void doStop() {
 
 	queueReset();
     watchListReset();
+
+    // the flows of all the external assets are stopped
+    while (g_firstStartedAssets) {
+        endStop(g_firstStartedAssets);
+    }
 }
 
 bool isFlowStopped() {
@@ -252,7 +368,7 @@ FlowState *getPageFlowState(Assets *assets, int16_t pageIndex, const WidgetCurso
 		return nullptr;
 	}
 
-	if (isFlowStopped()) {
+	if (!isStarted(assets)) {
 		return nullptr;
 	}
 
@@ -268,7 +384,7 @@ FlowState *getPageFlowState(Assets *assets, int16_t pageIndex, const WidgetCurso
 		    if (!(page->flags & PAGE_IS_USED_AS_USER_WIDGET)) {
                 FlowState *flowState;
                 for (flowState = g_firstFlowState; flowState; flowState = flowState->nextSibling) {
-                    if (flowState->assets == assets && flowState->flowIndex == pageIndex) {
+                    if (flowState->assets == assets && flowState->flowIndex == pageIndex && !flowState->stopped) {
                         break;
                     }
                 }
@@ -294,13 +410,13 @@ FlowState *getPageFlowState(Assets *assets, int16_t pageIndex) {
 		return nullptr;
 	}
 
-	if (isFlowStopped()) {
+	if (!isStarted(assets)) {
 		return nullptr;
 	}
 
     FlowState *flowState;
     for (flowState = g_firstFlowState; flowState; flowState = flowState->nextSibling) {
-        if (flowState->flowIndex == pageIndex) {
+        if (flowState->assets == assets && flowState->flowIndex == pageIndex && !flowState->stopped) {
             break;
         }
     }
@@ -328,9 +444,8 @@ int getPageIndexIncludeParents(FlowState *flowState) {
 }
 
 void deletePageFlowState(Assets *assets, int16_t pageIndex) {
-    EEZ_UNUSED(assets);
     for (FlowState *flowState = g_firstFlowState; flowState; flowState = flowState->nextSibling) {
-        if (flowState->flowIndex == pageIndex) {
+        if (flowState->assets == assets && flowState->flowIndex == pageIndex && !flowState->stopped) {
             flowState->deleteOnNextTick = true;
             g_hasFlowStatesToDelete = true;
             return;
@@ -448,7 +563,7 @@ void executeFlowAction(const WidgetCursor &widgetCursor, int16_t actionId, void 
 	}
 
 	auto flowState = widgetCursor.flowState;
-    if (!flowState) {
+    if (!flowState || flowState->error) {
         return;
     }
 
@@ -478,8 +593,10 @@ void executeFlowAction(const WidgetCursor &widgetCursor, int16_t actionId, void 
                 }
                 ((ArrayValueRef *)params.refValue)->arrayValue.values[defs_v3::SYSTEM_STRUCTURE_DROP_DOWN_LIST_CHANGE_EVENT_FIELD_INDEXES] = indexes;
 
-                // selectedIndex
-                ((ArrayValueRef *)params.refValue)->arrayValue.values[defs_v3::SYSTEM_STRUCTURE_DROP_DOWN_LIST_CHANGE_EVENT_FIELD_SELECTED_INDEX] = *((int *)param);
+                // selectedIndex: the param of the drop-down list, without it
+                // the data of the widget, which the list sets before the action
+                ((ArrayValueRef *)params.refValue)->arrayValue.values[defs_v3::SYSTEM_STRUCTURE_DROP_DOWN_LIST_CHANGE_EVENT_FIELD_SELECTED_INDEX] =
+                    param ? Value(*((int *)param), VALUE_TYPE_INT32) : Value(get(widgetCursor, widgetCursor.widget->data).toInt32(), VALUE_TYPE_INT32);
 
                 propagateValue(flowState, componentOutput->componentIndex, componentOutput->componentOutputIndex, params);
             } else {
@@ -658,9 +775,11 @@ void dataOperation(int16_t dataId, DataOperationEnum operation, const WidgetCurs
 				}
 			}
 		} else if (operation == DATA_OPERATION_GET_FLOAT_LIST_LENGTH) {
+			// not more than the float list holds
 			Value arrayValue;
 			getValue(flowDataId, operation, widgetCursor, arrayValue);
-			value = arrayValue.isArray() ? (int)arrayValue.getArray()->arraySize : 0;
+			uint32_t length = arrayValue.isArray() ? arrayValue.getArray()->arraySize : 0;
+			value = (int)(length < EEZ_FLOW_FLOAT_LIST_MAX_LENGTH ? length : EEZ_FLOW_FLOAT_LIST_MAX_LENGTH);
 		} else if (operation == DATA_OPERATION_GET_FLOAT_LIST) {
 			Value arrayValue;
 			getValue(flowDataId, operation, widgetCursor, arrayValue);

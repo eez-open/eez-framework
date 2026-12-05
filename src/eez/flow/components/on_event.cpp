@@ -16,8 +16,8 @@ namespace eez {
 namespace flow {
 
 void executeOnEventComponent(FlowState *flowState, unsigned componentIndex) {
-    propagateValue(flowState, componentIndex, 1, flowState->eventValue);
-	propagateValueThroughSeqout(flowState, componentIndex);
+    // the value of the oldest event (OnEventComponentExecutionState)
+    propagateQueuedValue(flowState, componentIndex);
 }
 
 } // namespace flow

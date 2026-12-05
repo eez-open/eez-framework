@@ -32,9 +32,10 @@ TEST("flow/call_action: a user property that fails to evaluate is a flow error")
     CHECK(errorContains("property #1 in 'CallAction'"));
 }
 
-TEST_BUG("flow/call_action: the error of a plain user property does not call it assignable", "NEW-flow-4") {
-    // executeCallAction passes FlowError::UserAssignableProperty for the plain
-    // properties and FlowError::UserProperty for the assignable ones
+TEST("flow/call_action: the error of a plain user property does not call it assignable") {
+    // (NEW-flow-4: executeCallAction passed FlowError::UserAssignableProperty
+    // for the plain properties and FlowError::UserProperty for the assignable
+    // ones)
     runPage(PAGE_ID_FLOW_CALL_PROPS_BAD);
     CHECK(errorContains("Failed to evaluate property #1 in 'CallAction'"));
     CHECK(!errorContains("assignable property"));

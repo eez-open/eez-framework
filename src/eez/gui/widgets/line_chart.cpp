@@ -355,7 +355,7 @@ void LineChartWidgetState::render() {
         for (uint32_t lineIndex = 0; lineIndex < executionState->numLines; lineIndex++) {
             if (
                 y + legendLineHeight >
-                gridRect.y + gridRect.h
+                widgetCursor.y + gridRect.y + gridRect.h
             ) {
                 break;
             }

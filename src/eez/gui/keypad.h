@@ -27,13 +27,18 @@ class Keypad : public Page {
   public:
     AppContext *getAppContext() { return m_appContext;  }
 
+    // the text is UTF-8, minChars_ and maxChars_ are its length in bytes (the
+    // ok callback can copy it into a buffer of that size)
 	void start(AppContext *appContext, const char *label, const char *text, int minChars_, int maxChars_, bool isPassword_, void(*ok)(char *), void(*cancel)(), void(*setDefault)());
 
     void pageAlloc();
     void pageFree();
 
+    // the key of the first character of the label of the widget found at touch
+    // down: key(char) for a one byte character, else key(character, length)
     void key();
     virtual void key(char ch);
+    virtual void key(const char *character, size_t length);
     virtual void space();
     virtual void back();
     virtual void clear();
@@ -51,6 +56,8 @@ class Keypad : public Page {
     Value getKeypadTextValue();
 
     void insertChar(char c);
+    // inserts the length bytes of one UTF-8 character at the cursor
+    void insertChar(const char *character, size_t length);
 
     virtual Unit getSwitchToUnit() {
         return UNIT_UNKNOWN;
@@ -58,6 +65,7 @@ class Keypad : public Page {
 
     KeypadMode m_keypadMode;
 
+    // the cursor position is a character index into the text of getKeypadText
     virtual int getCursorPosition();
     virtual void setCursorPosition(int cursorPosition);
 
@@ -170,6 +178,7 @@ public:
     virtual bool getText(char *text, size_t count);
 
     void key(char ch) override;
+    void key(const char *character, size_t length) override;
     void space() override;
     void caps();
     void back() override;
