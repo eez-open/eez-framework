@@ -132,10 +132,13 @@ void data_w_yt(DataOperationEnum operation, const WidgetCursor &, Value &value) 
         value = Value(-1, VALUE_TYPE_INT32);
         break;
     case DATA_OPERATION_YT_DATA_IS_CURSOR_VISIBLE:
-        value = Value(0, VALUE_TYPE_INT32);
+        value = Value(yt.cursorVisible ? 1 : 0, VALUE_TYPE_INT32);
         break;
     case DATA_OPERATION_YT_DATA_GET_CURSOR_OFFSET:
-        value = Value(0, VALUE_TYPE_UINT32);
+        value = Value(yt.cursorOffset, VALUE_TYPE_UINT32);
+        break;
+    case DATA_OPERATION_YT_DATA_GET_CURSOR_X_VALUE:
+        value = Value(yt.cursorText.c_str());
         break;
     case DATA_OPERATION_YT_DATA_TOUCH_DRAG:
         yt.touchDrags++;

@@ -138,6 +138,10 @@ struct YtData {
     // DATA_OPERATION_YT_DATA_GET_COLOR of the value index 0, as the runtime
     // color 0: 0x00BBGGRR, -1 none
     int64_t color = -1;
+    // the cursor: its offset from the position and its x value
+    bool cursorVisible = false;
+    uint32_t cursorOffset = 0;
+    std::string cursorText = "";
 };
 
 struct Native {

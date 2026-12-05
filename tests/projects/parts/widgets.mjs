@@ -69,6 +69,10 @@ export const STYLES = [
     style("w_line2", { color: "w_yellow" }),
     // YT graph (background, grid in border color) and its trace
     style("w_ytg", { color: "w_white", backgroundColor: "w_black", borderColor: "w_gray" }),
+    // with a focused state: the cursor of the focused graph blue, its x value
+    // yellow
+    style("w_ytg_focus", { color: "w_white", backgroundColor: "w_black", borderColor: "w_gray" }),
+    style("w_ytg_focus_focused", { state: "focused", useStyle: "w_ytg_focus", color: "w_yellow", backgroundColor: "w_blue" }),
     style("w_trace", { color: "w_red", backgroundColor: "w_black" }),
     // list graph
     style("w_lg", { backgroundColor: "w_black" }),
@@ -331,6 +335,14 @@ PAGES.push(addPage("w_bar", [
 // YTGraph (native data)
 PAGES.push(addPage("w_yt", [
     w("YTGraphWidget", "yt", 10, 10, 400, 200, "w_ytg", {
+        data: "w_yt",
+        ...styles({ y1Style: "w_trace", y2Style: "w_trace" }),
+    }),
+]));
+
+// YTGraph with a focused state style
+PAGES.push(addPage("w_yt_focus", [
+    w("YTGraphWidget", "yt_focus", 10, 10, 400, 200, "w_ytg_focus", {
         data: "w_yt",
         ...styles({ y1Style: "w_trace", y2Style: "w_trace" }),
     }),

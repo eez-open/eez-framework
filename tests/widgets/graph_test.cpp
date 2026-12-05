@@ -1,6 +1,6 @@
 /*
  * eez-framework tests: BarGraph, YTGraph (native data), ListGraph, Progress
- * widgets (pages w_bar, w_yt, w_lgraph, w_progress).
+ * widgets (pages w_bar, w_yt, w_yt_focus, w_lgraph, w_progress).
  */
 
 #include <math.h>
@@ -363,6 +363,78 @@ TEST("widgets/ytgraph: a touch of a static graph goes to the graph") {
     // hasOnTouch used g_widgetCursor, which is the root widget when the touch
     // is processed (W1)
     CHECK(g_native.yt.touchDrags > 0);
+}
+
+namespace {
+
+// The cursor at x 150 of the graph (not on the grid) with a short x value: the
+// box of the value is MIN_CURSOR_TEXT_WIDTH (80) wide around the line, at the
+// bottom of the graph.
+const int CURSOR_X = YT[0] + 150;
+const int CURSOR_BOX[] = { YT[0] + 110, YT[1] + 180, 80, 20 };
+
+void ytCursor() {
+    ytStatic(30.0f);
+    g_native.yt.cursorVisible = true;
+    g_native.yt.cursorOffset = 150;
+    g_native.yt.cursorText = "1 s";
+}
+
+bool isYtGraphFocused(const WidgetCursor &widgetCursor) {
+    return widgetCursor.widget->type == WIDGET_TYPE_YT_GRAPH;
+}
+
+void focusYtGraph(bool focused) {
+    harness::g_appContextOverrides.isFocusWidget = focused ? isYtGraphFocused : nullptr;
+}
+
+} // namespace
+
+TEST("widgets/ytgraph: the cursor is in the color of the style on the background") {
+    ytCursor();
+    show(PAGE_ID_W_YT_FOCUS);
+    CHECK_EQ(rgb(CURSOR_X, YT[1] + 20), WHITE);
+    // the box of the x value: the background, the value in the color
+    CHECK_EQ(rgb(CURSOR_BOX[0] + 1, YT[1] + 198), BLACK);
+    CHECK(count(RECT(CURSOR_BOX), WHITE) > 0);
+}
+
+TEST("widgets/ytgraph: the focused cursor is in the colors of the focused state style") {
+    ytCursor();
+    focusYtGraph(true);
+    show(PAGE_ID_W_YT_FOCUS);
+    // the line and the box in the background color, the value in the color
+    CHECK_EQ(rgb(CURSOR_X, YT[1] + 20), BLUE);
+    CHECK_EQ(rgb(CURSOR_BOX[0] + 1, YT[1] + 198), BLUE);
+    CHECK(count(RECT(CURSOR_BOX), YELLOW) > 0);
+    CHECK_EQ(count(YT[0], YT[1], 400, 200, WHITE), 0);
+    focusYtGraph(false);
+}
+
+TEST("widgets/ytgraph: the focused cursor without a focused state style swaps the colors of its value") {
+    ytCursor();
+    focusYtGraph(true);
+    show(PAGE_ID_W_YT);
+    CHECK_EQ(rgb(CURSOR_X, YT[1] + 20), WHITE);
+    CHECK_EQ(rgb(CURSOR_BOX[0] + 1, YT[1] + 198), WHITE);
+    CHECK(count(RECT(CURSOR_BOX), BLACK) > 0);
+    focusYtGraph(false);
+}
+
+TEST("widgets/ytgraph: the cursor is redrawn when the graph gets and loses the focus") {
+    ytCursor();
+    show(PAGE_ID_W_YT_FOCUS);
+    CHECK_EQ(rgb(CURSOR_X, YT[1] + 20), WHITE);
+    focusYtGraph(true);
+    harness::frame();
+    CHECK(drawn());
+    CHECK_EQ(rgb(CURSOR_X, YT[1] + 20), BLUE);
+    CHECK_EQ(diffWithFullRedraw(), 0);
+    focusYtGraph(false);
+    harness::frame();
+    CHECK(drawn());
+    CHECK_EQ(rgb(CURSOR_X, YT[1] + 20), WHITE);
+    CHECK_EQ(diffWithFullRedraw(), 0);
 }
 
 TEST("widgets/ytgraph: NaN div is not redrawn in every frame") {

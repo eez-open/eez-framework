@@ -487,15 +487,32 @@ struct YTGraphStaticDrawHelper {
         }
         display::endPixelsDraw();
 
-		// draw cursor
+		// draw cursor: a line and its x value at the bottom of the graph, in
+		// the color of the style on the background of the graph. Focused (the
+		// encoder moves the cursor), in the focused state style of the style
+		// as a focused field: the line and the box of the value in its
+		// background color, the value in its color; without a focused state
+		// style the value with the colors of the style swapped.
 		if (ytDataIsCursorVisible(widgetCursor, widgetCursor.widget->data)) {
-			display::setColor(style->color);
+			const Style *cursorStyle = style;
+			uint16_t lineColor = style->color;
+			bool swapColors = false;
+			if (widgetState->flags.focused) {
+				if (styleHasStateStyle(style, STYLE_STATE_FOCUSED)) {
+					cursorStyle = getWidgetStateStyle(style, false, true).style;
+					lineColor = cursorStyle->backgroundColor;
+				} else {
+					swapColors = true;
+				}
+			}
+
+			display::setColor(lineColor);
 			display::drawVLine(startX + widgetState->cursorPosition - currentHistoryValuePosition, widgetCursor.y, widgetCursor.h - 1);
 
 			char text[64];
 			ytDataGetCursorXValue(widgetCursor, widgetCursor.widget->data).toText(text, sizeof(text));
 
-			font::Font font = styleGetFont(style);
+			font::Font font = styleGetFont(cursorStyle);
 			int MIN_CURSOR_TEXT_WIDTH = 80;
 			int cursorTextWidth = MAX(display::measureStr(text, -1, font), MIN_CURSOR_TEXT_WIDTH);
 			int cursorTextHeight = font.getHeight();
@@ -511,8 +528,8 @@ struct YTGraphStaticDrawHelper {
 			drawText(
                 text, -1,
 				xCursorText, yCursorText, cursorTextWidth, cursorTextHeight,
-				style,
-                widgetState->flags.focused
+				cursorStyle,
+				swapColors
 			);
 		}
 

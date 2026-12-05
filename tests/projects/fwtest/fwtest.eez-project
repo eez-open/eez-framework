@@ -35896,6 +35896,39 @@
       "componentGroups": []
     },
     {
+      "objID": "b8e17961-bb31-52f7-a75f-dc922279c30b",
+      "name": "w_yt_focus",
+      "tags": "widgets",
+      "left": 0,
+      "top": 0,
+      "width": 800,
+      "height": 480,
+      "components": [
+        {
+          "type": "YTGraphWidget",
+          "objID": "64f37e2d-2eaa-51a0-873b-b03f860c1206",
+          "left": 10,
+          "top": 10,
+          "width": 400,
+          "height": 200,
+          "style": {
+            "useStyle": "w_ytg_focus"
+          },
+          "data": "w_yt",
+          "y1Style": {
+            "useStyle": "w_trace"
+          },
+          "y2Style": {
+            "useStyle": "w_trace"
+          }
+        }
+      ],
+      "connectionLines": [],
+      "localVariables": [],
+      "userProperties": [],
+      "componentGroups": []
+    },
+    {
       "objID": "059872e2-f236-5f62-a351-0aaaad079713",
       "name": "w_yt_list",
       "tags": "widgets",
@@ -40746,6 +40779,27 @@
           "color": "w_white",
           "backgroundColor": "w_black",
           "borderColor": "w_gray",
+          "childStyles": []
+        },
+        {
+          "objID": "f05c0ae2-6499-5c11-91dc-4da41c0d545d",
+          "name": "w_ytg_focus",
+          "tags": "widgets",
+          "alwaysBuild": true,
+          "color": "w_white",
+          "backgroundColor": "w_black",
+          "borderColor": "w_gray",
+          "childStyles": []
+        },
+        {
+          "objID": "9fe58fb2-ae1b-525d-9217-fe00e95e1763",
+          "name": "w_ytg_focus_focused",
+          "tags": "widgets",
+          "alwaysBuild": true,
+          "state": "focused",
+          "useStyle": "w_ytg_focus",
+          "color": "w_yellow",
+          "backgroundColor": "w_blue",
           "childStyles": []
         },
         {
