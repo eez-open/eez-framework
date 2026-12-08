@@ -33,6 +33,8 @@ const int IN_SHOWN[] = { 10, 210, 200, 40 };
 const int IN_REF[] = { 250, 210, 200, 40 };
 // w_e in A with the precision 0.00001 A
 const int IN_DECIMALS[] = { 10, 260, 200, 40 };
+// w_e in A, the display unit "auto"
+const int IN_AUTO[] = { 10, 360, 200, 40 };
 
 // w_roller: items 26 px high, the selected one in the middle (y + 87 .. y + 113)
 const int RO_NAT[] = { 10, 10, 120, 200 };
@@ -227,6 +229,27 @@ TEST("widgets/input: a number is shown in the display unit with the decimals of 
     set(V_STR, str("12.5 mA"));
     harness::frame(2);
     CHECK_EQ(diffBlocks(IN_SHOWN[0], IN_SHOWN[1], IN_REF[0], IN_REF[1], IN_REF[2], IN_REF[3]), 0);
+}
+
+TEST("widgets/input: the display unit auto shows a number in the unit that fits it") {
+    inputs("", "", intValue(0), "");
+    set(V_E, Value(0.0125f, UNIT_AMPER));
+    show(PAGE_ID_W_INPUT);
+    // not 12.5 with the one decimal of the precision in mA
+    set(V_STR, str("12.5 mA"));
+    harness::frame(2);
+    CHECK_EQ(diffBlocks(IN_AUTO[0], IN_AUTO[1], IN_REF[0], IN_REF[1], IN_REF[2], IN_REF[3]), 0);
+
+    set(V_E, Value(5e-6f, UNIT_AMPER));
+    // a whole number of a V, A or W unit keeps its ".0"
+    set(V_STR, str("5.0 uA"));
+    harness::frame(2);
+    CHECK_EQ(diffBlocks(IN_AUTO[0], IN_AUTO[1], IN_REF[0], IN_REF[1], IN_REF[2], IN_REF[3]), 0);
+
+    set(V_E, Value(2.0f, UNIT_AMPER));
+    set(V_STR, str("2.0 A"));
+    harness::frame(2);
+    CHECK_EQ(diffBlocks(IN_AUTO[0], IN_AUTO[1], IN_REF[0], IN_REF[1], IN_REF[2], IN_REF[3]), 0);
 }
 
 TEST("widgets/input: more than four decimals of a number are shown in groups of three") {

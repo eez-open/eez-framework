@@ -193,6 +193,7 @@ public:
     void setMinValue();
     void setDefValue();
 
+	bool isSmallUnitAllowed(Unit unit);
 	virtual bool isMicroAmperAllowed();
 	virtual bool isAmperAllowed();
 

@@ -61,6 +61,7 @@
 #include <eez/gui/widgets/checkbox.h>
 #include <eez/gui/widgets/radio.h>
 #include <eez/gui/widgets/spacer.h>
+#include <eez/gui/widgets/scope_chart.h>
 
 namespace eez {
 namespace gui {

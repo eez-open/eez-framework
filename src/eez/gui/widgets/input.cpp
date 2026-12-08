@@ -91,7 +91,32 @@ static bool hasUnit(Unit unit) {
 	return unit != UNIT_NONE && unit != UNIT_UNKNOWN;
 }
 
+// Display unit "auto": the number in the unit that fits it, with its own
+// decimals (500 us, 370 mV), e.g. the timebase of a scope
+static bool isInputWidgetDisplayUnitAuto(const gui::WidgetCursor &widgetCursor) {
+	auto widget = (const InputWidget*)widgetCursor.widget;
+	if (!widget->displayUnit) {
+		return false;
+	}
+	auto unitValue = get(widgetCursor, widget->displayUnit);
+	return unitValue.isString() && strcmp(unitValue.getString(), "auto") == 0;
+}
+
 Value getInputWidgetShownValue(const gui::WidgetCursor &widgetCursor, const Value &data) {
+	if (isInputWidgetDisplayUnitAuto(widgetCursor)) {
+		// without the fixed decimals of the data (a module field with a
+		// resolution)
+		if (data.isFloat()) {
+			return Value(data.getFloat(), data.getUnit());
+		}
+		if (data.isDouble()) {
+			Value result(data.getDouble(), VALUE_TYPE_DOUBLE);
+			result.unit = data.unit;
+			return result;
+		}
+		return data;
+	}
+
 	Unit unit = getInputWidgetDisplayUnit(widgetCursor);
 
 	// the unit getValueInUnit shows the data in

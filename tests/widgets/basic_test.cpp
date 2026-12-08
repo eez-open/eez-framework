@@ -154,10 +154,26 @@ TEST("widgets/timeline: a page with a timeline is drawn while the flow is stoppe
 ////////////////////////////////////////////////////////////////////////////////
 // widget type from the assets
 
+// the first widget type after the ones the framework knows
+static uint16_t unknownWidgetType() {
+    static const uint16_t KNOWN_TYPES[] = {
+#define WIDGET_TYPE(NAME_PASCAL_CASE, NAME, ID) ID,
+        WIDGET_TYPES
+#undef WIDGET_TYPE
+    };
+    uint16_t type = 0;
+    for (uint16_t known : KNOWN_TYPES) {
+        if (known >= type) {
+            type = known + 1;
+        }
+    }
+    return type;
+}
+
 TEST("widgets/widget: a widget type unknown to the framework is ignored") {
     // e.g. module assets built with a newer Studio (W17: the tables of the
     // widget types were read past their end)
-    pageWidget(PAGE_ID_W_BADTYPE, 0)->type = 35;
+    pageWidget(PAGE_ID_W_BADTYPE, 0)->type = unknownWidgetType();
     show(PAGE_ID_W_BADTYPE);
     CHECK_EQ(countOther(10, 10, 100, 50, BLACK), 0);
 }

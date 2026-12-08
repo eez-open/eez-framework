@@ -498,6 +498,12 @@ PAGES.push(addPage("w_input", [
         data: "w_rol", inputType: "number",
         min: "2", max: "7", precision: "1", unit: '""', info: '""', defaultValue: "3",
     }),
+    // the display unit "auto": the number in the unit that fits it, with its
+    // own decimals (the precision is only for the keypad and the encoder)
+    w("InputEmbeddedWidget", "input/auto", 10, 360, 200, 40, "w_txt", {
+        data: "w_e", inputType: "number",
+        min: "0", max: "10", precision: "0.0005", unit: '"A"', displayUnit: '"auto"', info: '""', defaultValue: "0",
+    }),
 ]));
 
 // Roller: native data (counted writes) and flow data

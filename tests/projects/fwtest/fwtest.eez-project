@@ -37483,6 +37483,26 @@
           "unit": "\"\"",
           "info": "\"\"",
           "defaultValue": "3"
+        },
+        {
+          "type": "InputEmbeddedWidget",
+          "objID": "91948e2f-fa6a-5a23-9965-7e17148143f5",
+          "left": 10,
+          "top": 360,
+          "width": 200,
+          "height": 40,
+          "style": {
+            "useStyle": "w_txt"
+          },
+          "data": "w_e",
+          "inputType": "number",
+          "min": "0",
+          "max": "10",
+          "precision": "0.0005",
+          "unit": "\"A\"",
+          "displayUnit": "\"auto\"",
+          "info": "\"\"",
+          "defaultValue": "0"
         }
       ],
       "connectionLines": [],

@@ -84,7 +84,9 @@ Unit getInputWidgetUnit(const gui::WidgetCursor &widgetCursor);
 Unit getInputWidgetDisplayUnit(const gui::WidgetCursor &widgetCursor);
 
 // The number data (in the base unit, see getInputWidgetData) as the Input shows
-// it: in the display unit with the decimals of the precision (getValueInUnit).
+// it: in the display unit with the decimals of the precision (getValueInUnit),
+// or with the display unit "auto" in the unit that fits it, with its own
+// decimals.
 Value getInputWidgetShownValue(const gui::WidgetCursor &widgetCursor, const Value &data);
 
 Value getInputWidgetInfo(const gui::WidgetCursor &widgetCursor);

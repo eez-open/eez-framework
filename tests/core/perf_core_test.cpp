@@ -396,7 +396,7 @@ TEST("core/perf: isNaNNumber") {
 
 namespace {
 
-static const int NUM_UNITS = UNIT_MICRO_AMPER_PP + 1;
+static const int NUM_UNITS = UNIT_NANO_SECOND + 1;
 static const float FACTORS[] = { 1E-12F, 1E-9F, 1E-6F, 1E-3F, 1E0F, 1E3F, 1E6F, 1E9F, 1E12F };
 static const int NUM_FACTORS = sizeof(FACTORS) / sizeof(float);
 

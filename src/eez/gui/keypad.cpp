@@ -448,25 +448,34 @@ Unit NumericKeypad::getEditUnit() {
 }
 
 
-// uA makes sense only if the value can be set with sub-mA resolution
-// or if the range itself goes below 1 mA
-bool NumericKeypad::isMicroAmperAllowed() {
+// A small unit (uA, us, ns) makes sense only if the value can be set with a
+// resolution below 1000 of it or if the range itself goes below that: a
+// timebase in ns, not a delay set in ms
+bool NumericKeypad::isSmallUnitAllowed(Unit unit) {
+    float limit = getUnitFactor(unit) * 1000.0f;
+
     float precision = getPrecision();
-    if (!isnan(precision) && precision > 0 && precision < 1E-3f) {
+    if (!isnan(precision) && precision > 0 && precision < limit) {
         return true;
     }
 
     float min = fabsf(m_options.min);
-    if (!isnan(min) && min > 0 && min < 1E-3f) {
+    if (!isnan(min) && min > 0 && min < limit) {
         return true;
     }
 
     float max = fabsf(m_options.max);
-    if (!isnan(max) && max > 0 && max < 1E-3f) {
+    if (!isnan(max) && max > 0 && max < limit) {
         return true;
     }
 
     return false;
+}
+
+// uA makes sense only if the value can be set with sub-mA resolution
+// or if the range itself goes below 1 mA
+bool NumericKeypad::isMicroAmperAllowed() {
+    return isSmallUnitAllowed(UNIT_MICRO_AMPER);
 }
 
 // A makes sense only if the range reaches 1 A (unknown range is treated as unlimited)
@@ -513,6 +522,14 @@ Unit NumericKeypad::getSwitchToUnit() {
     if (unit == UNIT_MICRO_AMPER_PP) {
         if (isMicroAmperAllowed()) {
             return UNIT_MICRO_AMPER_PP;
+        } else {
+            return getBiggestUnit(m_options.editValueUnit, m_options.max);
+        }
+    }
+
+    if (unit == UNIT_MICRO_SECOND || unit == UNIT_NANO_SECOND) {
+        if (isSmallUnitAllowed(unit)) {
+            return unit;
         } else {
             return getBiggestUnit(m_options.editValueUnit, m_options.max);
         }

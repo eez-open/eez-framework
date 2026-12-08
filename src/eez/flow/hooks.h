@@ -93,5 +93,14 @@ extern bool (*executeExternalNativeActionHook)(FlowState *flowState, int nativeA
 static const uint32_t YT_HISTORY_NEWEST = 0xFFFFFFFF;
 extern bool (*getModuleFieldYtHistoryHook)(uint32_t moduleFieldId, uint32_t endPosition, float *values, uint32_t count, uint32_t &position, float &period);
 
+// The trace a module shows of a trace field (ScopeChart widget traces): copies
+// up to maxPoints points of it to points (a min and a max for each point,
+// 1/1000 of a division, 0 in the middle, positive up, min > max: no value; see
+// "Traces" in bb3-protocol.h), points can be nullptr. numPoints is the number
+// of points of the trace (0: none), capture the number of the capture it is
+// from (it changes with every new trace). Returns false if the field has no
+// trace.
+extern bool (*getModuleTraceHook)(uint32_t moduleFieldId, int16_t *points, uint16_t maxPoints, uint16_t &numPoints, uint32_t &capture);
+
 } // flow
 } // eez

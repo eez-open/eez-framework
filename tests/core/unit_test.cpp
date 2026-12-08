@@ -30,6 +30,8 @@ TEST("core/unit: names") {
     CHECK_STR(getUnitName(UNIT_VOLT_AMPERE_REACTIVE), "VAR");
     CHECK_STR(getUnitName(UNIT_DEGREE), DEGREE_SYMBOL);
     CHECK_STR(getUnitName(UNIT_MICRO_AMPER_PP), "uApp");
+    CHECK_STR(getUnitName(UNIT_MICRO_SECOND), "us");
+    CHECK_STR(getUnitName(UNIT_NANO_SECOND), "ns");
 }
 
 TEST("core/unit: kilo units are written with a lower case k") {
@@ -51,7 +53,7 @@ TEST("core/unit: getUnitFromName") {
 }
 
 TEST("core/unit: every unit name maps back to its unit") {
-    for (int unit = UNIT_NONE + 1; unit <= UNIT_MICRO_AMPER_PP; unit++) {
+    for (int unit = UNIT_NONE + 1; unit <= UNIT_NANO_SECOND; unit++) {
         if (getUnitFromName(getUnitName((Unit)unit)) != unit) {
             test::fail(__FILE__, __LINE__, test::format("unit %d (%s)", unit, getUnitName((Unit)unit)));
         }
@@ -91,6 +93,10 @@ TEST("core/unit: findDerivedUnit picks a smaller unit for small values") {
     CHECK_EQ(findDerivedUnit(2e-9f, UNIT_AMPER), UNIT_MICRO_AMPER);
     CHECK_EQ(findDerivedUnit(5e-11f, UNIT_FARAD), UNIT_PICO_FARAD);
     CHECK_EQ(findDerivedUnit(0.0047f, UNIT_SECOND), UNIT_MILLI_SECOND);
+    // a timebase
+    CHECK_EQ(findDerivedUnit(500e-6f, UNIT_SECOND), UNIT_MICRO_SECOND);
+    CHECK_EQ(findDerivedUnit(20e-9f, UNIT_SECOND), UNIT_NANO_SECOND);
+    CHECK_EQ(findDerivedUnit(2e-12f, UNIT_SECOND), UNIT_NANO_SECOND);
 }
 
 TEST("core/unit: findDerivedUnit picks a bigger unit for big values") {
