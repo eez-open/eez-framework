@@ -3172,7 +3172,7 @@
           },
           "source": {
             "objID": "b72a3f95-981f-5d35-a7a5-6edeb2676bd8",
-            "filePath": "C:\\Work\\eez\\eez-bb3plus-cm5-firmware\\eez\\fonts\\Oswald-Medium.ttf",
+            "filePath": "fonts\\Oswald-Medium.ttf",
             "size": 14,
             "encoding": 8226
           }
