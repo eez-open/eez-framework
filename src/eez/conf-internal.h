@@ -103,6 +103,7 @@
     #define DIAG_PUSH      DIAG_PRAGMA(clang diagnostic push)
     #define DIAG_POP       DIAG_PRAGMA(clang diagnostic pop)
     #define DIAG_IGNORE(w) DIAG_PRAGMA(clang diagnostic ignored w)
+    #define DIAG_IGNORE_GCC(w) /* GCC-only warning, unknown to Clang */
 
 /* Detect GCC (but not Clang masquerading as GCC) */
 #elif defined(__GNUC__)
@@ -110,6 +111,7 @@
     #define DIAG_PUSH      DIAG_PRAGMA(GCC diagnostic push)
     #define DIAG_POP       DIAG_PRAGMA(GCC diagnostic pop)
     #define DIAG_IGNORE(w) DIAG_PRAGMA(GCC diagnostic ignored w)
+    #define DIAG_IGNORE_GCC(w) DIAG_IGNORE(w)
 
 /* Detect MSVC */
 #elif defined(_MSC_VER)
@@ -119,12 +121,14 @@
 
     /* Convert GCC/Clang-style flags to MSVC warning numbers if needed */
     #define DIAG_IGNORE(w) /* no-op unless you map flags manually */
+    #define DIAG_IGNORE_GCC(w)
 
 /* Fallback: unknown compiler → no-op */
 #else
     #define DIAG_PUSH
     #define DIAG_POP
     #define DIAG_IGNORE(w)
+    #define DIAG_IGNORE_GCC(w)
 #endif
 
 #ifndef EXTRAM_DATA

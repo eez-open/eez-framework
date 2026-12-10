@@ -355,7 +355,7 @@ struct Value {
             uint64Value = 0;
 
             DIAG_PUSH
-            DIAG_IGNORE("-Wdangling-pointer")
+            DIAG_IGNORE_GCC("-Wdangling-pointer")
             strValue = (const char *)((uint8_t *)&value.int32Value + value.int32Value);
             DIAG_POP
         } else if (value.type == VALUE_TYPE_ARRAY_ASSET) {
@@ -366,7 +366,7 @@ struct Value {
             uint64Value = 0;
 
             DIAG_PUSH
-            DIAG_IGNORE("-Wdangling-pointer")
+            DIAG_IGNORE_GCC("-Wdangling-pointer")
             arrayValue = (ArrayValue *)((uint8_t *)&value.int32Value + value.int32Value);
             DIAG_POP
         } else {
