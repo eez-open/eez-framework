@@ -391,47 +391,71 @@ bool evalAssignableProperty(FlowState *flowState, int componentIndex, int proper
 }
 
 #if EEZ_OPTION_GUI
-int16_t getNativeVariableId(const WidgetCursor &widgetCursor) {
-	if (widgetCursor.flowState) {
-		FlowState *flowState = widgetCursor.flowState;
-		auto flow = flowState->flow;
-
-		WidgetDataItem *widgetDataItem = flow->widgetDataItems[-(widgetCursor.widget->data + 1)];
-		if (widgetDataItem && widgetDataItem->componentIndex != -1 && widgetDataItem->propertyValueIndex != -1) {
-			auto component = flow->components[widgetDataItem->componentIndex];
-			auto property = component->properties[widgetDataItem->propertyValueIndex];
-
-            size_t savedSp = g_stack.sp;
-            FlowState *savedFlowState = g_stack.flowState;
-            int savedComponentIndex = g_stack.componentIndex;
-            const int32_t *savedIterators = g_stack.iterators;
-            const char *savedErrorMessage = g_stack.errorMessage;
-
-			g_stack.flowState = flowState;
-			g_stack.componentIndex = widgetDataItem->componentIndex;
-			g_stack.iterators = widgetCursor.iterators;
-            g_stack.errorMessage = nullptr;
-
-			evalExpression(flowState, property->evalInstructions, nullptr, savedSp);
-
-            g_stack.flowState = savedFlowState;
-            g_stack.componentIndex = savedComponentIndex;
-            g_stack.iterators = savedIterators;
-            g_stack.errorMessage = savedErrorMessage;
-
-            int16_t nativeVariableId = EEZ_DATA_ID_NONE;
-            if (g_stack.sp == savedSp + 1) {
-                auto finalResult = g_stack.pop();
-                if (finalResult.getType() == VALUE_TYPE_NATIVE_VARIABLE) {
-                    nativeVariableId = finalResult.getInt();
-                }
-            }
-            restoreStack(savedSp);
-            return nativeVariableId;
-		}
+// The reference the data of a widget evaluates to (as in an assignment: a
+// native variable, a module field, ...), without a flow error when it doesn't
+// evaluate: false then. dataId is a flow data id (negative).
+static bool evalWidgetDataReference(const WidgetCursor &widgetCursor, int16_t dataId, Value &result) {
+	FlowState *flowState = widgetCursor.flowState;
+	if (!flowState || dataId >= 0) {
+		return false;
 	}
 
+	auto flow = flowState->flow;
+	int flowDataId = -(dataId + 1);
+	if (flowDataId >= (int)flow->widgetDataItems.count) {
+		return false;
+	}
+
+	WidgetDataItem *widgetDataItem = flow->widgetDataItems[flowDataId];
+	if (!widgetDataItem || widgetDataItem->componentIndex == -1 || widgetDataItem->propertyValueIndex == -1) {
+		return false;
+	}
+
+	auto component = flow->components[widgetDataItem->componentIndex];
+	auto property = component->properties[widgetDataItem->propertyValueIndex];
+
+	size_t savedSp = g_stack.sp;
+	FlowState *savedFlowState = g_stack.flowState;
+	int savedComponentIndex = g_stack.componentIndex;
+	const int32_t *savedIterators = g_stack.iterators;
+	const char *savedErrorMessage = g_stack.errorMessage;
+
+	g_stack.flowState = flowState;
+	g_stack.componentIndex = widgetDataItem->componentIndex;
+	g_stack.iterators = widgetCursor.iterators;
+	g_stack.errorMessage = nullptr;
+
+	evalExpression(flowState, property->evalInstructions, nullptr, savedSp);
+
+	g_stack.flowState = savedFlowState;
+	g_stack.componentIndex = savedComponentIndex;
+	g_stack.iterators = savedIterators;
+	g_stack.errorMessage = savedErrorMessage;
+
+	bool found = false;
+	if (g_stack.sp == savedSp + 1) {
+		result = g_stack.pop();
+		found = true;
+	}
+	restoreStack(savedSp);
+	return found;
+}
+
+int16_t getNativeVariableId(const WidgetCursor &widgetCursor) {
+	Value result;
+	if (evalWidgetDataReference(widgetCursor, widgetCursor.widget->data, result) && result.getType() == VALUE_TYPE_NATIVE_VARIABLE) {
+		return (int16_t)result.getInt();
+	}
 	return EEZ_DATA_ID_NONE;
+}
+
+bool getModuleFieldId(const WidgetCursor &widgetCursor, int16_t dataId, uint32_t &moduleFieldId) {
+	Value result;
+	if (evalWidgetDataReference(widgetCursor, dataId, result) && result.getType() == VALUE_TYPE_MODULE_FIELD) {
+		moduleFieldId = result.getUInt32();
+		return true;
+	}
+	return false;
 }
 #endif
 

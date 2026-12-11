@@ -92,6 +92,11 @@ FlowState *getUserWidgetFlowState(Assets *assets, FlowState *flowState, uint16_t
 void executeFlowAction(const WidgetCursor &widgetCursor, int16_t actionId, void *param);
 void dataOperation(int16_t dataId, DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value);
 int16_t getNativeVariableId(const WidgetCursor &widgetCursor);
+// The module field (VALUE_TYPE_MODULE_FIELD: the slot index in the upper 16
+// bits, the field index in the lower) the flow data dataId of the widget
+// refers to; false if it refers to something else or doesn't evaluate (no
+// flow error then).
+bool getModuleFieldId(const WidgetCursor &widgetCursor, int16_t dataId, uint32_t &moduleFieldId);
 #endif
 
 void setDebuggerMessageSubsciptionFilter(uint32_t filter);
