@@ -653,12 +653,19 @@ static void onSet(uint16_t value) {
     SelectFromEnumPage::popSelectFromEnumPage();
 }
 
-static const EnumItem g_items[] = {
-    { 10, "Ten", nullptr },
-    { 20, "Twenty", nullptr },
-    { 30, "Thirty", nullptr },
-    { 0, nullptr, nullptr }
-};
+// the items Ten, Twenty and Thirty with the values 10, 20 and 30
+static void g_items(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value) {
+    static const char *labels[] = { "Ten", "Twenty", "Thirty" };
+    int i = widgetCursor.cursor;
+    if (i < 0 || i >= 3) {
+        return;
+    }
+    if (operation == DATA_OPERATION_GET_VALUE) {
+        value = Value((uint16_t)(10 * (i + 1)), VALUE_TYPE_UINT16);
+    } else if (operation == DATA_OPERATION_GET_LABEL) {
+        value = labels[i];
+    }
+}
 
 static bool selectItemPosition(int i, int &x, int &y) {
     auto page = (InternalPage *)app()->getActivePage();
@@ -672,14 +679,14 @@ TEST("gui/page: a tap on a select item calls onSet with the item value") {
     SelectFromEnumPage::pushSelectFromEnumPage(app(), g_items, 10, nullptr, onSet);
     harness::frame(2);
     harness::advance(400);
-    REQUIRE(SelectFromEnumPage::getActiveSelectEnumDefinition() == g_items);
+    REQUIRE(SelectFromEnumPage::getActiveSelectEnumDefinitionFunc() == g_items);
     int x, y;
     REQUIRE(selectItemPosition(2, x, y));
     tap(x, y);
     CHECK_EQ(g_onSetCount, 1);
     CHECK_EQ((int)g_onSetValue, 30);
     CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_A);
-    CHECK(SelectFromEnumPage::getActiveSelectEnumDefinition() == nullptr);
+    CHECK(SelectFromEnumPage::getActiveSelectEnumDefinitionFunc() == nullptr);
 }
 
 TEST("gui/page: a disabled select item can't be selected, a tap on it closes the page") {
@@ -765,15 +772,23 @@ TEST("gui/page: the select page without a touch is centered") {
     CHECK_EQ(page->y, (480 - page->height) / 2);
 }
 
-TEST("gui/page: many select items are shown in two columns") {
-    static EnumItem items[21];
+// 20 items: "Item 0" .. "Item 19" with the values 0 .. 19
+static void manyItems(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value) {
     static char labels[20][8];
-    for (int i = 0; i < 20; i++) {
-        snprintf(labels[i], sizeof(labels[i]), "Item %d", i);
-        items[i] = { (uint16_t)i, labels[i], nullptr };
+    int i = widgetCursor.cursor;
+    if (i < 0 || i >= 20) {
+        return;
     }
-    items[20] = { 0, nullptr, nullptr };
-    SelectFromEnumPage::pushSelectFromEnumPage(app(), items, 0, nullptr, onSet);
+    if (operation == DATA_OPERATION_GET_VALUE) {
+        value = Value((uint16_t)i, VALUE_TYPE_UINT16);
+    } else if (operation == DATA_OPERATION_GET_LABEL) {
+        snprintf(labels[i], sizeof(labels[i]), "Item %d", i);
+        value = (const char *)labels[i];
+    }
+}
+
+TEST("gui/page: many select items are shown in two columns") {
+    SelectFromEnumPage::pushSelectFromEnumPage(app(), manyItems, 0, nullptr, onSet);
     auto page = (InternalPage *)app()->getActivePage();
     CHECK(page->height <= 480);
     int x0, y0, x19, y19;

@@ -542,7 +542,18 @@ TEST("gui/event: the switch of a replaced page doesn't get the rest of the touch
 }
 
 TEST("gui/event: a popup opened by code after a page change is centered") {
-    static const EnumItem items[] = { { 1, "One", nullptr }, { 2, "Two", nullptr }, { 0, nullptr, nullptr } };
+    auto items = [](DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value) {
+        static const char *labels[] = { "One", "Two" };
+        int i = widgetCursor.cursor;
+        if (i < 0 || i >= 2) {
+            return;
+        }
+        if (operation == DATA_OPERATION_GET_VALUE) {
+            value = Value((uint16_t)(i + 1), VALUE_TYPE_UINT16);
+        } else if (operation == DATA_OPERATION_GET_LABEL) {
+            value = labels[i];
+        }
+    };
     showPageA();
     tap(A_BTN1_X, A_BTN1_Y);
     app()->showPage(PAGE_ID_GUI_PAGE_B);

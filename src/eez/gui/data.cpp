@@ -31,20 +31,6 @@
 namespace eez {
 namespace gui {
 
-const char *getWidgetLabel(EnumItem *enumDefinition, uint16_t value) {
-    for (int i = 0; enumDefinition[i].menuLabel; i++) {
-        if (enumDefinition[i].value == value) {
-            if (enumDefinition[i].widgetLabel) {
-                return enumDefinition[i].widgetLabel;
-            }
-            return enumDefinition[i].menuLabel;
-        }
-    }
-    return nullptr;
-}
-
-////////////////////////////////////////////////////////////////////////////////
-
 void data_none(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value) {
     value = Value();
 }

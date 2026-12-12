@@ -37,14 +37,6 @@ struct Style;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-struct EnumItem {
-    uint16_t value;
-    const char *menuLabel;
-    const char *widgetLabel;
-};
-
-const char *getWidgetLabel(EnumItem *enumDefinition, uint16_t value);
-
 extern WidgetCursor g_widgetCursor;
 
 ////////////////////////////////////////////////////////////////////////////////

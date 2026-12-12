@@ -172,7 +172,7 @@ public:
 
     static void pushSelectFromEnumPage(
         AppContext *appContext,
-        const EnumItem *enumItems,
+        EnumDefinitionFunc enumDefinitionFunc,
         uint16_t currentValue,
         bool (*disabledCallback)(uint16_t value),
         void (*onSet)(uint16_t),
@@ -180,35 +180,14 @@ public:
         bool showRadioButtonIcon = true
     );
 
-    static void pushSelectFromEnumPage(
-        AppContext *appContext,
-        void (*enumDefinitionFunc)(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value),
-        uint16_t currentValue,
-        bool (*disabledCallback)(uint16_t value),
-        void (*onSet)(uint16_t),
-        bool smallFont = false,
-        bool showRadioButtonIcon = true
-    );
-
-    static const EnumItem *getActiveSelectEnumDefinition();
-    // the function of the items, if the page is active and has one
+    // the function of the items, if the page is active
     static EnumDefinitionFunc getActiveSelectEnumDefinitionFunc();
     static void selectEnumItem();
     static void popSelectFromEnumPage();
 
     void init(
         AppContext *appContext_,
-        const EnumItem *enumDefinition_,
-        uint16_t currentValue_,
-    	bool (*disabledCallback_)(uint16_t value),
-        void (*onSet_)(uint16_t),
-        bool smallFont_,
-        bool showRadioButtonIcon_
-    );
-
-    void init(
-        AppContext *appContext_,
-        void (*enumDefinitionFunc)(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value),
+        EnumDefinitionFunc enumDefinitionFunc_,
         uint16_t currentValue_,
         bool (*disabledCallback_)(uint16_t value),
         void (*onSet_)(uint16_t),
@@ -221,15 +200,10 @@ public:
     void updateInternalPage();
     WidgetCursor findWidgetInternalPage(int x, int y, bool clicked);
 
-    const EnumItem *getEnumDefinition() {
-        return enumDefinition;
-    }
-
     AppContext *appContext;
 
 private:
-    const EnumItem *enumDefinition;
-    void (*enumDefinitionFunc)(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value);
+    EnumDefinitionFunc enumDefinitionFunc;
 
     int numItems;
     int numColumns;

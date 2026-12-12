@@ -555,20 +555,7 @@ SelectFromEnumPage g_selectFromEnumPage;
 
 void SelectFromEnumPage::pushSelectFromEnumPage(
     AppContext *appContext,
-    const EnumItem *enumItems,
-    uint16_t currentValue,
-    bool (*disabledCallback)(uint16_t value),
-    void (*onSet)(uint16_t),
-    bool smallFont,
-    bool showRadioButtonIcon
-) {
-	g_selectFromEnumPage.init(appContext, enumItems, currentValue, disabledCallback, onSet, smallFont, showRadioButtonIcon);
-    appContext->pushPage(INTERNAL_PAGE_ID_SELECT_FROM_ENUM, &g_selectFromEnumPage);
-}
-
-void SelectFromEnumPage::pushSelectFromEnumPage(
-    AppContext *appContext,
-    void (*enumDefinitionFunc)(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value),
+    EnumDefinitionFunc enumDefinitionFunc,
     uint16_t currentValue,
     bool (*disabledCallback)(uint16_t value),
     void (*onSet)(uint16_t),
@@ -577,13 +564,6 @@ void SelectFromEnumPage::pushSelectFromEnumPage(
 ) {
 	g_selectFromEnumPage.init(appContext, enumDefinitionFunc, currentValue, disabledCallback, onSet, smallFont, showRadioButtonIcon);
     appContext->pushPage(INTERNAL_PAGE_ID_SELECT_FROM_ENUM, &g_selectFromEnumPage);
-}
-
-const EnumItem *SelectFromEnumPage::getActiveSelectEnumDefinition() {
-    if (g_selectFromEnumPage.appContext && g_selectFromEnumPage.appContext->getActivePage() == &g_selectFromEnumPage) {
-        return g_selectFromEnumPage.getEnumDefinition();
-    }
-    return nullptr;
 }
 
 SelectFromEnumPage::EnumDefinitionFunc SelectFromEnumPage::getActiveSelectEnumDefinitionFunc() {
@@ -605,7 +585,7 @@ void SelectFromEnumPage::popSelectFromEnumPage() {
 
 void SelectFromEnumPage::init(
     AppContext *appContext_,
-    const EnumItem *enumDefinition_,
+    EnumDefinitionFunc enumDefinitionFunc_,
     uint16_t currentValue_,
     bool (*disabledCallback_)(uint16_t value),
     void (*onSet_)(uint16_t),
@@ -613,28 +593,6 @@ void SelectFromEnumPage::init(
     bool showRadioButtonIcon_
 ) {
     appContext = appContext_;
-	enumDefinition = enumDefinition_;
-	enumDefinitionFunc = nullptr;
-	currentValue = currentValue_;
-	disabledCallback = disabledCallback_;
-	onSet = onSet_;
-    smallFont = smallFont_;
-    showRadioButtonIcon = showRadioButtonIcon_;
-
-	init();
-}
-
-void SelectFromEnumPage::init(
-    AppContext *appContext_,
-    void (*enumDefinitionFunc_)(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value),
-    uint16_t currentValue_,
-    bool (*disabledCallback_)(uint16_t value),
-    void (*onSet_)(uint16_t),
-    bool smallFont_,
-    bool showRadioButtonIcon_
-) {
-    appContext = appContext_;
-	enumDefinition = nullptr;
 	enumDefinitionFunc = enumDefinitionFunc_;
 	currentValue = currentValue_;
 	disabledCallback = disabledCallback_;
@@ -659,41 +617,26 @@ void SelectFromEnumPage::init() {
 }
 
 uint16_t SelectFromEnumPage::getValue(int i) {
-    if (enumDefinitionFunc) {
-        Value value;
-		WidgetCursor widgetCursor;
-		widgetCursor.cursor = i;
-        enumDefinitionFunc(DATA_OPERATION_GET_VALUE, widgetCursor, value);
-        // the enum values are uint16_t, given as a uint8, uint16 or int value
-        return (uint16_t)value.toInt32();
-    }
-
-    return enumDefinition[i].value;
+    Value value;
+    WidgetCursor widgetCursor;
+    widgetCursor.cursor = i;
+    enumDefinitionFunc(DATA_OPERATION_GET_VALUE, widgetCursor, value);
+    // the enum values are uint16_t, given as a uint8, uint16 or int value
+    return (uint16_t)value.toInt32();
 }
 
 bool SelectFromEnumPage::getLabel(int i, char *text, int count) {
-    if (enumDefinitionFunc) {
-        Value value;
-		WidgetCursor widgetCursor;
-		widgetCursor.cursor = i;
-		enumDefinitionFunc(DATA_OPERATION_GET_LABEL, widgetCursor, value);
-        if (value.getType() != VALUE_TYPE_UNDEFINED) {
-            if (text) {
-                value.toText(text, count);
-            }
-            return true;
-        }
+    Value value;
+    WidgetCursor widgetCursor;
+    widgetCursor.cursor = i;
+    enumDefinitionFunc(DATA_OPERATION_GET_LABEL, widgetCursor, value);
+    if (value.getType() == VALUE_TYPE_UNDEFINED) {
         return false;
     }
-
-    if (enumDefinition[i].menuLabel) {
-        if (text) {
-            stringCopy(text, count, enumDefinition[i].menuLabel);
-        }
-        return true;
+    if (text) {
+        value.toText(text, count);
     }
-
-    return false;
+    return true;
 }
 
 bool SelectFromEnumPage::isDisabled(int i) {

@@ -185,17 +185,6 @@ TEST("gui/data: isValidValue with a string ref error message keeps the string") 
     ::free(other);
 }
 
-TEST("gui/data: getWidgetLabel prefers the widget label of an enum item") {
-    static EnumItem items[] = {
-        { 1, "One (menu)", "One" },
-        { 2, "Two", nullptr },
-        { 0, nullptr, nullptr }
-    };
-    CHECK_STR(getWidgetLabel(items, 1), "One");
-    CHECK_STR(getWidgetLabel(items, 2), "Two");
-    CHECK(getWidgetLabel(items, 3) == nullptr);
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 // thread.cpp
 
