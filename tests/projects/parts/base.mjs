@@ -32,13 +32,10 @@ export const STYLES = [
     style("error_alert", { backgroundColor: "error", borderSize: "2", borderColor: "text", padding: "8" }),
     style("error_alert_button", { backgroundColor: "background", borderSize: "1", borderColor: "text", padding: "4" }),
     style("select_enum_item_popup_container", { borderSize: "1", borderColor: "text", padding: "4" }),
-    style("select_enum_item_popup_container_s", { borderSize: "1", borderColor: "text", padding: "2" }),
     // rounded: a pressed item keeps the popup background in its corners
     // (gui/popups_test.cpp)
     style("select_enum_item_popup_item", { alignHorizontal: "left", padding: "4", borderRadius: "6" }),
-    style("select_enum_item_popup_item_s", { alignHorizontal: "left", padding: "2" }),
-    style("select_enum_item_popup_disabled_item", { alignHorizontal: "left", color: "backdrop", padding: "4" }),
-    style("select_enum_item_popup_disabled_item_s", { alignHorizontal: "left", color: "backdrop", padding: "2" }),
+    style("select_enum_item_popup_item_disabled", { useStyle: "select_enum_item_popup_item", state: "disabled", color: "backdrop" }),
     // rounded: its corners show the page below (gui/popups_test.cpp)
     style("menu_with_buttons_container", { borderSize: "1", borderColor: "text", padding: "8", borderRadius: "12" }),
     style("menu_with_buttons_message", { padding: "4" }),

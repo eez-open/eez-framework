@@ -558,11 +558,9 @@ void SelectFromEnumPage::pushSelectFromEnumPage(
     EnumDefinitionFunc enumDefinitionFunc,
     uint16_t currentValue,
     bool (*disabledCallback)(uint16_t value),
-    void (*onSet)(uint16_t),
-    bool smallFont,
-    bool showRadioButtonIcon
+    void (*onSet)(uint16_t)
 ) {
-	g_selectFromEnumPage.init(appContext, enumDefinitionFunc, currentValue, disabledCallback, onSet, smallFont, showRadioButtonIcon);
+	g_selectFromEnumPage.init(appContext, enumDefinitionFunc, currentValue, disabledCallback, onSet);
     appContext->pushPage(INTERNAL_PAGE_ID_SELECT_FROM_ENUM, &g_selectFromEnumPage);
 }
 
@@ -588,17 +586,13 @@ void SelectFromEnumPage::init(
     EnumDefinitionFunc enumDefinitionFunc_,
     uint16_t currentValue_,
     bool (*disabledCallback_)(uint16_t value),
-    void (*onSet_)(uint16_t),
-    bool smallFont_,
-    bool showRadioButtonIcon_
+    void (*onSet_)(uint16_t)
 ) {
     appContext = appContext_;
 	enumDefinitionFunc = enumDefinitionFunc_;
 	currentValue = currentValue_;
 	disabledCallback = disabledCallback_;
 	onSet = onSet_;
-    smallFont = smallFont_;
-    showRadioButtonIcon = showRadioButtonIcon_;
 
     init();
 }
@@ -645,8 +639,8 @@ bool SelectFromEnumPage::isDisabled(int i) {
 
 // returns false if it doesn't fit vertically and numColumns is 1
 bool SelectFromEnumPage::calcSize() {
-    const Style *containerStyle = getStyle(smallFont ? EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_CONTAINER_S : EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_CONTAINER);
-    const Style *itemStyle = getStyle(smallFont ? EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_ITEM_S : EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_ITEM);
+    const Style *containerStyle = getStyle(EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_CONTAINER);
+    const Style *itemStyle = getStyle(EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_ITEM);
 
     font::Font font = styleGetFont(itemStyle);
 
@@ -663,7 +657,7 @@ bool SelectFromEnumPage::calcSize() {
 
     for (int i = 0; i < numItems; ++i) {
         getLabel(i, text, sizeof(text));
-        int width = showRadioButtonIcon ? measureCheckboxOrRadio(itemStyle, text) : display::measureStr(text, -1, font);
+        int width = display::measureStr(text, -1, font);
         if (width > itemWidth) {
             itemWidth = width;
         }
@@ -725,9 +719,8 @@ void SelectFromEnumPage::updateInternalPage() {
 		return;
     }
 
-    const Style *containerStyle = getStyle(smallFont ? EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_CONTAINER_S : EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_CONTAINER);
-	const Style *itemStyle = getStyle(smallFont ? EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_ITEM_S : EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_ITEM);
-	const Style *disabledItemStyle = getStyle(smallFont ? EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_DISABLED_ITEM_S : EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_DISABLED_ITEM);
+    const Style *containerStyle = getStyle(EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_CONTAINER);
+	const Style *itemStyle = getStyle(EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_ITEM);
 
     // the border and the background of the container style
     int x1 = x;
@@ -743,35 +736,25 @@ void SelectFromEnumPage::updateInternalPage() {
     }
 
     // draw labels: the item with the current value is selected (its selected
-    // state style, or drawn active without it), the touched item is pressed
+    // state style, or drawn active without it), the touched item is pressed,
+    // a disabled item has the disabled state
     char text[64];
     for (int i = 0; getLabel(i, nullptr, 0); ++i) {
         int xItem, yItem;
         getItemPosition(i, xItem, yItem);
 
         getLabel(i, text, sizeof(text));
-        const Style *style = isDisabled(i) ? disabledItemStyle : itemStyle;
         bool pressed = i == activeItemIndex;
         bool selected = currentValue == getValue(i);
-        if (showRadioButtonIcon) {
-            auto stateStyle = getWidgetStateStyle(style, pressed);
-            drawCheckboxOrRadio(
-                xItem, yItem, itemWidth, itemHeight,
-                stateStyle.style,
-                true, selected,
-                text,
-                stateStyle.active
-            );
-        } else {
-            auto stateStyle = getWidgetStateStyle(style, pressed, false, selected ? STYLE_STATE_FLAG(STYLE_STATE_SELECTED) : 0);
-            bool active = stateStyle.active || (selected && !styleHasStateStyle(style, STYLE_STATE_SELECTED));
-            drawText(
-                text, -1,
-                xItem, yItem, itemWidth, itemHeight,
-                stateStyle.style,
-                active
-            );
-        }
+        unsigned states = getDisabledStateFlag(isDisabled(i)) | (selected ? STYLE_STATE_FLAG(STYLE_STATE_SELECTED) : 0);
+        auto stateStyle = getWidgetStateStyle(itemStyle, pressed, false, states);
+        bool active = stateStyle.active || (selected && !styleHasStateStyle(itemStyle, STYLE_STATE_SELECTED));
+        drawText(
+            text, -1,
+            xItem, yItem, itemWidth, itemHeight,
+            stateStyle.style,
+            active
+        );
     }
 
     if (g_findCallback == nullptr && !widgetCursor.refreshed) {
@@ -820,7 +803,7 @@ void SelectFromEnumPage::doSelectEnumItem() {
 }
 
 void SelectFromEnumPage::getItemPosition(int itemIndex, int &xItem, int &yItem) {
-    const Style *containerStyle = getStyle(smallFont ? EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_CONTAINER_S : EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_CONTAINER);
+    const Style *containerStyle = getStyle(EEZ_STYLE_ID_SELECT_ENUM_ITEM_POPUP_CONTAINER);
 
     // inside the border and the padding
     int xContent = x + containerStyle->borderSizeLeft + containerStyle->paddingLeft;

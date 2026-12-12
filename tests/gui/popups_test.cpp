@@ -704,6 +704,36 @@ TEST("gui/page: a disabled select item can't be selected, a tap on it closes the
     CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_A);
 }
 
+TEST("gui/page: a disabled select item is drawn with the disabled state of the item style") {
+    // select_enum_item_popup_item_disabled: the text in backdrop (#202020),
+    // the other items in the text color (white)
+    SelectFromEnumPage::pushSelectFromEnumPage(app(), g_items, 10, [](uint16_t value) { return value == 20; }, onSet);
+    harness::frame(2);
+    harness::advance(400);
+    harness::frame(2);
+    auto page = (InternalPage *)app()->getActivePage();
+    int x, y;
+    WidgetCursor item;
+    REQUIRE(findInternalWidget(page, [](const WidgetCursor &wc) {
+        return getWidgetAction(wc) == ACTION_ID_INTERNAL_SELECT_ENUM_ITEM && wc.widget->data == 2;
+    }, x, y, &item));
+    auto countWhite = [&item](int yTop) {
+        int n = 0;
+        for (int py = yTop; py < yTop + item.h; py++) {
+            for (int px = item.x; px < item.x + item.w; px++) {
+                if ((harness::pixel(px, py) & 0xFFFFFF) == 0xFFFFFF) {
+                    n++;
+                }
+            }
+        }
+        return n;
+    };
+    // "Thirty", and the disabled "Twenty" just above it
+    CHECK(countWhite(item.y) > 0);
+    CHECK_EQ(countWhite(item.y - item.h), 0);
+    SelectFromEnumPage::popSelectFromEnumPage();
+}
+
 TEST("gui/page: a pressed select item keeps the popup background in its rounded corners") {
     // the items have the radius 6: drawn again while pressed, what is below
     // their corners is the popup background (black), not the white page below

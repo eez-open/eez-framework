@@ -175,9 +175,7 @@ public:
         EnumDefinitionFunc enumDefinitionFunc,
         uint16_t currentValue,
         bool (*disabledCallback)(uint16_t value),
-        void (*onSet)(uint16_t),
-        bool smallFont = false,
-        bool showRadioButtonIcon = true
+        void (*onSet)(uint16_t)
     );
 
     // the function of the items, if the page is active
@@ -190,9 +188,7 @@ public:
         EnumDefinitionFunc enumDefinitionFunc_,
         uint16_t currentValue_,
         bool (*disabledCallback_)(uint16_t value),
-        void (*onSet_)(uint16_t),
-        bool smallFont_,
-        bool showRadioButtonIcon_
+        void (*onSet_)(uint16_t)
     );
 
     void init();
@@ -220,9 +216,6 @@ private:
     uint16_t currentValue;
     bool (*disabledCallback)(uint16_t value);
     void (*onSet)(uint16_t);
-
-    bool smallFont;
-    bool showRadioButtonIcon;
 
     bool calcSize();
     void findPagePosition();

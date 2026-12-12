@@ -39742,16 +39742,6 @@
           "childStyles": []
         },
         {
-          "objID": "f96ef789-ae8f-5e4d-ab82-e0951099d596",
-          "name": "select_enum_item_popup_container_s",
-          "tags": "base, popups",
-          "alwaysBuild": true,
-          "borderSize": "1",
-          "borderColor": "text",
-          "padding": "2",
-          "childStyles": []
-        },
-        {
           "objID": "f8461ddc-8e4f-5d38-8536-8856eebf8b64",
           "name": "select_enum_item_popup_item",
           "tags": "base, popups",
@@ -39762,32 +39752,13 @@
           "childStyles": []
         },
         {
-          "objID": "f1d8edb7-a913-5c7c-8f82-1aeb0ae052c3",
-          "name": "select_enum_item_popup_item_s",
+          "objID": "ce827319-d99a-50c3-8979-7e5cdfcd5515",
+          "name": "select_enum_item_popup_item_disabled",
           "tags": "base, popups",
           "alwaysBuild": true,
-          "alignHorizontal": "left",
-          "padding": "2",
-          "childStyles": []
-        },
-        {
-          "objID": "c1102316-885c-5a57-b0da-f94c747cd1f4",
-          "name": "select_enum_item_popup_disabled_item",
-          "tags": "base, popups",
-          "alwaysBuild": true,
-          "alignHorizontal": "left",
+          "useStyle": "select_enum_item_popup_item",
+          "state": "disabled",
           "color": "backdrop",
-          "padding": "4",
-          "childStyles": []
-        },
-        {
-          "objID": "9ef18d12-c8ef-550d-a17b-b5c82c6b2db7",
-          "name": "select_enum_item_popup_disabled_item_s",
-          "tags": "base, popups",
-          "alwaysBuild": true,
-          "alignHorizontal": "left",
-          "color": "backdrop",
-          "padding": "2",
           "childStyles": []
         },
         {

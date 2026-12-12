@@ -230,7 +230,7 @@ void DropDownListWidgetState::onTouch(const WidgetCursor &widgetCursor, Event &t
 		g_dropDownListWidgetCursor = widgetCursor;
 		g_dropDownListOptions = options;
         sound::playClick();
-		SelectFromEnumPage::pushSelectFromEnumPage(widgetCursor.appContext, enumDefinitionFunc, data.getInt(), nullptr, onSet, false, false);
+		SelectFromEnumPage::pushSelectFromEnumPage(widgetCursor.appContext, enumDefinitionFunc, data.getInt(), nullptr, onSet);
 	}
 }
 
