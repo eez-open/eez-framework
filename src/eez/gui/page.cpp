@@ -400,7 +400,12 @@ void ToastMessagePage::init(AppContext *appContext, ToastType type, const Value&
     }
 
 	x = rect.x + (rect.w - width) / 2;
-	y = rect.y + (rect.h - height) / 2;
+	int upperHalfHeight = rect.h / 2;
+	if (height <= upperHalfHeight) {
+		y = rect.y + (upperHalfHeight - height) / 2;
+	} else {
+		y = rect.y + MAX(rect.h - height, 0) / 2;
+	}
 }
 
 void ToastMessagePage::updateInternalPage() {

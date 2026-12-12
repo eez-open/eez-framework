@@ -204,11 +204,30 @@ TEST("gui/hooks: a toast with a button has the backdrop, a toast without has not
     CHECK(g_hooks.activePageHasBackdrop());
 }
 
-TEST("gui/page: the toast is centered on the display") {
+TEST("gui/page: the toast is centered in the upper half of the display") {
     app()->infoMessage("centered");
     auto toast = activeToast();
+    CHECK(toast->height <= 480 / 2);
     CHECK_EQ(toast->x, (800 - toast->width) / 2);
-    CHECK_EQ(toast->y, (480 - toast->height) / 2);
+    CHECK_EQ(toast->y, (480 / 2 - toast->height) / 2);
+}
+
+TEST("gui/page: a toast taller than the upper half uses space from the lower half") {
+    // gui_dialog (250, 150, 300x180): upper half is 90 px tall
+    app()->showPage(PAGE_ID_GUI_DIALOG);
+    app()->errorMessage("line 1\nline 2\nline 3");
+    auto toast = activeToast();
+    REQUIRE(toast->height > 180 / 2);
+    REQUIRE(toast->height <= 180);
+    CHECK_EQ(toast->x, 250 + (300 - toast->width) / 2);
+    CHECK_EQ(toast->y, 150 + (180 - toast->height) / 2);
+
+    // gui_popup2 (300, 200, 200x80): toast taller than the full height stays at top
+    app()->showPage(PAGE_ID_GUI_POPUP2);
+    app()->errorMessage("line 1\nline 2\nline 3");
+    toast = activeToast();
+    REQUIRE(toast->height > 80);
+    CHECK_EQ(toast->y, 200);
 }
 
 TEST("gui/page: the toast text is at least 80 px wide") {
