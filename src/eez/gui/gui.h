@@ -128,6 +128,7 @@ extern const int EEZ_FONT_ID_SHADOW;
 } // namespace gui
 } // namespace eez
 
+#include <eez/gui/page_swipe.h>
 #include <eez/gui/app_context.h>
 #include <eez/gui/update.h>
 #include <eez/gui/overlay.h>

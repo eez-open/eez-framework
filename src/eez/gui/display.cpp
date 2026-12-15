@@ -232,9 +232,21 @@ VideoBuffer g_animationBuffer;
 // thread clears it when the copy is done
 static std::atomic<bool> g_takeScreenshot;
 
-// The screenshot buffer is in use, from the copy until releaseScreenshot. It is
-// also an animation buffer, so the animations are not drawn while it is set.
+// The screenshot buffer is in use, from the copy until releaseScreenshot. Where
+// it is also the block of the animation buffers
+// (SCREENSHOT_IN_ANIMATION_BUFFERS), the animations are not drawn while it is
+// set.
 static std::atomic<bool> g_screenshotAllocated;
+
+// The screenshot is copied into the block of the animation buffers, except
+// with SDL (memory is not scarce there): it has its own buffer, so it doesn't
+// stop the animations and it can be taken of an animation held at a position
+// (see setAnimationPosition).
+#if EEZ_OPTION_GUI_ANIMATIONS && !EEZ_USE_SDL
+#define SCREENSHOT_IN_ANIMATION_BUFFERS 1
+#else
+#define SCREENSHOT_IN_ANIMATION_BUFFERS 0
+#endif
 
 #if EEZ_OPTION_THREADS && !EEZ_EMSCRIPTEN_NO_THREADS
 // One screenshot at a time: taken in takeScreenshot, given back in
@@ -532,12 +544,16 @@ void init() {
     assert(g_renderBuffer1 && g_renderBuffer2);
 
 #if EEZ_OPTION_GUI_ANIMATIONS
-    // one block: the screenshot is copied into it (see update), the RGB copy
-    // of a 16-bit frame doesn't fit into one animation buffer
+    // one block: with SCREENSHOT_IN_ANIMATION_BUFFERS the screenshot is copied
+    // into it (see update), the RGB copy of a 16-bit frame doesn't fit into
+    // one animation buffer
     uint8_t *animationBuffers = allocBuffer(2 * videoBufferSize);
     assert(animationBuffers);
     g_animationBuffer1 = (VideoBuffer)animationBuffers;
     g_animationBuffer2 = (VideoBuffer)(animationBuffers + videoBufferSize);
+#endif
+
+#if SCREENSHOT_IN_ANIMATION_BUFFERS
     g_screenshotBuffer = animationBuffers;
 #else
     g_screenshotBuffer = allocBuffer(2 * videoBufferSize);
@@ -677,7 +693,20 @@ void drawFpsGraph(int x, int y, int w, int h, const Style *style) {
 ////////////////////////////////////////////////////////////////////////////////
 
 #if EEZ_OPTION_GUI_ANIMATIONS
-static void finishAnimation() {
+// the id of the animation started last (see getActiveAnimationId)
+static uint32_t g_animationId;
+// setAnimationPosition: the animation gets to its end soon
+static bool g_animationEnding;
+// the position of the animation in the frame presented last, -1 before its
+// first frame
+static float g_animationPresentedPosition;
+// when the first frame of the animation was drawn (see
+// getAnimationFirstFrameTime)
+static uint32_t g_animationFirstFrameTime;
+
+// The end of the animation: the screen after it (the new one) is in both
+// render buffers. It is not presented here.
+static void endAnimation() {
     g_animationState.enabled = false;
 
     if (g_renderBuffer == g_renderBuffer1) {
@@ -690,23 +719,64 @@ static void finishAnimation() {
 
     g_syncedBuffer = g_renderBuffer1;
     setFullDamage();
+}
+
+// called once in a display update, instead of its syncBuffer
+static void finishAnimation() {
+    endAnimation();
     syncBuffer();
 }
-#endif
 
-#if EEZ_OPTION_GUI_ANIMATIONS
 void animate(Buffer startBuffer, void (*callback)(float t, VideoBuffer bufferOld, VideoBuffer bufferNew, VideoBuffer bufferDst), float duration) {
     if (g_animationState.enabled) {
-        display::finishAnimation();
+        // Not presented: this is not a display update (syncBuffer here would
+        // queue one more display update for every frame from now on), the
+        // next one presents the first frame of this animation.
+        endAnimation();
     }
 
     g_animationState.enabled = true;
     g_animationState.startTime = 0;
     g_animationState.duration = duration != -1 ? duration : g_hooks.getDefaultAnimationDuration();
+    g_animationState.position = -1;
     g_animationState.startBuffer = startBuffer;
     g_animationState.callback = callback;
     g_animationState.easingRects = remapOutQuad;
     g_animationState.easingOpacity = remapOutCubic;
+
+    if (++g_animationId == 0) {
+        g_animationId = 1;
+    }
+    g_animationEnding = false;
+    g_animationPresentedPosition = -1;
+    g_animationFirstFrameTime = 0;
+}
+
+uint32_t getActiveAnimationId() {
+    return g_animationState.enabled ? g_animationId : 0;
+}
+
+uint32_t getAnimationFirstFrameTime() {
+    return g_animationState.enabled ? g_animationFirstFrameTime : 0;
+}
+
+void setAnimationPosition(float position, bool ending) {
+    if (g_animationState.enabled) {
+        g_animationState.position = position < 0 ? 0 : position;
+        g_animationEnding = ending;
+    }
+}
+
+void cancelAnimation() {
+    if (g_animationState.enabled) {
+        g_animationState.enabled = false;
+        // the next display update draws the render buffer (it was not
+        // presented during the animation) and presents it
+        setFullDamage();
+#if EEZ_FULL_REDRAW
+        g_redrawNeeded = true;
+#endif
+    }
 }
 
 static void animateStep() {
@@ -714,11 +784,28 @@ static void animateStep() {
     if (time == 0) {
         time = 1;
     }
-    if (g_animationState.startTime == 0) {
-        g_animationState.startTime = time;
+    if (g_animationFirstFrameTime == 0) {
+        g_animationFirstFrameTime = time;
     }
-    float t = (time - g_animationState.startTime) / (1000.0f * g_animationState.duration);
+
+    float t;
+    if (g_animationState.position >= 0) {
+        t = g_animationState.position;
+    } else {
+        if (g_animationState.startTime == 0) {
+            g_animationState.startTime = time;
+        }
+        t = (time - g_animationState.startTime) / (1000.0f * g_animationState.duration);
+    }
     if (t < 1.0f) {
+        if (t == g_animationPresentedPosition && !isDirty()) {
+            // held at the position of the presented frame and nothing was
+            // drawn since: the presented frame stays
+            syncBuffer();
+            return;
+        }
+        g_animationPresentedPosition = t;
+
 		if (g_syncedBuffer == g_animationBuffer1) {
 			g_animationBuffer = g_animationBuffer2;
 		} else {
@@ -748,7 +835,8 @@ void update() {
     } else if (g_displayState == OFF) {
 		#if EEZ_OPTION_GUI_ANIMATIONS
 			if (g_animationState.enabled) {
-				display::finishAnimation();
+				// presented below (with SDL), or when the display is on again
+				endAnimation();
 			}
 		#endif
 
@@ -767,6 +855,7 @@ void update() {
 #endif
 
     touchScrollTick();
+    pageSwipeTick();
 
     display::beginRendering();
 
@@ -811,24 +900,47 @@ void update() {
 #endif
 
 #if EEZ_OPTION_GUI_ANIMATIONS
-    if (!g_screenshotAllocated && g_animationState.enabled) {
-        animateStep();
-    } else {
+    bool animating = g_animationState.enabled;
+#if SCREENSHOT_IN_ANIMATION_BUFFERS
+    // the screenshot is in the animation buffers until it is released
+    if (g_screenshotAllocated) {
+        animating = false;
+    }
 #endif
+    if (animating) {
+        animateStep();
+    } else
+#endif
+    {
         g_syncedBuffer = g_renderBuffer;
 		syncBuffer();
+    }
 
-        if (g_takeScreenshot) {
+    if (g_takeScreenshot) {
+        // The screenshot waits for the end of an animation that ends soon,
+        // so it is of the screen after it. An animation held at a position
+        // can stay for long: the screenshot is of its frame, where it has its
+        // own buffer.
+        bool wait = false;
+#if EEZ_OPTION_GUI_ANIMATIONS
+        if (g_animationState.enabled) {
+#if SCREENSHOT_IN_ANIMATION_BUFFERS
+            wait = true;
+#else
+            wait = g_animationState.position < 0 || g_animationEnding;
+#endif
+        }
+#endif
+        if (!wait) {
             copySyncedBufferToScreenshotBuffer();
 
-            // allocated before the request is done, so no animation step
-            // overwrites the copy before releaseScreenshot
+            // allocated before the request is done: with
+            // SCREENSHOT_IN_ANIMATION_BUFFERS no animation step overwrites
+            // the copy before releaseScreenshot
             g_screenshotAllocated = true;
             g_takeScreenshot = false;
         }
-#if EEZ_OPTION_GUI_ANIMATIONS
     }
-#endif
 }
 
 const uint8_t *takeScreenshot() {

@@ -52,7 +52,33 @@ void updateBrightness();
 void update();
 
 #if EEZ_OPTION_GUI_ANIMATIONS
+// Starts the animation from the screen as it is presented now (the old
+// buffer) to the screen drawn from now on (the new buffer). An animation in
+// progress ends first.
 void animate(Buffer startBuffer, void (*callback)(float t, VideoBuffer bufferOld, VideoBuffer bufferNew, VideoBuffer bufferDst), float duration = -1);
+
+// The id of the animation in progress, 0 if there is none: it tells if the
+// animation is still the one that was started (every animate gives a new id).
+uint32_t getActiveAnimationId();
+
+// The time (millis, never 0) when the first frame of the animation in progress
+// was drawn, 0 before that and when no animation is in progress. An animation
+// run by the clock starts then, not when it was started: it can take long to
+// draw the new screen for the first time.
+uint32_t getAnimationFirstFrameTime();
+
+// The animation in progress is not run by the clock anymore: every display
+// update draws it at the position set last (0: the start, 1: the end, which
+// finishes it), e.g. a page that follows the finger. ending: the animation
+// gets to its end soon. A screenshot waits for the end of such an animation,
+// as of one run by the clock. An animation held at a position can stay for
+// long: the screenshot is of its frame, where the screenshot has its own
+// buffer (with SDL), elsewhere it waits too.
+void setAnimationPosition(float position, bool ending = false);
+
+// Ends the animation in progress without its end: the next display update
+// presents the screen as it is drawn then.
+void cancelAnimation();
 #endif
 
 void beginRendering();

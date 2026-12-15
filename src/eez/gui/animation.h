@@ -45,6 +45,9 @@ struct AnimationState {
     bool enabled;
     uint32_t startTime;
     float duration;
+    // >= 0: the animation is drawn at this position (0: the start, 1: the
+    // end), not at the one of the clock (display::setAnimationPosition)
+    float position;
     Buffer startBuffer;
     void (*callback)(float t, VideoBuffer bufferOld, VideoBuffer bufferNew, VideoBuffer bufferDst);
     float (*easingRects)(float x, float x1, float y1, float x2, float y2);

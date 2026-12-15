@@ -53,8 +53,10 @@ void AppViewWidgetState::enumChildren() {
     widgetCursor.appContext = appContext;
 
     if (appContext->getActivePageId() != EEZ_PAGE_ID_NONE) {
+        // a hidden active page is not drawn (AppContext::setActivePageHidden)
+        int topShownPageIndex = appContext->getTopShownPageIndex();
         for (int i = 0; i <= appContext->m_pageNavigationStackPointer; i++) {
-			if (!appContext->isPageFullyCovered(i)) {
+			if (i <= topShownPageIndex && !appContext->isPageFullyCovered(i)) {
 				appContext->updatePage(i, widgetCursor);
 			} else {
                 appContext->m_pageNavigationStack[i].displayBufferIndex = -1;

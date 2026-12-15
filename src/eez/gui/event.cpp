@@ -32,10 +32,11 @@
 #define CONF_GUI_KEYPAD_NEXT_AUTO_REPEAT_DELAY_MS 50
 #define CONF_GUI_EXTRA_LONG_TOUCH_TIMEOUT_MS 15000
 
-// While a scrollable list under the finger can still take over the touch,
-// touch down is sent to the pressed widget with this delay. If the list
-// takes over the touch before that, the widget doesn't get the touch at all.
-#define CONF_GUI_TOUCH_SCROLL_TOUCH_DOWN_DELAY_MS 50
+// While a scrollable list under the finger or a page swipe can still take over
+// the touch, touch down is sent to the pressed widget with this delay. If the
+// list or the swipe takes over the touch before that, the widget doesn't get
+// the touch at all: it is never drawn pressed.
+#define CONF_GUI_TOUCH_SCROLL_TOUCH_DOWN_DELAY_MS 150
 
 // Touch that starts this soon after the page has changed, near the position
 // where the previous touch ended, is ignored. It is an accidental double tap
@@ -81,6 +82,7 @@ static bool g_longTouchGenerated;
 static bool g_extraLongTouchGenerated;
 
 static bool g_touchScrollCaptured;
+static bool g_pageSwipeCaptured;
 
 static bool g_touchDownPending;
 static Event g_pendingTouchDownEvent;
@@ -244,8 +246,9 @@ static bool isAccidentalTouchDown(const Event &touchEvent) {
         (g_foundWidgetAtDown.appContext && isPageChangedRecently(g_foundWidgetAtDown.appContext, touchEvent.time));
 }
 
-// List can take over the touch from the widget pressed at touch down only
-// if that widget has not done anything yet that can't be undone.
+// A list (or a page swipe) can take over the touch from the widget pressed at
+// touch down only if that widget has not done anything yet that can't be
+// undone.
 static bool canTouchScrollCapture(bool atTouchDown) {
     if (g_longTouchGenerated) {
         return false;
@@ -302,6 +305,21 @@ static void captureTouchScroll() {
     g_onTouchFunction = touchScrollOnTouch;
 }
 
+static void capturePageSwipe() {
+    g_pageSwipeCaptured = true;
+
+    // cancel the press of the widget found at touch down
+    g_activeWidget = 0;
+    g_touchActionExecuted = true;
+
+    // the list under the finger doesn't scroll
+    touchScrollEnd();
+
+    // the pages change under the swipe
+    g_foundWidgetAtDown = 0;
+    g_onTouchFunction = pageSwipeOnTouch;
+}
+
 static void sendPendingTouchDown() {
     g_touchDownPending = false;
     if (g_onTouchFunction) {
@@ -317,11 +335,19 @@ static void processTouchEvent(EventType type, Event &touchEvent) {
     }
 
     if (type == EVENT_TYPE_TOUCH_DOWN) {
-        g_foundWidgetAtDown = findWidget(touchEvent.x, touchEvent.y);
-        g_pressRect = getFoundWidgetTouchRect();
-        g_pressInside = true;
+        g_pageSwipeCaptured = false;
 
-        g_touchIgnored = isAccidentalTouchDown(touchEvent);
+        // While the screens of an app context still move after a page swipe,
+        // its widgets are not where they are seen: a touch of them is ignored
+        // (and it closes no page touched outside).
+        bool pagesMoving = !pageSwipeBegin(touchEvent);
+        if (!pagesMoving) {
+            g_foundWidgetAtDown = findWidget(touchEvent.x, touchEvent.y);
+            g_pressRect = getFoundWidgetTouchRect();
+            g_pressInside = true;
+        }
+
+        g_touchIgnored = pagesMoving || isAccidentalTouchDown(touchEvent);
         if (g_touchIgnored) {
             g_foundWidgetAtDown = 0;
             g_onTouchFunction = nullptr;
@@ -342,27 +368,45 @@ static void processTouchEvent(EventType type, Event &touchEvent) {
         g_touchDownPending = false;
 
         g_touchScrollCaptured = false;
-        if (touchScrollBegin(canTouchScrollCapture(true) ? getFoundWidgetScrollLists() : ScrollLists(), touchEvent)) {
+        bool canCapture = canTouchScrollCapture(true);
+        if (touchScrollBegin(canCapture ? getFoundWidgetScrollLists() : ScrollLists(), touchEvent)) {
             // touch stopped the moving list, it doesn't go to the widget under the finger
             captureTouchScroll();
             return;
         }
 
-        if (isTouchScrollPending()) {
-            // postpone touch down, the list can still take over the touch
+        bool pageSwipePending = canCapture && pageSwipeCanStart(g_foundWidgetAtDown);
+
+        if (isTouchScrollPending() || pageSwipePending) {
+            // postpone touch down, the list or the page swipe can still take
+            // over the touch
             g_touchDownPending = true;
             g_pendingTouchDownEvent = touchEvent;
             g_pendingTouchDownTimeMs = millis();
             return;
         }
     } else if (type == EVENT_TYPE_TOUCH_MOVE) {
-        if (!g_touchScrollCaptured && canTouchScrollCapture(false) && touchScrollShouldCapture(touchEvent)) {
+        bool captured = false;
+        if (!g_touchScrollCaptured && !g_pageSwipeCaptured && canTouchScrollCapture(false)) {
+            // the page swipe first: it leaves the touch to a list that can
+            // scroll the way the finger moves
+            if (pageSwipeShouldCapture(g_foundWidgetAtDown, touchEvent)) {
+                capturePageSwipe();
+                captured = true;
+            } else if (touchScrollShouldCapture(touchEvent)) {
+                captureTouchScroll();
+                captured = true;
+            }
+        }
+        if (captured) {
             // widget never gets the postponed touch down
             g_touchDownPending = false;
-            captureTouchScroll();
         } else if (
             g_touchDownPending &&
-            (!isTouchScrollPending() || int32_t(millis() - g_pendingTouchDownTimeMs) >= CONF_GUI_TOUCH_SCROLL_TOUCH_DOWN_DELAY_MS)
+            (
+                (!isTouchScrollPending() && !isPageSwipePending()) ||
+                int32_t(millis() - g_pendingTouchDownTimeMs) >= CONF_GUI_TOUCH_SCROLL_TOUCH_DOWN_DELAY_MS
+            )
         ) {
             sendPendingTouchDown();
         }

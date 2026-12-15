@@ -124,6 +124,34 @@ public:
         return f ? f(widgetCursor, iconStyle) : AppContext::getFocusIcon(widgetCursor, iconStyle);
     }
 
+    bool canPageSwipe(SwipeDirection direction, const WidgetCursor &foundWidget, int x, int y) override {
+        auto f = harness::g_appContextOverrides.canPageSwipe;
+        return f ? f(direction, foundWidget, x, y) : AppContext::canPageSwipe(direction, foundWidget, x, y);
+    }
+
+    bool onPageSwipe(SwipeDirection direction, int x, int y) override {
+        auto f = harness::g_appContextOverrides.onPageSwipe;
+        return f ? f(direction, x, y) : AppContext::onPageSwipe(direction, x, y);
+    }
+
+    void onPageSwipeFinished() override {
+        auto f = harness::g_appContextOverrides.onPageSwipeFinished;
+        if (f) {
+            f();
+        } else {
+            AppContext::onPageSwipeFinished();
+        }
+    }
+
+    void onPageSwipeCanceled() override {
+        auto f = harness::g_appContextOverrides.onPageSwipeCanceled;
+        if (f) {
+            f();
+        } else {
+            AppContext::onPageSwipeCanceled();
+        }
+    }
+
 protected:
     bool canExecuteActionWhenTouchedOutsideOfActivePage(int pageId, int action) override {
         auto f = harness::g_appContextOverrides.canExecuteActionWhenTouchedOutsideOfActivePage;

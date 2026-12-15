@@ -101,6 +101,24 @@ uint32_t pixel(int x, int y) {
     return eez::gui::display::getBufferPointer()[y * DISPLAY_WIDTH + x];
 }
 
+static VideoBuffer g_presentedFrame;
+static int g_presentedFrameCount;
+
+static void onDisplayFrame(VideoBuffer frame, bool changed) {
+    g_presentedFrame = frame;
+    if (changed) {
+        g_presentedFrameCount++;
+    }
+}
+
+uint32_t presentedPixel(int x, int y) {
+    return g_presentedFrame[y * DISPLAY_WIDTH + x];
+}
+
+int presentedFrameCount() {
+    return g_presentedFrameCount;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 void init() {
@@ -117,6 +135,7 @@ void init() {
 
     g_stateManagment = eez::gui::g_hooks.stateManagment;
     eez::gui::g_hooks.stateManagment = stateManagment;
+    eez::gui::g_hooks.onDisplayFrame = onDisplayFrame;
 
     eez::gui::startThread();
     eez::gui::guiInit();

@@ -110,6 +110,18 @@ public:
         return index == 0 ? 0 : m_pageNavigationStack[index - 1].pageId;
     }
 
+    // The active page is not drawn and the pages below it are, as if it was
+    // not on the stack. It stays the active page. For a page swipe that takes
+    // the active page away (see page_swipe.h): hidden in onPageSwipe, removed
+    // from the stack in onPageSwipeFinished. The page is shown again when the
+    // swipe is canceled and whenever a page is shown (pushPage, popPage,
+    // showPage, replacePage). The only page on the stack is never hidden.
+    void setActivePageHidden(bool hidden);
+
+    bool isActivePageHidden() {
+        return m_activePageHidden;
+    }
+
     Page *getPage(int pageId);
     bool isPageOnStack(int pageId);
     // a page of the assets (pageIndex in assets->pages) is on the stack, the
@@ -175,6 +187,26 @@ public:
     // can List widget be scrolled by dragging it with a finger
     virtual bool isTouchScrollEnabled(const WidgetCursor &widgetCursor);
 
+    // Page swipe (see page_swipe.h): the finger that touched the screen at x, y
+    // (foundWidget: the widget found there at touch down, can be empty) is
+    // dragged in the direction. true: the app context changes its pages for
+    // that. Nothing is changed here, onPageSwipe follows in the next frame
+    // (false, the default: the touch stays with the widget). Also asked at
+    // touch down, for every direction, before the finger has moved: if a swipe
+    // can start there, the widget gets its touch down later.
+    virtual bool canPageSwipe(SwipeDirection direction, const WidgetCursor &foundWidget, int x, int y);
+    // The pages are changed here (pushPage, showPage, popPage, ...), or the
+    // active page is hidden (setActivePageHidden): the screen with the new
+    // pages comes in with the finger. false: nothing is changed after all.
+    virtual bool onPageSwipe(SwipeDirection direction, int x, int y);
+    // The swipe is finished, the screen with the new pages is at its end: the
+    // page hidden in onPageSwipe is removed from the stack here.
+    virtual void onPageSwipeFinished();
+    // The swipe is not finished, the screen with the old pages is back: the
+    // pages changed in onPageSwipe are changed back here (the page hidden
+    // there is shown again before this).
+    virtual void onPageSwipeCanceled();
+
     virtual int getLongTouchActionHook(const WidgetCursor &widgetCursor);
 
     void infoMessage(const char *message);
@@ -223,6 +255,7 @@ protected:
     PageOnStack m_pageNavigationStack[CONF_GUI_PAGE_NAVIGATION_STACK_SIZE];
     int m_pageNavigationStackPointer = 0;
     int m_updatePageIndex;
+    bool m_activePageHidden = false;
 
     uint32_t m_showPageTime;
 
@@ -240,6 +273,11 @@ protected:
     // transparent page doesn't draw stays transparent (the Studio page editor
     // draws one page on a transparent screen)
     virtual bool hasPageBackdrops() { return true; }
+
+    // the stack index of the topmost page that is drawn
+    int getTopShownPageIndex() {
+        return m_activePageHidden ? m_pageNavigationStackPointer - 1 : m_pageNavigationStackPointer;
+    }
 
     // false: the page is of external assets that are gone, the rect is empty
     bool getPageRect(int pageId, const Page *page, int &x, int &y, int &w, int &h);

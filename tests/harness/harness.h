@@ -45,8 +45,14 @@ static const uint32_t FRAME_MS = 16;
 void frame(int count = 1);
 int frameCount();
 
-// RGBA of the last presented frame (bytes R, G, B, A in memory, 0xAABBGGRR)
+// RGBA of the frame drawn last (bytes R, G, B, A in memory, 0xAABBGGRR): the
+// presented frame, except during an animation (the screen after it)
 uint32_t pixel(int x, int y);
+// RGBA of the presented frame, also during an animation
+uint32_t presentedPixel(int x, int y);
+// the number of the presented frames that were not the same as the frame
+// before
+int presentedFrameCount();
 
 // touch screen state, read by the touch pipeline in the next frames
 void touch(int x, int y);
@@ -70,6 +76,11 @@ struct AppContextOverrides {
     bool (*isBlinking)(const eez::gui::WidgetCursor &widgetCursor, int16_t id);
     bool (*getFocusEditValue)(const eez::gui::WidgetCursor &widgetCursor, int16_t id, eez::Value &value);
     const char *(*getFocusIcon)(const eez::gui::WidgetCursor &widgetCursor, const eez::gui::Style *&iconStyle);
+    // direction: a SwipeDirection
+    bool (*canPageSwipe)(int direction, const eez::gui::WidgetCursor &foundWidget, int x, int y);
+    bool (*onPageSwipe)(int direction, int x, int y);
+    void (*onPageSwipeFinished)();
+    void (*onPageSwipeCanceled)();
 };
 extern AppContextOverrides g_appContextOverrides;
 

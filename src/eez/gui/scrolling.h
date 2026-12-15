@@ -164,6 +164,10 @@ void scrollList(const WidgetCursor &widgetCursor, int lines);
 // position set by touch scrolling. Not set (nullptr) outside of the editor.
 extern int (*g_editorScrollPositionHook)(const WidgetCursor &widgetCursor);
 
+// finger travel (px) before a list (or a page swipe, see page_swipe.h) takes
+// over the touch
+static const int TOUCH_SCROLL_DRAG_THRESHOLD = 12;
+
 // Called on touch down with the scrollable lists under the finger (can be empty).
 // Returns true if the touch caught the list while it was still moving: the
 // touch then belongs to the list from the start.
@@ -172,6 +176,13 @@ bool touchScrollBegin(const ScrollLists &lists, const Event &touchEvent);
 // Called on touch move while the touch still belongs to the widget pressed at touch down.
 // Returns true once the finger moved far enough along one of the lists to start the scroll.
 bool touchScrollShouldCapture(const Event &touchEvent);
+
+// While the touch scroll is pending (isTouchScrollPending): the list that
+// takes over the touch when the finger moves along the axis (vertical or
+// horizontal) is not at its end in the direction it would scroll. towardEnd:
+// the finger moves up or left (the list scrolls toward its end). false also if
+// no list under the finger scrolls along the axis.
+bool canTouchScroll(bool vertical, bool towardEnd);
 
 // Touch function of the list after it captured the touch.
 void touchScrollOnTouch(const WidgetCursor &widgetCursor, Event &touchEvent);

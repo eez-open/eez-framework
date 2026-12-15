@@ -462,9 +462,6 @@ void ScrollableWidgetState::render() {
 ////////////////////////////////////////////////////////////////////////////////
 // Touch scrolling
 
-// finger travel (px) along the list before the list takes over the touch
-static const int TOUCH_SCROLL_DRAG_THRESHOLD = 12;
-
 // After a flick the list travels velocity * TOUCH_SCROLL_FLING_DISTANCE_FACTOR (ms)
 // before it stops (then it is moved to the nearest item).
 static const float TOUCH_SCROLL_FLING_DISTANCE_FACTOR = 325.0f;
@@ -1060,6 +1057,34 @@ bool touchScrollBegin(const ScrollLists &lists, const Event &touchEvent) {
     return false;
 }
 
+// the innermost list under the finger that scrolls along the axis, -1 if
+// there is none
+static int findTouchScrollCandidate(bool isVertical) {
+    auto &ts = g_touchScroll;
+    for (int i = ts.numCandidates - 1; i >= 0; i--) {
+        if (ts.candidates[i].isVertical == isVertical) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+bool canTouchScroll(bool vertical, bool towardEnd) {
+    auto &ts = g_touchScroll;
+
+    if (ts.phase != TOUCH_SCROLL_PENDING) {
+        return false;
+    }
+
+    int i = findTouchScrollCandidate(vertical);
+    if (i < 0) {
+        return false;
+    }
+
+    auto &c = ts.candidates[i];
+    return towardEnd ? c.dataPosition < c.maxPosition : c.dataPosition > 0;
+}
+
 bool touchScrollShouldCapture(const Event &touchEvent) {
     auto &ts = g_touchScroll;
 
@@ -1076,12 +1101,7 @@ bool touchScrollShouldCapture(const Event &touchEvent) {
 
     // innermost list that scrolls in the direction of the finger movement
     bool isVertical = dy > dx;
-    int i;
-    for (i = ts.numCandidates - 1; i >= 0; i--) {
-        if (ts.candidates[i].isVertical == isVertical) {
-            break;
-        }
-    }
+    int i = findTouchScrollCandidate(isVertical);
 
     if (i < 0) {
         // finger moves across the list(s), leave it to the pressed widget

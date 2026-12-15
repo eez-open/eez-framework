@@ -70,6 +70,20 @@ bool AppContext::isTouchScrollEnabled(const WidgetCursor &widgetCursor) {
     return true;
 }
 
+bool AppContext::canPageSwipe(SwipeDirection direction, const WidgetCursor &foundWidget, int x, int y) {
+    return false;
+}
+
+bool AppContext::onPageSwipe(SwipeDirection direction, int x, int y) {
+    return false;
+}
+
+void AppContext::onPageSwipeFinished() {
+}
+
+void AppContext::onPageSwipeCanceled() {
+}
+
 bool AppContext::isWidgetActionEnabled(const WidgetCursor &widgetCursor) {
     const Widget *widget = widgetCursor.widget;
     auto action = getWidgetAction(widgetCursor);
@@ -129,6 +143,8 @@ void AppContext::doShowPage(int pageId, Page *page, int previousPageId, bool act
 #endif
 
     page = page ? page : g_hooks.getPageFromId(pageId);
+
+    m_activePageHidden = false;
 
     m_pageNavigationStack[m_pageNavigationStackPointer].page = page;
     m_pageNavigationStack[m_pageNavigationStackPointer].pageId = pageId;
@@ -256,6 +272,17 @@ void AppContext::removePageFromStack(int pageId) {
             refreshScreen();
             break;
         }
+    }
+}
+
+void AppContext::setActivePageHidden(bool hidden) {
+    if (hidden && m_pageNavigationStackPointer == 0) {
+        return;
+    }
+    if (m_activePageHidden != hidden) {
+        m_activePageHidden = hidden;
+        // the widget states are of the pages drawn until now
+        refreshScreen();
     }
 }
 
@@ -727,7 +754,8 @@ bool AppContext::isPageFullyCovered(int pageNavigationStackIndex) {
         return true;
     }
 
-    for (int i = pageNavigationStackIndex + 1; i <= m_pageNavigationStackPointer; i++) {
+    int topShownPageIndex = getTopShownPageIndex();
+    for (int i = pageNavigationStackIndex + 1; i <= topShownPageIndex; i++) {
         if (isPageTransparent(m_pageNavigationStack[i].pageId)) {
             // page below is seen through
             continue;
