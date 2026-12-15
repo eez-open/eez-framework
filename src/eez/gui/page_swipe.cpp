@@ -88,8 +88,8 @@ struct PageSwipe {
     bool released;
     float releaseVelocity;
 
-    // onPageSwipe hid the active page (AppContext::setActivePageHidden)
-    bool activePageHidden;
+    // onPageSwipe hid pages (AppContext::setTopPagesHidden)
+    bool pagesHidden;
 
     // animatePageSwipe: only the screens move, the pages were changed by its
     // caller and no swipe function of the app context is called
@@ -410,8 +410,8 @@ static void finish() {
     }
 
     ps.appContext->onPageSwipeFinished();
-    // a hidden page that was not removed from the stack
-    ps.appContext->setActivePageHidden(false);
+    // the hidden pages that were not removed from the stack
+    ps.appContext->setTopPagesHidden(0);
 }
 
 // the pages are changed and the screens start to follow the finger
@@ -424,7 +424,7 @@ static void start() {
         return;
     }
 
-    ps.activePageHidden = ps.appContext->isActivePageHidden();
+    ps.pagesHidden = ps.appContext->getNumHiddenPages() > 0;
 
 #if EEZ_OPTION_GUI_ANIMATIONS
     if (!startAnimation()) {
@@ -484,7 +484,7 @@ void animatePageSwipe(AppContext *appContext, SwipeDirection direction) {
     // become a swipe: the pages are not the ones it started on.
     if (ps.phase != PAGE_SWIPE_IDLE) {
         ps.phase = PAGE_SWIPE_IDLE;
-        ps.appContext->setActivePageHidden(false);
+        ps.appContext->setTopPagesHidden(0);
     }
     ps.armed = false;
 
@@ -498,7 +498,7 @@ void animatePageSwipe(AppContext *appContext, SwipeDirection direction) {
     ps.direction = direction;
     ps.vertical = direction == SWIPE_DIRECTION_UP || direction == SWIPE_DIRECTION_DOWN;
     ps.sign = direction == SWIPE_DIRECTION_DOWN || direction == SWIPE_DIRECTION_RIGHT ? 1 : -1;
-    ps.activePageHidden = false;
+    ps.pagesHidden = false;
     ps.animationOnly = true;
 
     if (!startAnimation()) {
@@ -538,15 +538,15 @@ void pageSwipeTick() {
     }
 
 #if EEZ_OPTION_GUI_ANIMATIONS
-    if (!isAnimationActive() || (ps.activePageHidden && !ps.appContext->isActivePageHidden())) {
+    if (!isAnimationActive() || (ps.pagesHidden && ps.appContext->getNumHiddenPages() == 0)) {
         // Another animation took its place (or the display is off), or a
-        // page was shown while the active page was hidden: the swipe is over
-        // and the pages stay as they are, a page still hidden is shown again.
+        // page was shown while pages were hidden: the swipe is over and the
+        // pages stay as they are, the pages still hidden are shown again.
         ps.phase = PAGE_SWIPE_IDLE;
         if (isAnimationActive()) {
             display::cancelAnimation();
         }
-        ps.appContext->setActivePageHidden(false);
+        ps.appContext->setTopPagesHidden(0);
         return;
     }
 
@@ -595,7 +595,7 @@ void pageSwipeTick() {
     } else {
         ps.phase = PAGE_SWIPE_IDLE;
 
-        ps.appContext->setActivePageHidden(false);
+        ps.appContext->setTopPagesHidden(0);
         ps.appContext->onPageSwipeCanceled();
         // also an animation of the pages changed back: this display update
         // draws them as they are

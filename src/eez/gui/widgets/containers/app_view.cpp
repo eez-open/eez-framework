@@ -53,7 +53,7 @@ void AppViewWidgetState::enumChildren() {
     widgetCursor.appContext = appContext;
 
     if (appContext->getActivePageId() != EEZ_PAGE_ID_NONE) {
-        // a hidden active page is not drawn (AppContext::setActivePageHidden)
+        // the hidden pages are not drawn (AppContext::setTopPagesHidden)
         int topShownPageIndex = appContext->getTopShownPageIndex();
         for (int i = 0; i <= appContext->m_pageNavigationStackPointer; i++) {
 			if (i <= topShownPageIndex && !appContext->isPageFullyCovered(i)) {

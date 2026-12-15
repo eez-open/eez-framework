@@ -87,7 +87,8 @@ TEST("gui/scrolling: the touch down of a list item is delayed, a button outside 
     harness::frame(4);
     // the list can still take over the touch
     CHECK(g_activeWidget.widget == nullptr);
-    harness::frame(5);
+    // after the touch down delay (150 ms)
+    harness::frame(9);
     CHECK(g_activeWidget.widget != nullptr);
     releaseTouch();
     CHECK_EQ(g_actions.listItem, 1);

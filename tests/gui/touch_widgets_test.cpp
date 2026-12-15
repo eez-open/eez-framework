@@ -87,8 +87,8 @@ TEST("gui/touch_widgets: a switch is toggled by a tap in a scrolling container")
 TEST("gui/touch_widgets: a switch released outside of it is not toggled and is not drawn pressed outside") {
     showWidgets();
     press(200, SWITCH_Y);
-    // the touch down is postponed in a scrolling container
-    harness::frame(5);
+    // the touch down is postponed in a scrolling container (150 ms)
+    harness::frame(9);
     CHECK(g_activeWidget.widget != nullptr);
     moveTo(OUT_X, OUT_Y);
     CHECK(g_activeWidget.widget == nullptr);

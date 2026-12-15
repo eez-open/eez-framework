@@ -40,15 +40,16 @@ namespace gui {
 // time has passed, when the finger has passed the drag threshold in a
 // direction without a swipe, or when the finger is lifted (a tap).
 //
-// A swipe that takes the active page away changes nothing before it is
-// finished: onPageSwipe hides the active page (AppContext::setActivePageHidden),
-// so the screen that comes in is the one with the pages below it, and
-// AppContext::onPageSwipeFinished, called when the screens are at the end,
-// removes the page from the stack. When such a swipe is canceled the page is
-// shown again as it was (it never left the stack: the values kept for its
-// widgets, its scroll positions and the state of its flow are untouched).
-// The swipe is over at once, without onPageSwipeFinished and
-// onPageSwipeCanceled, if a page is shown while the active page is hidden.
+// A swipe that takes pages away changes nothing before it is finished:
+// onPageSwipe hides the pages on the top of the stack
+// (AppContext::setTopPagesHidden), so the screen that comes in is the one with
+// the pages below them, and AppContext::onPageSwipeFinished, called when the
+// screens are at the end, removes the pages from the stack. When such a swipe
+// is canceled the pages are shown again as they were (they never left the
+// stack: the values kept for their widgets, their scroll positions and the
+// state of their flows are untouched). The swipe is over at once, without
+// onPageSwipeFinished and onPageSwipeCanceled, if a page is shown while pages
+// are hidden.
 //
 // The screens are moved by an animation (display::animate) held at the
 // position of the finger: the swipe is over at once if another animation

@@ -66,6 +66,20 @@ struct PageOnStack {
     float timelinePosition;
 };
 
+// Pages taken off the stack and kept to be pushed again later
+// (AppContext::savePages, pushSavedPages): their ids and the values kept for
+// their widgets (AppContext::getWidgetMemory). The page objects are not kept:
+// a page pushed again is a new page, as with pushPage.
+struct SavedPages {
+    int pageIds[CONF_GUI_PAGE_NAVIGATION_STACK_SIZE];
+    int numPages = 0;
+#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
+    // pageStackIndex: the index in pageIds
+    WidgetMemoryEntry widgetMemory[CONF_GUI_WIDGET_MEMORY_SIZE];
+    int widgetMemorySize = 0;
+#endif
+};
+
 class ToastMessagePage;
 
 class AppContext {
@@ -84,7 +98,24 @@ public:
     void replacePage(int pageId, Page *page = nullptr);
     void pushPage(int pageId, Page *page = nullptr);
     void popPage();
+    // The pages on the top of the stack, numPages of them, are closed at once
+    // and the page below them is shown, as with popPage, which closes one
+    // page. The page at the bottom of the stack stays.
+    void popPages(int numPages);
     void removePageFromStack(int pageId);
+
+    // The page goes under the pages on the stack, as the first one: it is
+    // shown when the pages above it are closed. The active page stays as it
+    // is. false: the stack is full.
+    bool insertPageAtBottom(int pageId);
+
+    // The ids of the pages from the stack index up and the values kept for
+    // their widgets are saved, the pages stay on the stack.
+    void savePages(int fromPageStackIndex, SavedPages &savedPages);
+    // The saved pages are pushed again, each one as with pushPage, and the
+    // values kept for their widgets are back. A page the stack has no room
+    // for is not pushed, nor are the pages after it.
+    void pushSavedPages(const SavedPages &savedPages);
 
     int getActivePageStackPointer() {
         return m_updatePageIndex != -1 ? m_updatePageIndex : m_pageNavigationStackPointer;
@@ -110,16 +141,17 @@ public:
         return index == 0 ? 0 : m_pageNavigationStack[index - 1].pageId;
     }
 
-    // The active page is not drawn and the pages below it are, as if it was
-    // not on the stack. It stays the active page. For a page swipe that takes
-    // the active page away (see page_swipe.h): hidden in onPageSwipe, removed
-    // from the stack in onPageSwipeFinished. The page is shown again when the
-    // swipe is canceled and whenever a page is shown (pushPage, popPage,
-    // showPage, replacePage). The only page on the stack is never hidden.
-    void setActivePageHidden(bool hidden);
+    // The pages on the top of the stack, numPages of them, are not drawn and
+    // the pages below them are, as if they were not on the stack. The active
+    // page stays the active page. For a page swipe that takes pages away (see
+    // page_swipe.h): hidden in onPageSwipe, removed from the stack in
+    // onPageSwipeFinished. They are shown again when the swipe is canceled
+    // (0) and whenever a page is shown (pushPage, popPage, showPage,
+    // replacePage). The page at the bottom of the stack is never hidden.
+    void setTopPagesHidden(int numPages);
 
-    bool isActivePageHidden() {
-        return m_activePageHidden;
+    int getNumHiddenPages() {
+        return m_numHiddenPages;
     }
 
     Page *getPage(int pageId);
@@ -135,6 +167,18 @@ public:
     int getNumPagesOnStack() {
         return m_pageNavigationStackPointer + 1;
     }
+
+    // the page at the index of the stack, 0: the page at the bottom
+    int getPageIdOnStack(int pageStackIndex) {
+        return m_pageNavigationStack[pageStackIndex].pageId;
+    }
+
+    Page *getPageOnStack(int pageStackIndex) {
+        return m_pageNavigationStack[pageStackIndex].page;
+    }
+
+    // the page at the index of the stack fills the app context (rect)
+    bool isPageOnStackFullSize(int pageStackIndex);
 
     // The values kept for widgets in memory (not saved): the widget states
     // are freed when the page is covered by another page and by refreshScreen
@@ -196,15 +240,16 @@ public:
     // can start there, the widget gets its touch down later.
     virtual bool canPageSwipe(SwipeDirection direction, const WidgetCursor &foundWidget, int x, int y);
     // The pages are changed here (pushPage, showPage, popPage, ...), or the
-    // active page is hidden (setActivePageHidden): the screen with the new
-    // pages comes in with the finger. false: nothing is changed after all.
+    // pages on the top of the stack are hidden (setTopPagesHidden): the screen
+    // with the new pages comes in with the finger. false: nothing is changed
+    // after all (the rest of the touch is ignored).
     virtual bool onPageSwipe(SwipeDirection direction, int x, int y);
     // The swipe is finished, the screen with the new pages is at its end: the
-    // page hidden in onPageSwipe is removed from the stack here.
+    // pages hidden in onPageSwipe are removed from the stack here.
     virtual void onPageSwipeFinished();
     // The swipe is not finished, the screen with the old pages is back: the
-    // pages changed in onPageSwipe are changed back here (the page hidden
-    // there is shown again before this).
+    // pages changed in onPageSwipe are changed back here (the pages hidden
+    // there are shown again before this).
     virtual void onPageSwipeCanceled();
 
     virtual int getLongTouchActionHook(const WidgetCursor &widgetCursor);
@@ -255,7 +300,7 @@ protected:
     PageOnStack m_pageNavigationStack[CONF_GUI_PAGE_NAVIGATION_STACK_SIZE];
     int m_pageNavigationStackPointer = 0;
     int m_updatePageIndex;
-    bool m_activePageHidden = false;
+    int m_numHiddenPages = 0;
 
     uint32_t m_showPageTime;
 
@@ -276,7 +321,7 @@ protected:
 
     // the stack index of the topmost page that is drawn
     int getTopShownPageIndex() {
-        return m_activePageHidden ? m_pageNavigationStackPointer - 1 : m_pageNavigationStackPointer;
+        return m_pageNavigationStackPointer - m_numHiddenPages;
     }
 
     // false: the page is of external assets that are gone, the rect is empty
@@ -296,6 +341,8 @@ private:
 
     int findWidgetMemory(int kind, int pageStackIndex, const WidgetCursor &widgetCursor, int16_t dataId);
     void removeWidgetMemoryEntry(int index);
+    // the entry, the least recently set value is dropped when there is no room
+    void addWidgetMemoryEntry(const WidgetMemoryEntry &entry);
 #endif
     // the page values of the pages from the stack index up
     void forgetPageWidgetMemory(int fromPageStackIndex);

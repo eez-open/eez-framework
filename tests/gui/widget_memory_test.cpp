@@ -130,6 +130,44 @@ TEST("gui/widget_memory: removePageFromStack drops the values of the page, the v
     CHECK_EQ(get(KIND_A, 2, widgetCursor(2)), 3);
 }
 
+TEST("gui/widget_memory: the values of saved pages are back when the pages are pushed again, at their new places") {
+    static SavedPages saved;
+    app()->pushPage(PAGE_ID_GUI_PAGE_A);
+    app()->pushPage(PAGE_ID_GUI_PAGE_B);
+    app()->pushPage(PAGE_ID_GUI_DIALOG);
+    set(KIND_A, 0, widgetCursor(0), 10);
+    set(KIND_A, 1, widgetCursor(0), 11);
+    set(KIND_A, 2, widgetCursor(1), 12);
+    set(KIND_B, 3, widgetCursor(2), 13);
+    set(KIND_A, WIDGET_MEMORY_APP, widgetCursor(0), 14);
+
+    app()->savePages(2, saved);
+    app()->popPages(3);
+    CHECK_EQ(get(KIND_A, 2, widgetCursor(1)), -1);
+
+    // one page lower than before
+    app()->pushSavedPages(saved);
+    REQUIRE(app()->getNumPagesOnStack() == 3);
+    CHECK_EQ(get(KIND_A, 1, widgetCursor(1)), 12);
+    CHECK_EQ(get(KIND_B, 2, widgetCursor(2)), 13);
+    CHECK_EQ(get(KIND_A, 1, widgetCursor(0)), -1);
+    CHECK_EQ(get(KIND_A, 0, widgetCursor(0)), 10);
+    CHECK_EQ(get(KIND_A, WIDGET_MEMORY_APP, widgetCursor(0)), 14);
+}
+
+TEST("gui/widget_memory: insertPageAtBottom moves the values of the pages up with them") {
+    app()->pushPage(PAGE_ID_GUI_PAGE_A);
+    set(KIND_A, 0, widgetCursor(0), 1);
+    set(KIND_A, 1, widgetCursor(1), 2);
+    set(KIND_A, WIDGET_MEMORY_APP, widgetCursor(2), 3);
+
+    REQUIRE(app()->insertPageAtBottom(PAGE_ID_GUI_PAGE_B));
+    CHECK_EQ(get(KIND_A, 0, widgetCursor(0)), -1);
+    CHECK_EQ(get(KIND_A, 1, widgetCursor(0)), 1);
+    CHECK_EQ(get(KIND_A, 2, widgetCursor(1)), 2);
+    CHECK_EQ(get(KIND_A, WIDGET_MEMORY_APP, widgetCursor(2)), 3);
+}
+
 TEST("gui/widget_memory: forgetWidgetMemory drops the values of the widgets of the assets") {
     app()->pushPage(PAGE_ID_GUI_PAGE_A);
     set(KIND_A, WIDGET_MEMORY_APP, widgetCursor(0, otherAssets()), 1);

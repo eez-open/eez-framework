@@ -189,8 +189,9 @@ TEST("gui/page_swipe: the pressed button is released without its action and the 
     showPageA();
     enableSwipe();
     // the finger stays on the button: pressed after the touch down delay
+    // (150 ms)
     press(A_BTN1_X, A_BTN1_Y);
-    harness::frame(3);
+    harness::frame(9);
     CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ERROR);
 
     harness::touch(A_BTN1_X, A_BTN1_Y + 13);
@@ -309,12 +310,13 @@ TEST("gui/page_swipe: the button under a finger that stays on it is drawn presse
     enableSwipe();
     harness::touch(A_BTN1_X, A_BTN1_Y);
     // The touch down in the first frame. The touch events of a finger that
-    // doesn't move come every 32 ms: 48 ms after the touch down the button is
-    // not pressed yet.
-    harness::frame(4);
+    // doesn't move come every 32 ms: 144 ms after the touch down the button
+    // is not pressed yet (the delay is 150 ms).
+    harness::frame(10);
     CHECK(g_activeWidget.widget == nullptr);
     CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ACCENT);
-    // 80 ms: the button gets the touch down, drawn in the next frame
+    // the event of 160 ms: the button gets the touch down, drawn in the next
+    // frame
     harness::frame(2);
     CHECK(g_activeWidget.widget != nullptr);
     harness::frame(1);
@@ -1067,8 +1069,8 @@ static void enableSwipeBack(float animationDuration = 0.15f) {
     harness::g_appContextOverrides.onPageSwipe = [](int direction, int x, int y) {
         g_swipe.startCount++;
         g_swipe.startDirection = direction;
-        app()->setActivePageHidden(true);
-        return app()->isActivePageHidden();
+        app()->setTopPagesHidden(1);
+        return app()->getNumHiddenPages() == 1;
     };
     harness::g_appContextOverrides.onPageSwipeFinished = []() {
         g_swipe.finishCount++;
@@ -1101,8 +1103,8 @@ TEST("gui/app_context: a hidden active page is not drawn, the page below it is")
     CHECK(isPageFullyCovered(app(), 0));
     CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), WHITE);
 
-    app()->setActivePageHidden(true);
-    CHECK(app()->isActivePageHidden());
+    app()->setTopPagesHidden(1);
+    CHECK(app()->getNumHiddenPages() == 1);
     harness::frame(2);
     CHECK(!isPageFullyCovered(app(), 0));
     CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ACCENT);
@@ -1111,8 +1113,8 @@ TEST("gui/app_context: a hidden active page is not drawn, the page below it is")
     CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_LIGHT);
     CHECK_EQ(app()->getNumPagesOnStack(), 2);
 
-    app()->setActivePageHidden(false);
-    CHECK(!app()->isActivePageHidden());
+    app()->setTopPagesHidden(0);
+    CHECK(app()->getNumHiddenPages() == 0);
     harness::frame(2);
     CHECK(isPageFullyCovered(app(), 0));
     CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), WHITE);
@@ -1121,8 +1123,8 @@ TEST("gui/app_context: a hidden active page is not drawn, the page below it is")
 
 TEST("gui/app_context: the only page on the stack is not hidden") {
     showPageA();
-    app()->setActivePageHidden(true);
-    CHECK(!app()->isActivePageHidden());
+    app()->setTopPagesHidden(1);
+    CHECK(app()->getNumHiddenPages() == 0);
     harness::frame(2);
     CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ACCENT);
 }
@@ -1131,10 +1133,10 @@ TEST("gui/app_context: a hidden active page is shown again when a page is shown"
     showOverPageA(PAGE_ID_GUI_PAGE_LIGHT);
 
     // pushed over it
-    app()->setActivePageHidden(true);
+    app()->setTopPagesHidden(1);
     harness::frame(2);
     app()->pushPage(PAGE_ID_GUI_POPUP);
-    CHECK(!app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 0);
     harness::frame(2);
     // the popup (200, 120, 400x240) is over the light page
     CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_POPUP);
@@ -1146,10 +1148,10 @@ TEST("gui/app_context: a hidden active page is shown again when a page is shown"
     CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), WHITE);
 
     // popped itself
-    app()->setActivePageHidden(true);
+    app()->setTopPagesHidden(1);
     harness::frame(2);
     app()->popPage();
-    CHECK(!app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 0);
     harness::frame(2);
     CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_A);
     CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ACCENT);
@@ -1157,16 +1159,16 @@ TEST("gui/app_context: a hidden active page is shown again when a page is shown"
     // replaced
     app()->pushPage(PAGE_ID_GUI_PAGE_LIGHT);
     harness::frame(2);
-    app()->setActivePageHidden(true);
+    app()->setTopPagesHidden(1);
     harness::frame(2);
     app()->replacePage(PAGE_ID_GUI_PAGE_B);
-    CHECK(!app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 0);
 
     // the whole stack replaced
-    app()->setActivePageHidden(true);
+    app()->setTopPagesHidden(1);
     harness::frame(2);
     app()->showPage(PAGE_ID_GUI_PAGE_LIGHT);
-    CHECK(!app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 0);
     harness::frame(2);
     CHECK_EQ(app()->getNumPagesOnStack(), 1);
     CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), WHITE);
@@ -1177,15 +1179,99 @@ TEST("gui/app_context: a page removed below the hidden active page leaves it hid
     app()->pushPage(PAGE_ID_GUI_PAGE_B);
     app()->pushPage(PAGE_ID_GUI_PAGE_LIGHT);
     harness::frame(2);
-    app()->setActivePageHidden(true);
+    app()->setTopPagesHidden(1);
     harness::frame(2);
 
     app()->removePageFromStack(PAGE_ID_GUI_PAGE_B);
-    CHECK(app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 1);
     harness::frame(2);
     CHECK_EQ(app()->getNumPagesOnStack(), 2);
     CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_LIGHT);
     CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ACCENT);
+}
+
+TEST("gui/app_context: hidden pages on the top of the stack are not drawn, the page below them is") {
+    showOverPageA(PAGE_ID_GUI_PAGE_B);
+    app()->pushPage(PAGE_ID_GUI_PAGE_LIGHT);
+    harness::frame(2);
+    CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), WHITE);
+
+    app()->setTopPagesHidden(2);
+    CHECK_EQ(app()->getNumHiddenPages(), 2);
+    harness::frame(2);
+    CHECK(!isPageFullyCovered(app(), 0));
+    CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ACCENT);
+    CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_LIGHT);
+    CHECK_EQ(app()->getNumPagesOnStack(), 3);
+
+    // never the page at the bottom
+    app()->setTopPagesHidden(3);
+    CHECK_EQ(app()->getNumHiddenPages(), 2);
+
+    app()->setTopPagesHidden(0);
+    harness::frame(2);
+    CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), WHITE);
+
+    // shown again when a page is shown
+    app()->setTopPagesHidden(2);
+    app()->popPage();
+    CHECK_EQ(app()->getNumHiddenPages(), 0);
+}
+
+// the app context hides all the pages over the page at the bottom in
+// onPageSwipe and pops them in onPageSwipeFinished
+static void enableSwipeBackToBottom() {
+    enableSwipeBack();
+    harness::g_appContextOverrides.onPageSwipe = [](int direction, int x, int y) {
+        g_swipe.startCount++;
+        g_swipe.startDirection = direction;
+        int numPages = app()->getNumPagesOnStack() - 1;
+        app()->setTopPagesHidden(numPages);
+        return app()->getNumHiddenPages() == numPages && numPages > 0;
+    };
+    harness::g_appContextOverrides.onPageSwipeFinished = []() {
+        g_swipe.finishCount++;
+        app()->popPages(app()->getNumPagesOnStack() - 1);
+    };
+}
+
+TEST("gui/page_swipe: a swipe that hides two pages brings in the page below them, removes them when it is finished") {
+    showOverPageA(PAGE_ID_GUI_PAGE_B);
+    app()->pushPage(PAGE_ID_GUI_PAGE_LIGHT);
+    harness::frame(2);
+    harness::advance(400);
+    enableSwipeBackToBottom();
+
+    startDrag(EMPTY_X, 100, 0, 1);
+    dragTo(EMPTY_X, 100, 0, 1, 100);
+    CHECK(isPageSwipeActive());
+    CHECK_EQ(app()->getNumHiddenPages(), 2);
+    // page A comes in from above, its bottom part above the old screen
+    CHECK_EQ(shown(EMPTY_X, 99), BLACK);
+    CHECK_EQ(shown(EMPTY_X, 100), WHITE);
+
+    // canceled: both are back
+    moveTo(EMPTY_X, 100);
+    hold();
+    releaseTouch();
+    settle();
+    harness::advance(400);
+    CHECK_EQ(g_swipe.cancelCount, 1);
+    CHECK_EQ(app()->getNumHiddenPages(), 0);
+    CHECK_EQ(app()->getNumPagesOnStack(), 3);
+    CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), WHITE);
+
+    // finished
+    startDrag(EMPTY_X, 100, 0, 1);
+    dragTo(EMPTY_X, 100, 0, 1, 300);
+    hold();
+    releaseTouch();
+    settle();
+    CHECK_EQ(g_swipe.finishCount, 1);
+    CHECK_EQ(app()->getNumPagesOnStack(), 1);
+    CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_A);
+    CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ACCENT);
+    CHECK_EQ(shown(EMPTY_X, 479), BLACK);
 }
 
 TEST("gui/page_swipe: a swipe that hides the active page brings in the page below it and changes no page") {
@@ -1195,7 +1281,7 @@ TEST("gui/page_swipe: a swipe that hides the active page brings in the page belo
     // down: the page below comes in from above
     startDrag(EMPTY_X, EMPTY_Y, 0, 1);
     CHECK_EQ(g_swipe.startCount, 1);
-    CHECK(app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 1);
     dragTo(EMPTY_X, EMPTY_Y, 0, 1, 100);
     CHECK(isPageSwipeActive());
     CHECK_EQ(shown(EMPTY_X, 99), BLACK);
@@ -1241,7 +1327,7 @@ TEST("gui/page_swipe: a finished swipe that hid the active page removes it in on
     CHECK_EQ(display::getActiveAnimationId(), 0u);
     CHECK_EQ(g_swipe.finishCount, 1);
     CHECK_EQ(g_swipe.cancelCount, 0);
-    CHECK(!app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 0);
     CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_A);
     CHECK_EQ(app()->getNumPagesOnStack(), 1);
     CHECK_EQ(shown(EMPTY_X, 479), BLACK);
@@ -1277,13 +1363,13 @@ TEST("gui/page_swipe: a canceled swipe that hid the active page shows it again, 
     harness::release();
     harness::frame(4);
     CHECK(isPageSwipeActive());
-    CHECK(app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 1);
     settle();
     CHECK(!isPageSwipeActive());
     CHECK_EQ(display::getActiveAnimationId(), 0u);
     CHECK_EQ(g_swipe.finishCount, 0);
     CHECK_EQ(g_swipe.cancelCount, 1);
-    CHECK(!app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 0);
     CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_LIGHT);
     CHECK_EQ(app()->getNumPagesOnStack(), 2);
     CHECK_EQ(shown(EMPTY_X, 0), WHITE);
@@ -1313,7 +1399,7 @@ TEST("gui/page_swipe: the page keeps its scroll position when the swipe that hid
     startDrag(300, 400, 1, 0);
     dragTo(300, 400, 1, 0, 100);
     CHECK(isPageSwipeActive());
-    CHECK(app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 1);
     hold();
     releaseTouch();
     settle();
@@ -1327,10 +1413,10 @@ TEST("gui/page_swipe: a swipe that hid the active page is over when a page is sh
     enableSwipeBack();
     startDrag(EMPTY_X, 100, 0, 1);
     dragTo(EMPTY_X, 100, 0, 1, 100);
-    CHECK(app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 1);
 
     app()->pushPage(PAGE_ID_GUI_PAGE_B);
-    CHECK(!app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 0);
     harness::frame(1);
     CHECK(!isPageSwipeActive());
     CHECK_EQ(display::getActiveAnimationId(), 0u);
@@ -1356,12 +1442,12 @@ TEST("gui/page_swipe: a swipe that hid the active page shows it again when anoth
     enableSwipeBack();
     startDrag(EMPTY_X, 100, 0, 1);
     dragTo(EMPTY_X, 100, 0, 1, 100);
-    CHECK(app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 1);
 
     animateOpen(Rect{ 350, 200, 100, 80 }, Rect{ 0, 0, 800, 480 });
     harness::frame(1);
     CHECK(!isPageSwipeActive());
-    CHECK(!app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 0);
 
     hold();
     releaseTouch();
@@ -1386,7 +1472,7 @@ TEST("gui/page_swipe: a hidden page that onPageSwipeFinished doesn't remove is s
     releaseTouch();
     settle();
     CHECK_EQ(g_swipe.finishCount, 1);
-    CHECK(!app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 0);
     CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_LIGHT);
     CHECK_EQ(shown(EMPTY_X, 0), WHITE);
 }
@@ -1673,10 +1759,10 @@ TEST("gui/page_swipe: animatePageSwipe shows the active page a swipe of a finger
     enableSwipeBack();
     startDrag(EMPTY_X, 100, 0, 1);
     dragTo(EMPTY_X, 100, 0, 1, 100);
-    CHECK(app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 1);
 
     animatePageSwipe(app(), SWIPE_DIRECTION_DOWN);
-    CHECK(!app()->isActivePageHidden());
+    CHECK(app()->getNumHiddenPages() == 0);
     hold();
     releaseTouch();
     settle();

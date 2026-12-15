@@ -144,7 +144,7 @@ void AppContext::doShowPage(int pageId, Page *page, int previousPageId, bool act
 
     page = page ? page : g_hooks.getPageFromId(pageId);
 
-    m_activePageHidden = false;
+    m_numHiddenPages = 0;
 
     m_pageNavigationStack[m_pageNavigationStackPointer].page = page;
     m_pageNavigationStack[m_pageNavigationStackPointer].pageId = pageId;
@@ -250,6 +250,98 @@ void AppContext::popPage() {
     }
 }
 
+void AppContext::popPages(int numPages) {
+    if (numPages > m_pageNavigationStackPointer) {
+        numPages = m_pageNavigationStackPointer;
+    }
+    if (numPages <= 0) {
+        return;
+    }
+
+    int previousPageId = getActivePageId();
+
+    // the top page first, as popPage would free them
+    for (int i = 0; i < numPages; i++) {
+        if (m_pageNavigationStack[m_pageNavigationStackPointer].page) {
+            m_pageNavigationStack[m_pageNavigationStackPointer].page->pageFree();
+            m_pageNavigationStack[m_pageNavigationStackPointer].page = nullptr;
+        }
+        --m_pageNavigationStackPointer;
+    }
+
+    doShowPage(m_pageNavigationStack[m_pageNavigationStackPointer].pageId, m_pageNavigationStack[m_pageNavigationStackPointer].page, previousPageId, true, false);
+}
+
+bool AppContext::insertPageAtBottom(int pageId) {
+    if (m_pageNavigationStackPointer + 1 >= CONF_GUI_PAGE_NAVIGATION_STACK_SIZE) {
+        return false;
+    }
+
+    memmove(m_pageNavigationStack + 1, m_pageNavigationStack, (m_pageNavigationStackPointer + 1) * sizeof(PageOnStack));
+    ++m_pageNavigationStackPointer;
+
+    Page *page = g_hooks.getPageFromId(pageId);
+    if (page) {
+        page->m_pageAppContext = this;
+    }
+    m_pageNavigationStack[0].pageId = pageId;
+    m_pageNavigationStack[0].page = page;
+    m_pageNavigationStack[0].displayBufferIndex = -1;
+    m_pageNavigationStack[0].timelinePosition = 0;
+
+#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
+    for (int i = 0; i < m_widgetMemorySize; i++) {
+        if (m_widgetMemory[i].pageStackIndex >= 0) {
+            m_widgetMemory[i].pageStackIndex++;
+        }
+    }
+#endif
+
+    // the widget states are of the pages at their old places
+    refreshScreen();
+
+    return true;
+}
+
+void AppContext::savePages(int fromPageStackIndex, SavedPages &savedPages) {
+    savedPages.numPages = 0;
+    for (int i = fromPageStackIndex; i <= m_pageNavigationStackPointer; i++) {
+        savedPages.pageIds[savedPages.numPages++] = m_pageNavigationStack[i].pageId;
+    }
+
+#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
+    savedPages.widgetMemorySize = 0;
+    for (int i = 0; i < m_widgetMemorySize; i++) {
+        if (m_widgetMemory[i].pageStackIndex >= fromPageStackIndex) {
+            WidgetMemoryEntry &entry = savedPages.widgetMemory[savedPages.widgetMemorySize++];
+            entry = m_widgetMemory[i];
+            entry.pageStackIndex = (int16_t)(m_widgetMemory[i].pageStackIndex - fromPageStackIndex);
+        }
+    }
+#endif
+}
+
+void AppContext::pushSavedPages(const SavedPages &savedPages) {
+    for (int i = 0; i < savedPages.numPages; i++) {
+        int numPages = getNumPagesOnStack();
+        pushPage(savedPages.pageIds[i]);
+        if (getNumPagesOnStack() != numPages + 1) {
+            // no room for it
+            break;
+        }
+
+#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
+        for (int j = 0; j < savedPages.widgetMemorySize; j++) {
+            if (savedPages.widgetMemory[j].pageStackIndex == i) {
+                WidgetMemoryEntry entry = savedPages.widgetMemory[j];
+                entry.pageStackIndex = (int16_t)m_pageNavigationStackPointer;
+                addWidgetMemoryEntry(entry);
+            }
+        }
+#endif
+    }
+}
+
 void AppContext::removePageFromStack(int pageId) {
     for (int i = m_pageNavigationStackPointer; i > 0; i--) {
         if (m_pageNavigationStack[i].pageId == pageId) {
@@ -275,12 +367,15 @@ void AppContext::removePageFromStack(int pageId) {
     }
 }
 
-void AppContext::setActivePageHidden(bool hidden) {
-    if (hidden && m_pageNavigationStackPointer == 0) {
-        return;
+void AppContext::setTopPagesHidden(int numPages) {
+    if (numPages > m_pageNavigationStackPointer) {
+        numPages = m_pageNavigationStackPointer;
     }
-    if (m_activePageHidden != hidden) {
-        m_activePageHidden = hidden;
+    if (numPages < 0) {
+        numPages = 0;
+    }
+    if (m_numHiddenPages != numPages) {
+        m_numHiddenPages = numPages;
         // the widget states are of the pages drawn until now
         refreshScreen();
     }
@@ -340,6 +435,13 @@ void AppContext::removeWidgetMemoryEntry(int index) {
     m_widgetMemorySize--;
 }
 
+void AppContext::addWidgetMemoryEntry(const WidgetMemoryEntry &entry) {
+    if (m_widgetMemorySize == CONF_GUI_WIDGET_MEMORY_SIZE) {
+        removeWidgetMemoryEntry(0);
+    }
+    m_widgetMemory[m_widgetMemorySize++] = entry;
+}
+
 static bool isValidWidgetMemoryScope(int pageStackIndex, int pageNavigationStackPointer) {
     return pageStackIndex == WIDGET_MEMORY_APP || (pageStackIndex >= 0 && pageStackIndex <= pageNavigationStackPointer);
 }
@@ -369,11 +471,9 @@ void AppContext::setWidgetMemory(int kind, int pageStackIndex, const WidgetCurso
     int i = findWidgetMemory(kind, pageStackIndex, widgetCursor, dataId);
     if (i != -1) {
         removeWidgetMemoryEntry(i);
-    } else if (m_widgetMemorySize == CONF_GUI_WIDGET_MEMORY_SIZE) {
-        removeWidgetMemoryEntry(0);
     }
 
-    WidgetMemoryEntry &entry = m_widgetMemory[m_widgetMemorySize++];
+    WidgetMemoryEntry entry;
     entry.kind = (uint8_t)kind;
     entry.pageStackIndex = (int16_t)pageStackIndex;
     entry.dataId = dataId;
@@ -383,6 +483,7 @@ void AppContext::setWidgetMemory(int kind, int pageStackIndex, const WidgetCurso
     memcpy(entry.iterators, widgetCursor.iterators, sizeof(entry.iterators));
     entry.userWidgetPath = widgetCursor.userWidgetPath;
     entry.value = value;
+    addWidgetMemoryEntry(entry);
 #endif
 }
 
@@ -745,6 +846,14 @@ bool AppContext::getPageRect(int pageId, const Page *page, int &x, int &y, int &
         }
     }
     return true;
+}
+
+bool AppContext::isPageOnStackFullSize(int pageStackIndex) {
+    int x, y, w, h;
+    if (!getPageRect(m_pageNavigationStack[pageStackIndex].pageId, m_pageNavigationStack[pageStackIndex].page, x, y, w, h)) {
+        return false;
+    }
+    return x == rect.x && y == rect.y && w == rect.w && h == rect.h;
 }
 
 bool AppContext::isPageFullyCovered(int pageNavigationStackIndex) {

@@ -172,6 +172,122 @@ TEST("gui/app_context: removePageFromStack does not remove the page at the botto
     CHECK(app()->isPageOnStack(PAGE_ID_MAIN));
 }
 
+TEST("gui/app_context: popPages closes the pages on the top at once, the page below them is shown once") {
+    TestPage pageA;
+    TestPage pageB;
+    TestPage pageC;
+    app()->pushPage(PAGE_ID_GUI_PAGE_A, &pageA);
+    app()->pushPage(PAGE_ID_GUI_PAGE_B, &pageB);
+    app()->pushPage(PAGE_ID_GUI_DIALOG, &pageC);
+
+    app()->popPages(2);
+    CHECK_EQ(app()->getNumPagesOnStack(), 2);
+    CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_A);
+    CHECK_EQ(pageB.freeCount, 1);
+    CHECK_EQ(pageC.freeCount, 1);
+    CHECK_EQ(pageB.willAppearCount, 1);
+    CHECK_EQ(pageA.freeCount, 0);
+    CHECK_EQ(pageA.willAppearCount, 2);
+}
+
+TEST("gui/app_context: popPages doesn't close the page at the bottom of the stack") {
+    app()->pushPage(PAGE_ID_GUI_PAGE_A);
+    app()->popPages(5);
+    CHECK_EQ(app()->getNumPagesOnStack(), 1);
+    CHECK_EQ(activePageId(), (int)PAGE_ID_MAIN);
+    app()->popPages(1);
+    CHECK_EQ(activePageId(), (int)PAGE_ID_MAIN);
+}
+
+TEST("gui/app_context: insertPageAtBottom puts the page under the pages on the stack, shown when they are closed") {
+    static TestPage hookPage;
+    hookPage = TestPage();
+    g_hooks.getPageFromId = [](int pageId) -> Page * {
+        return pageId == PAGE_ID_GUI_PAGE_B ? &hookPage : nullptr;
+    };
+    app()->showPage(PAGE_ID_GUI_PAGE_A);
+    harness::frame(2);
+    auto showTime = app()->getShowPageTime();
+    harness::advance(100);
+
+    CHECK(app()->insertPageAtBottom(PAGE_ID_GUI_PAGE_B));
+    CHECK_EQ(app()->getNumPagesOnStack(), 2);
+    CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_A);
+    CHECK_EQ(app()->getPreviousPageId(), (int)PAGE_ID_GUI_PAGE_B);
+    CHECK_EQ(app()->getShowPageTime(), showTime);
+    CHECK_EQ(hookPage.willAppearCount, 0);
+    harness::frame(2);
+
+    app()->popPage();
+    CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_B);
+    CHECK(app()->getActivePage() == &hookPage);
+    CHECK_EQ(hookPage.willAppearCount, 1);
+    harness::frame(2);
+}
+
+TEST("gui/app_context: insertPageAtBottom on a full stack does nothing") {
+    for (int i = 0; i < 9; i++) {
+        app()->pushPage(PAGE_ID_GUI_PAGE_A);
+    }
+    REQUIRE(app()->getNumPagesOnStack() == 10);
+    CHECK(!app()->insertPageAtBottom(PAGE_ID_GUI_PAGE_B));
+    CHECK_EQ(app()->getNumPagesOnStack(), 10);
+    CHECK(!app()->isPageOnStack(PAGE_ID_GUI_PAGE_B));
+}
+
+TEST("gui/app_context: saved pages are pushed again as new pages, in their order") {
+    static TestPage hookPage;
+    hookPage = TestPage();
+    g_hooks.getPageFromId = [](int pageId) -> Page * {
+        return pageId == PAGE_ID_GUI_PAGE_B ? &hookPage : nullptr;
+    };
+    app()->pushPage(PAGE_ID_GUI_PAGE_A);
+    app()->pushPage(PAGE_ID_GUI_PAGE_B);
+    app()->pushPage(PAGE_ID_GUI_DIALOG);
+
+    static SavedPages saved;
+    app()->savePages(2, saved);
+    // they stay on the stack
+    CHECK_EQ(app()->getNumPagesOnStack(), 4);
+    REQUIRE(saved.numPages == 2);
+    CHECK_EQ(saved.pageIds[0], (int)PAGE_ID_GUI_PAGE_B);
+    CHECK_EQ(saved.pageIds[1], (int)PAGE_ID_GUI_DIALOG);
+
+    app()->popPages(3);
+    CHECK_EQ(hookPage.freeCount, 1);
+
+    app()->pushSavedPages(saved);
+    CHECK_EQ(app()->getNumPagesOnStack(), 3);
+    CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_DIALOG);
+    CHECK_EQ(app()->getPreviousPageId(), (int)PAGE_ID_GUI_PAGE_B);
+    CHECK(app()->getPage(PAGE_ID_GUI_PAGE_B) == &hookPage);
+    CHECK_EQ(hookPage.willAppearCount, 2);
+    // and again
+    app()->popPages(2);
+    app()->pushSavedPages(saved);
+    CHECK_EQ(app()->getNumPagesOnStack(), 3);
+    CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_DIALOG);
+    harness::frame(2);
+}
+
+TEST("gui/app_context: the saved pages the stack has no room for are not pushed") {
+    static SavedPages saved;
+    app()->pushPage(PAGE_ID_GUI_PAGE_A);
+    app()->pushPage(PAGE_ID_GUI_PAGE_B);
+    app()->savePages(1, saved);
+    REQUIRE(saved.numPages == 2);
+
+    for (int i = 0; i < 7; i++) {
+        app()->pushPage(PAGE_ID_GUI_DIALOG);
+    }
+    REQUIRE(app()->getNumPagesOnStack() == 10);
+    app()->popPage();
+    app()->pushSavedPages(saved);
+    CHECK_EQ(app()->getNumPagesOnStack(), 10);
+    CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_A);
+    harness::frame(2);
+}
+
 TEST("gui/app_context: a page pushed over a toast replaces the toast") {
     app()->infoMessage("info");
     REQUIRE(activePageId() == INTERNAL_PAGE_ID_TOAST_MESSAGE);
@@ -269,6 +385,18 @@ TEST("gui/app_context: a full screen page covers the page below") {
     app()->pushPage(PAGE_ID_GUI_PAGE_A);
     CHECK(isPageFullyCovered(app(), 0));
     CHECK(!isPageFullyCovered(app(), 1));
+}
+
+TEST("gui/app_context: the pages on the stack, by index") {
+    app()->pushPage(PAGE_ID_GUI_POPUP);
+    app()->pushPage(PAGE_ID_GUI_PAGE_A);
+    CHECK_EQ(app()->getPageIdOnStack(0), (int)PAGE_ID_MAIN);
+    CHECK_EQ(app()->getPageIdOnStack(1), (int)PAGE_ID_GUI_POPUP);
+    CHECK_EQ(app()->getPageIdOnStack(2), (int)PAGE_ID_GUI_PAGE_A);
+    CHECK(app()->getPageOnStack(2) == app()->getActivePage());
+    CHECK(app()->isPageOnStackFullSize(0));
+    CHECK(!app()->isPageOnStackFullSize(1));
+    CHECK(app()->isPageOnStackFullSize(2));
 }
 
 TEST("gui/app_context: a popup doesn't cover the page below") {
