@@ -43,8 +43,6 @@ bool g_switch2;
 int g_choice;
 bool g_check;
 std::function<void(DataOperationEnum operation, Value &value)> g_nameData;
-Overlay g_overlay;
-bool g_overlayEnabled;
 
 // the keypad pages of the gui part
 static struct RegisterKeypadPages {
@@ -270,14 +268,6 @@ void data_gui_check(DataOperationEnum operation, const WidgetCursor &, Value &va
 void data_gui_name(DataOperationEnum operation, const WidgetCursor &, Value &value) {
     if (g_nameData) {
         g_nameData(operation, value);
-    }
-}
-
-void data_gui_overlay(DataOperationEnum operation, const WidgetCursor &, Value &value) {
-    // the flow reads native variables with DATA_OPERATION_GET only (also for
-    // DATA_OPERATION_GET_OVERLAY_DATA of the container)
-    if (g_overlayEnabled) {
-        value = Value(&g_overlay, VALUE_TYPE_POINTER);
     }
 }
 

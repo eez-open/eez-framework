@@ -55,8 +55,8 @@ export const GLOBALS = [
     variable("alert_message", "string", null, { native: true }),
 ];
 
-// the framework implements drag_overlay and scroll, harness/app.cpp edit
-export const ACTIONS = ["drag_overlay", "edit", "scroll"].map(name => nativeAction(name));
+// the framework implements scroll, harness/app.cpp edit
+export const ACTIONS = ["edit", "scroll"].map(name => nativeAction(name));
 
 // the first pages, in this order (PAGE_ID_MAIN is the page the harness shows)
 export const PAGES = [

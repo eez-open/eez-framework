@@ -31,9 +31,8 @@
 namespace eez {
 namespace gui {
 
-// the scrolling of the container widgetCursor.widget (not of an overlay)
-static bool isScrollContainer(const ContainerWidget *widget, const Overlay *overlay) {
-	return !overlay && widget->scroll == CONTAINER_WIDGET_SCROLL_VERTICAL;
+static bool isScrollContainer(const ContainerWidget *widget) {
+	return widget->scroll == CONTAINER_WIDGET_SCROLL_VERTICAL;
 }
 
 // The height of the content of the scrolling container widgetCursor.widget: of
@@ -57,28 +56,13 @@ static int getScrollContentHeight(const WidgetCursor &widgetCursor) {
 }
 
 bool ContainerWidgetState::updateState() {
-    WIDGET_STATE_START_EVEN_IF_HIDDEN(ContainerWidget);
-
-	// the overlay data is updated also while the container is hidden
-	if (widget->overlay == EEZ_DATA_ID_NONE) {
-		WIDGET_STATE_RETURN_IF_HIDDEN();
-	}
+    WIDGET_STATE_START(ContainerWidget);
 
 	WIDGET_STATE(styleId, overrideStyle(widgetCursor, widget->style));
 	WIDGET_STATE(flags.active, g_isActiveWidget);
 	WIDGET_STATE(flags.disabled, isWidgetActionDisabled(widgetCursor));
 
-	overlay = getOverlay(widgetCursor);
-	if (overlay) {
-		// update overlay data
-		auto containerWidget = (const ContainerWidget *)widget;
-		Value widgetCursorValue((void *)&widgetCursor, VALUE_TYPE_POINTER);
-		DATA_OPERATION_FUNCTION(containerWidget->overlay, DATA_OPERATION_UPDATE_OVERLAY_DATA, widgetCursor, widgetCursorValue);
-
-		WIDGET_STATE(overlayState, overlay->state);
-	}
-
-	if (isScrollContainer(widget, overlay)) {
+	if (isScrollContainer(widget)) {
 		// lines of 1 px (see ContainerWidgetState)
 		count = MAX(getScrollContentHeight(widgetCursor), (int)widgetCursor.h);
 		isVertical = true;
@@ -124,16 +108,7 @@ static void drawDividers(const WidgetCursor &widgetCursor, const ContainerWidget
 }
 
 void ContainerWidgetState::render() {
-	if (overlay && overlayState == 0) {
-		return;
-	}
-
     const WidgetCursor &widgetCursor = g_widgetCursor;
-
-	displayBufferIndex = -1;
-	if (overlay) {
-		displayBufferIndex = display::beginBufferRendering();
-	}
 
 	auto stateStyle = getWidgetStateStyle(getStyle(styleId), flags.active, false, getDisabledStateFlag(flags.disabled));
 	drawRectangle(
@@ -147,10 +122,6 @@ void ContainerWidgetState::render() {
 }
 
 void ContainerWidgetState::enumChildren() {
-    if (overlay && overlayState == 0) {
-        return;
-    }
-
     WidgetCursor &widgetCursor = g_widgetCursor;
 	auto widget = (const ContainerWidget *)widgetCursor.widget;
 
@@ -161,8 +132,8 @@ void ContainerWidgetState::enumChildren() {
 	// changed size), the container is drawn again and so are its children.
 	LayoutChild layout[LAYOUT_MAX_CHILDREN];
 	int layoutCount = 0;
-	bool rowOrColumn = !overlay && (widget->layout == CONTAINER_WIDGET_LAYOUT_HORIZONTAL || widget->layout == CONTAINER_WIDGET_LAYOUT_VERTICAL);
-	bool scroll = isScrollContainer(widget, overlay);
+	bool rowOrColumn = widget->layout == CONTAINER_WIDGET_LAYOUT_HORIZONTAL || widget->layout == CONTAINER_WIDGET_LAYOUT_VERTICAL;
+	bool scroll = isScrollContainer(widget);
 	if (rowOrColumn) {
 		uint32_t hash;
 		// a scrolling row or column is laid out in the height of its content
@@ -189,12 +160,6 @@ void ContainerWidgetState::enumChildren() {
 	bool savedRefreshed = false;
 
 	if (g_findCallback == nullptr) {
-		if (overlay) {
-			if (displayBufferIndex == -1) {
-				displayBufferIndex = display::beginBufferRendering();
-			}
-		}
-
 		savedRefreshed = widgetCursor.refreshed;
 		if (repainted) {
 			repainted = false;
@@ -214,7 +179,7 @@ void ContainerWidgetState::enumChildren() {
 
 	// the children are inside of the rounded corners
 	ChildrenRoundedClip roundedClip;
-	roundedClip.begin(widgetCursor, overlay ? nullptr : stateStyle.style);
+	roundedClip.begin(widgetCursor, stateStyle.style);
 
 	auto savedWidget = widgetCursor.widget;
 
@@ -228,125 +193,55 @@ void ContainerWidgetState::enumChildren() {
 		drawDividers(widgetCursor, widget, layout, layoutCount, stateStyle.style);
 	}
 
-	int xOffset = 0;
-	int yOffset = 0;
+	auto &widgets = widget->widgets;
 
-	if (overlay) {
-		WidgetCursor &widgetCursor = g_widgetCursor;
+    int containerOriginalWidth = widget->width;
+    int containerOriginalHeight = widget->height;
+    int containerWidth = widgetCursor.w;
+    int containerHeight = widgetCursor.h;
 
-		getOverlayOffset(widgetCursor, xOffset, yOffset);
+    if (widget->layout == CONTAINER_WIDGET_LAYOUT_STATIC) {
+        doStaticLayout(widgetCursor, widgets, containerOriginalWidth, containerOriginalHeight, containerWidth, containerHeight);
+    } else if (rowOrColumn) {
+        auto savedX = widgetCursor.x;
+        auto savedY = widgetCursor.y;
+        auto savedLayoutPlacedWidget = g_layoutPlacedWidget;
 
-		g_xOverlayOffset = xOffset;
-		g_yOverlayOffset = yOffset;
+        for (uint32_t index = 0; index < widgets.count; ++index) {
+            widgetCursor.widget = widgets[index];
 
-		auto widget = (const ContainerWidget *)widgetCursor.widget;
-		auto &widgets = widget->widgets;
-
-		auto widgetOverrides = overlay->widgetOverrides;
-		for (uint32_t index = 0; index < widgets.count; ++index) {
-			if (widgetOverrides) {
-				if (!widgetOverrides->isVisible) {
-					widgetOverrides++;
-					continue;
-				}
-			}
-
-			widgetCursor.widget = widgets[index];
-
-			int16_t xSaved = 0;
-			int16_t ySaved = 0;
-			int16_t wSaved = 0;
-			int16_t hSaved = 0;
-
-			if (widgetOverrides) {
-				xSaved = widgetCursor.widget->x;
-				ySaved = widgetCursor.widget->y;
-				wSaved = widgetCursor.widget->width;
-				hSaved = widgetCursor.widget->height;
-
-				((Widget*)widgetCursor.widget)->x = widgetOverrides->x;
-				((Widget*)widgetCursor.widget)->y = widgetOverrides->y;
-				((Widget*)widgetCursor.widget)->width = widgetOverrides->w;
-				((Widget*)widgetCursor.widget)->height = widgetOverrides->h;
-			}
-
-            auto savedX = widgetCursor.x;
-            auto savedY = widgetCursor.y;
-
-            widgetCursor.x += widgetCursor.widget->x;
-            widgetCursor.y += widgetCursor.widget->y;
-
-            widgetCursor.w = widgetCursor.widget->width;
-            widgetCursor.h = widgetCursor.widget->height;
-
-            enumWidget();
-
-            widgetCursor.x = savedX;
-            widgetCursor.y = savedY;
-
-			if (widgetOverrides) {
-				((Widget*)widgetCursor.widget)->x = xSaved;
-				((Widget*)widgetCursor.widget)->y = ySaved;
-				((Widget*)widgetCursor.widget)->width = wSaved;
-				((Widget*)widgetCursor.widget)->height = hSaved;
-
-				widgetOverrides++;
-			}
-		}
-
-		g_xOverlayOffset = 0;
-		g_yOverlayOffset = 0;
-    } else {
-		auto &widgets = widget->widgets;
-
-        int containerOriginalWidth = widget->width;
-        int containerOriginalHeight = widget->height;
-        int containerWidth = widgetCursor.w;
-        int containerHeight = widgetCursor.h;
-
-        if (widget->layout == CONTAINER_WIDGET_LAYOUT_STATIC) {
-            doStaticLayout(widgetCursor, widgets, containerOriginalWidth, containerOriginalHeight, containerWidth, containerHeight);
-        } else if (rowOrColumn) {
-            auto savedX = widgetCursor.x;
-            auto savedY = widgetCursor.y;
-            auto savedLayoutPlacedWidget = g_layoutPlacedWidget;
-
-            for (uint32_t index = 0; index < widgets.count; ++index) {
-                widgetCursor.widget = widgets[index];
-
-                if ((int)index < layoutCount) {
-                    auto &child = layout[index];
-                    widgetCursor.x = savedX + child.x;
-                    widgetCursor.y = savedY + child.y;
-                    widgetCursor.w = child.w;
-                    widgetCursor.h = child.h;
-                } else {
-                    // after LAYOUT_MAX_CHILDREN: not shown
-                    widgetCursor.x = savedX;
-                    widgetCursor.y = savedY;
-                    widgetCursor.w = 0;
-                    widgetCursor.h = 0;
-                }
-
-                // the opacity at the position of the timeline of the child (its
-                // size is in the layout)
-                auto savedOpacity = widgetCursor.opacity;
-                if (widgetCursor.widget->timeline.count > 0) {
-                    Rect timelineRect;
-                    applyTimeline(widgetCursor, timelineRect);
-                }
-
-                g_layoutPlacedWidget = widgetCursor.widget;
-                enumWidget();
-
-                widgetCursor.opacity = savedOpacity;
+            if ((int)index < layoutCount) {
+                auto &child = layout[index];
+                widgetCursor.x = savedX + child.x;
+                widgetCursor.y = savedY + child.y;
+                widgetCursor.w = child.w;
+                widgetCursor.h = child.h;
+            } else {
+                // after LAYOUT_MAX_CHILDREN: not shown
+                widgetCursor.x = savedX;
+                widgetCursor.y = savedY;
+                widgetCursor.w = 0;
+                widgetCursor.h = 0;
             }
 
-            g_layoutPlacedWidget = savedLayoutPlacedWidget;
-            widgetCursor.x = savedX;
-            widgetCursor.y = savedY;
+            // the opacity at the position of the timeline of the child (its
+            // size is in the layout)
+            auto savedOpacity = widgetCursor.opacity;
+            if (widgetCursor.widget->timeline.count > 0) {
+                Rect timelineRect;
+                applyTimeline(widgetCursor, timelineRect);
+            }
+
+            g_layoutPlacedWidget = widgetCursor.widget;
+            enumWidget();
+
+            widgetCursor.opacity = savedOpacity;
         }
-	}
+
+        g_layoutPlacedWidget = savedLayoutPlacedWidget;
+        widgetCursor.x = savedX;
+        widgetCursor.y = savedY;
+    }
 
 	widgetCursor.widget = savedWidget;
 	widgetCursor.y = yBeforeScroll;
@@ -358,25 +253,6 @@ void ContainerWidgetState::enumChildren() {
 	}
 
 	if (g_findCallback == nullptr) {
-		if (overlay) {
-			const Style *style = getStyle(widgetCursor.widget->style);
-
-			display::endBufferRendering(
-				displayBufferIndex,
-				widgetCursor.x,
-				widgetCursor.y,
-				overlay ? overlay->width : widgetCursor.w,
-				overlay ? overlay->height : widgetCursor.h,
-				(widget->flags & SHADOW_FLAG) != 0,
-				style->opacity,
-				xOffset,
-				yOffset,
-				nullptr
-			);
-
-			displayBufferIndex = -1;
-		}
-
 		if (!widgetCursor.refreshed) {
 			widgetCursor.popBackground();
 		}

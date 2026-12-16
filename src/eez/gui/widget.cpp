@@ -539,9 +539,6 @@ static ScrollLists g_foundWidgetScrollLists;
 static Rect g_foundWidgetTouchRect;
 Rect g_findClipRect;
 
-int g_xOverlayOffset = 0;
-int g_yOverlayOffset = 0;
-
 static AppContext *g_popPageAppContext;
 
 #ifndef MIN_TOUCH_DETECTION_SIZE
@@ -567,28 +564,19 @@ static Rect getTouchDetectionRect(int x, int y, int w, int h) {
 }
 
 // x, y, w and h are set to the touch detection rectangle of the current widget
-static bool isFindPointInsideWidget(Overlay *overlay, int &x, int &y, int &w, int &h) {
+static bool isFindPointInsideWidget(int &x, int &y, int &w, int &h) {
     WidgetCursor &widgetCursor = g_widgetCursor;
 
-	if (overlay) {
-		getOverlayOffset(widgetCursor, g_xOverlayOffset, g_yOverlayOffset);
-	}
+    x = widgetCursor.x;
+    y = widgetCursor.y;
 
-	x = widgetCursor.x + g_xOverlayOffset;
-	y = widgetCursor.y + g_yOverlayOffset;
-
-	if (overlay) {
-		g_xOverlayOffset = 0;
-		g_yOverlayOffset = 0;
-	}
-
-    w = overlay ? overlay->width : widgetCursor.w;
+    w = widgetCursor.w;
     if (w < MIN_TOUCH_DETECTION_SIZE) {
         x = x - (MIN_TOUCH_DETECTION_SIZE - w) / 2;
         w = MIN_TOUCH_DETECTION_SIZE;
     }
 
-    h = overlay ? overlay->height : widgetCursor.h;
+    h = widgetCursor.h;
     if (h < MIN_TOUCH_DETECTION_SIZE) {
         y = y - (MIN_TOUCH_DETECTION_SIZE - h) / 2;
         h = MIN_TOUCH_DETECTION_SIZE;
@@ -652,10 +640,8 @@ static void findWidgetStep() {
 
     const Widget *widget = widgetCursor.widget;
 
-    Overlay *overlay = getOverlay(widgetCursor);
-
     int x, y, w, h;
-    bool inside = isFindPointInsideWidget(overlay, x, y, w, h);
+    bool inside = isFindPointInsideWidget(x, y, w, h);
 
     // scrollable list is found only if touch is not on some other widget inside the list
     bool isScrollList = g_clicked && isTouchScrollableList(widgetCursor);
@@ -665,42 +651,31 @@ static void findWidgetStep() {
         int dy = g_findWidgetAtY - (y + h / 2);
         int distance = dx * dx + dy * dy;
 
-        auto action = getWidgetAction(widgetCursor);
-        if (action == EEZ_ACTION_ID_DRAG_OVERLAY) {
-            if (overlay && !overlay->state) {
-                return;
-            }
+        if (
+            !g_foundWidget ||
+            distance <= g_distanceToFoundWidget ||
+            g_foundWidget.widget->type == WIDGET_TYPE_APP_VIEW ||
+            g_foundWidget.widget->type == WIDGET_TYPE_LIST ||
+            g_foundWidget.widget->type == WIDGET_TYPE_GRID
+        ) {
             g_foundWidget = widgetCursor;
-            g_distanceToFoundWidget = INT_MAX;
-            g_foundWidgetScrollLists.count = 0;
+            // A scrollable list is found only if the touch is on no
+            // widget inside of it: any widget found after it is found
+            // instead, also where the touch is nearer to the center of
+            // the list than to the center of the widget (near an edge of
+            // a wide row in the middle of the list).
+            g_distanceToFoundWidget = isScrollList ? INT_MAX : distance;
             g_foundWidgetTouchRect = getTouchDetectionRect(x, y, w, h);
-        } else {
-            if (
-				!g_foundWidget ||
-				distance <= g_distanceToFoundWidget ||
-				g_foundWidget.widget->type == WIDGET_TYPE_APP_VIEW ||
-				g_foundWidget.widget->type == WIDGET_TYPE_LIST ||
-				g_foundWidget.widget->type == WIDGET_TYPE_GRID
-			) {
-                g_foundWidget = widgetCursor;
-                // A scrollable list is found only if the touch is on no
-                // widget inside of it: any widget found after it is found
-                // instead, also where the touch is nearer to the center of
-                // the list than to the center of the widget (near an edge of
-                // a wide row in the middle of the list).
-                g_distanceToFoundWidget = isScrollList ? INT_MAX : distance;
-                g_foundWidgetTouchRect = getTouchDetectionRect(x, y, w, h);
-                g_foundWidgetScrollLists = g_findEnclosingScrollLists;
-                if (isScrollList && g_foundWidgetScrollLists.count < MAX_NESTED_SCROLL_LISTS) {
-                    g_foundWidgetScrollLists.lists[g_foundWidgetScrollLists.count++] = widgetCursor;
-                }
+            g_foundWidgetScrollLists = g_findEnclosingScrollLists;
+            if (isScrollList && g_foundWidgetScrollLists.count < MAX_NESTED_SCROLL_LISTS) {
+                g_foundWidgetScrollLists.lists[g_foundWidgetScrollLists.count++] = widgetCursor;
+            }
 
-                // if found widget is AppView, make sure we set right AppContext
-                if (widget->type == WIDGET_TYPE_APP_VIEW) {
-                    if (widget->data != EEZ_DATA_ID_NONE) {
-                        Value appContextValue = get(widgetCursor, widget->data);
-                        g_foundWidget.appContext = (AppContext *)appContextValue.getVoidPointer();
-                    }
+            // if found widget is AppView, make sure we set right AppContext
+            if (widget->type == WIDGET_TYPE_APP_VIEW) {
+                if (widget->data != EEZ_DATA_ID_NONE) {
+                    Value appContextValue = get(widgetCursor, widget->data);
+                    g_foundWidget.appContext = (AppContext *)appContextValue.getVoidPointer();
                 }
             }
         }
@@ -718,9 +693,6 @@ WidgetCursor findWidget(int16_t x, int16_t y, bool clicked) {
 
     g_findWidgetAtX = x;
     g_findWidgetAtY = y;
-
-    g_xOverlayOffset = 0;
-    g_yOverlayOffset = 0;
 
     g_popPageAppContext = nullptr;
 
@@ -765,13 +737,8 @@ static void findActivePageWidgetStep() {
         return;
     }
 
-    Overlay *overlay = getOverlay(widgetCursor);
-    if (overlay && !overlay->state) {
-        return;
-    }
-
     int x, y, w, h;
-    g_found = isFindPointInsideWidget(overlay, x, y, w, h);
+    g_found = isFindPointInsideWidget(x, y, w, h);
 }
 
 bool isOutsideActivePageWidgets(AppContext *appContext, int16_t x, int16_t y) {
@@ -781,9 +748,6 @@ bool isOutsideActivePageWidgets(AppContext *appContext, int16_t x, int16_t y) {
 
     g_findWidgetAtX = x;
     g_findWidgetAtY = y;
-
-    g_xOverlayOffset = 0;
-    g_yOverlayOffset = 0;
 
     g_findPageAppContext = appContext;
     g_findPageEnumerated = false;

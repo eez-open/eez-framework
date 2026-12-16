@@ -379,13 +379,6 @@
         "native": true
       },
       {
-        "objID": "e7351680-c50a-5581-b22d-72fec1a0c37c",
-        "name": "gui_overlay",
-        "tags": "gui",
-        "type": "any",
-        "native": true
-      },
-      {
         "objID": "a0d0e2ba-0bbb-5f92-b480-68a7e36555d8",
         "name": "gui_keypad_ok_enabled",
         "tags": "gui, keypad",
@@ -844,17 +837,6 @@
     ]
   },
   "actions": [
-    {
-      "objID": "50db0e44-fb41-5c7d-ba5c-bd9dbeb8b385",
-      "name": "drag_overlay",
-      "tags": "base",
-      "implementationType": "native",
-      "components": [],
-      "connectionLines": [],
-      "localVariables": [],
-      "componentGroups": [],
-      "userProperties": []
-    },
     {
       "objID": "40c9a059-cd74-5fd9-89e3-d7e565e12f58",
       "name": "edit",
@@ -31320,56 +31302,6 @@
               "eventName": "CLICKED",
               "handlerType": "action",
               "action": "gui_click_a"
-            }
-          ]
-        }
-      ],
-      "connectionLines": [],
-      "localVariables": [],
-      "userProperties": [],
-      "componentGroups": []
-    },
-    {
-      "objID": "64fda659-6127-5c3c-8920-c119ab65bacb",
-      "name": "gui_overlay_page",
-      "tags": "gui",
-      "left": 0,
-      "top": 0,
-      "width": 800,
-      "height": 480,
-      "components": [
-        {
-          "type": "ContainerWidget",
-          "objID": "0c7c8009-a15f-5f7c-956f-444c87795c4f",
-          "left": 500,
-          "top": 300,
-          "width": 200,
-          "height": 100,
-          "style": {
-            "useStyle": "gui_popup"
-          },
-          "overlay": "gui_overlay",
-          "layout": "static",
-          "eventHandlers": [
-            {
-              "objID": "856b531c-7a7d-5302-8d39-22b3a4251e76",
-              "eventName": "CLICKED",
-              "handlerType": "action",
-              "action": "drag_overlay"
-            }
-          ],
-          "widgets": [
-            {
-              "type": "TextWidget",
-              "objID": "50cd0d30-e275-53ad-ba73-41d4c2ab01b0",
-              "left": 50,
-              "top": 30,
-              "width": 100,
-              "height": 40,
-              "style": {
-                "useStyle": "gui_popup"
-              },
-              "text": "Drag"
             }
           ]
         }

@@ -57,9 +57,6 @@ void action_later() {
     }
 }
 
-void action_drag_overlay() {
-}
-
 void action_scroll() {
 }
 

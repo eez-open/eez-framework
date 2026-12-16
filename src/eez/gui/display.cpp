@@ -278,7 +278,7 @@ inline void setDirty() {
 }
 inline bool isDirty() { return g_dirty; }
 
-// The render buffers, one for each page and overlay drawn in a frame (see
+// The render buffers, one for each page drawn in a frame (see
 // beginBufferRendering). NUM_AUX_BUFFERS of them are allocated by init, the
 // others when they are needed the first time, and then kept.
 #ifndef NUM_AUX_BUFFERS

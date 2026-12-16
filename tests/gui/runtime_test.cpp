@@ -1,7 +1,7 @@
 /*
  * eez-framework tests: gui/gui.cpp (actions, override style rules, blink),
  * gui/data.cpp, gui/thread.cpp (the GUI queue and other threads),
- * gui/update.cpp, gui/overlay.cpp and gui/animation.cpp.
+ * gui/update.cpp and gui/animation.cpp.
  */
 
 #include <stdlib.h>
@@ -341,81 +341,6 @@ TEST("gui/update: the new page is drawn on the frame after showPage") {
     harness::frame(1);
     CHECK_EQ(rgb(A_BTN1_X - 60, A_BTN1_Y), 0u);
     CHECK_EQ(rgb(B_BTN1_X, B_BTN1_Y - 25), 0xC06020u);
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// overlay.cpp
-
-static void showOverlay() {
-    g_overlay = Overlay();
-    g_overlay.x = 500;
-    g_overlay.y = 300;
-    g_overlay.width = 200;
-    g_overlay.height = 100;
-    g_overlay.state = 1;
-    g_overlay.widgetOverrides = nullptr;
-    g_overlayEnabled = true;
-    app()->showPage(PAGE_ID_GUI_OVERLAY_PAGE);
-    harness::frame(2);
-    harness::advance(400);
-}
-
-TEST("gui/overlay: the overlay is drawn at its position") {
-    showOverlay();
-    CHECK_EQ(rgb(510, 310), 0x202020u);
-    CHECK_EQ(rgb(490, 310), 0u);
-    auto widgetCursor = findWidget(600, 350, false);
-    REQUIRE(widgetCursor.widget != nullptr);
-    CHECK_EQ(getWidgetAction(widgetCursor), (int)ACTION_ID_DRAG_OVERLAY);
-}
-
-TEST("gui/overlay: dragging the overlay moves it") {
-    showOverlay();
-    press(600, 350);
-    moveTo(550, 320);
-    moveTo(450, 250);
-    releaseTouch();
-    CHECK(g_overlay.moved);
-    CHECK_EQ(g_overlay.xOffsetMaximized, -150);
-    CHECK_EQ(g_overlay.yOffsetMaximized, -100);
-    harness::frame(2);
-    CHECK_EQ(rgb(360, 210), 0x202020u);
-    CHECK_EQ(rgb(510, 310), 0u);
-    auto widgetCursor = findWidget(450, 250, false);
-    REQUIRE(widgetCursor.widget != nullptr);
-    CHECK_EQ(getWidgetAction(widgetCursor), (int)ACTION_ID_DRAG_OVERLAY);
-}
-
-TEST("gui/overlay: the overlay stays on the display") {
-    showOverlay();
-    press(600, 350);
-    moveTo(300, 200);
-    moveTo(10, 10);
-    releaseTouch();
-    harness::frame(2);
-    // container at 500, 300: with the offset the overlay is not left of or above the display
-    CHECK(500 + g_overlay.xOffsetMaximized >= 0);
-    CHECK(300 + g_overlay.yOffsetMaximized >= 0);
-}
-
-TEST("gui/overlay: a hidden overlay is not drawn and not found") {
-    showOverlay();
-    g_overlay.state = 0;
-    harness::frame(2);
-    CHECK_EQ(rgb(510, 310), 0u);
-    auto widgetCursor = findWidget(600, 350, false);
-    CHECK(!widgetCursor.widget || getWidgetAction(widgetCursor) != ACTION_ID_DRAG_OVERLAY);
-}
-
-TEST("gui/overlay: a minimized overlay has its own offset") {
-    showOverlay();
-    g_overlay.visibility = OVERLAY_MINIMIZED;
-    press(600, 350);
-    moveTo(550, 320);
-    moveTo(500, 300);
-    releaseTouch();
-    CHECK_EQ(g_overlay.xOffsetMinimized, -100);
-    CHECK_EQ(g_overlay.xOffsetMaximized, 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////

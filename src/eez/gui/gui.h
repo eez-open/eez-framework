@@ -96,7 +96,6 @@ extern const int EEZ_DATA_ID_KEYPAD_TEXT;
 extern const int EEZ_DATA_ID_ALERT_MESSAGE;
 
 static const int EEZ_ACTION_ID_NONE = 0;
-extern const int EEZ_ACTION_ID_DRAG_OVERLAY;
 extern const int EEZ_ACTION_ID_EDIT;
 extern const int EEZ_ACTION_ID_SCROLL;
 
@@ -131,7 +130,6 @@ extern const int EEZ_FONT_ID_SHADOW;
 #include <eez/gui/page_swipe.h>
 #include <eez/gui/app_context.h>
 #include <eez/gui/update.h>
-#include <eez/gui/overlay.h>
 #include <eez/gui/font.h>
 #include <eez/gui/draw.h>
 #include <eez/gui/layout.h>

@@ -34,15 +34,15 @@ namespace gui {
 #define CONTAINER_WIDGET_SCROLL_NONE 0
 #define CONTAINER_WIDGET_SCROLL_VERTICAL 1
 
-// ContainerWidget::flags (also SHADOW_FLAG of core/assets.h): a row or column has a line of 1 px in the border color of
-// its style between the visible children, in the middle of the gap (the gap is
-// at least 1 px), across the container inside of its border
+// ContainerWidget::flags: a row or column has a line of 1 px in the border
+// color of its style between the visible children, in the middle of the gap
+// (the gap is at least 1 px), across the container inside of its border
 #define CONTAINER_WIDGET_DIVIDERS_FLAG (1 << 6)
 
 struct ContainerWidget : public Widget {
 	ListOfAssetsPtr<Widget> widgets;
 	uint16_t flags;
-	int16_t overlay;
+	uint16_t reserved;
     uint8_t layout; // CONTAINER_WIDGET_LAYOUT_...
     // a row or column: the main axis (LAYOUT_JUSTIFY_...) and the cross axis
     // (LAYOUT_ALIGN_..., LAYOUT_ALIGN_AUTO is the start) alignment of the
@@ -60,10 +60,6 @@ struct ContainerWidget : public Widget {
 struct ContainerWidgetState : public ScrollableWidgetState {
 	WidgetStateFlags flags;
 	int styleId;
-	Overlay *overlay;
-    int overlayState;
-    int displayBufferIndex = -1;
-	bool displayBufferSelected;
 	bool repainted = false;
     // a row or column: the hash of the last layout, the container is drawn
     // again with its children when the layout changes
@@ -72,7 +68,6 @@ struct ContainerWidgetState : public ScrollableWidgetState {
     bool updateState() override;
 	void render() override;
 	void enumChildren() override;
-	void renderOverlayChildren();
 };
 
 } // namespace gui

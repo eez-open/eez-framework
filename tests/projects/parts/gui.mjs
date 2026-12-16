@@ -62,7 +62,6 @@ export const GLOBALS = [
     variable("gui_switch", "boolean", null, { native: true }),
     variable("gui_switch2", "boolean", null, { native: true }),
     variable("gui_name", "string", null, { native: true }),
-    variable("gui_overlay", "any", null, { native: true }),
     variable("gui_keypad_ok_enabled", "boolean", null, { native: true }),
     variable("gui_keypad_option1_text", "string", null, { native: true }),
     variable("gui_choice", "integer", null, { native: true }),
@@ -208,17 +207,6 @@ const LISTS = page("gui_lists", [
     button("gui/lists/btn", 500, 400, 200, 60, "L1", "gui_click_a"),
 ]);
 
-// a draggable overlay: container with the overlay data and the drag_overlay action
-const OVERLAY = page("gui_overlay_page", [
-    widget("ContainerWidget", "gui/overlay/container", 500, 300, 200, 100, "gui_popup", {
-        overlay: "gui_overlay", layout: "static",
-        eventHandlers: [eventHandler("gui/overlay/container", "CLICKED", "drag_overlay")],
-        widgets: [
-            text("gui/overlay/title", 50, 30, 100, 40, "Drag", "gui_popup"),
-        ],
-    }),
-]);
-
 // a container that scrolls vertically: 10 rows of 60 px (static layout) in
 // 300 px at 0, 0, 400x300
 const SCROLL = page("gui_scroll", [
@@ -332,7 +320,7 @@ const RESIZE = page("gui_resize", [
     widget("UserWidgetWidget", "gui/resize/bigger", 400, 0, 300, 480, "default", { userWidgetPageName: "gui_resize_view" }),
 ]);
 
-export const PAGES = [PAGE_A, PAGE_B, POPUP, POPUP2, DIALOG, TRANSPARENT, YES_NO, numericKeypad(), textKeypad(), LISTS, OVERLAY,
+export const PAGES = [PAGE_A, PAGE_B, POPUP, POPUP2, DIALOG, TRANSPARENT, YES_NO, numericKeypad(), textKeypad(), LISTS,
     SCROLL, SCROLL_WIDGETS, ROUNDED, LIGHT, SWITCH_ROWS, RESIZE, SCROLL_LIST];
 
 export const USER_WIDGETS = [RESIZE_VIEW];

@@ -265,11 +265,7 @@ static bool canTouchScrollCapture(bool atTouchDown) {
         }
 
         // widget is gone if the action executed at touch down changed the page
-        if (!g_foundWidgetAtDown) {
-            return false;
-        }
-
-        return getWidgetAction(g_foundWidgetAtDown) != EEZ_ACTION_ID_DRAG_OVERLAY;
+        return (bool)g_foundWidgetAtDown;
     }
 
     if (g_onTouchFunction == onWidgetTouch) {
@@ -546,10 +542,7 @@ static void onWidgetDefaultTouch(const WidgetCursor &widgetCursor, Event &touchE
 
     // press cancel: outside, the widget isn't pressed and gets no action
     // (an action executed at touch down stays executed)
-    if (
-        action != EEZ_ACTION_ID_DRAG_OVERLAY &&
-        (touchEvent.type == EVENT_TYPE_TOUCH_MOVE || touchEvent.type == EVENT_TYPE_TOUCH_UP)
-    ) {
+    if (touchEvent.type == EVENT_TYPE_TOUCH_MOVE || touchEvent.type == EVENT_TYPE_TOUCH_UP) {
         bool inside = isInsidePressRect(touchEvent);
         if (inside != g_pressInside) {
             g_pressInside = inside;
@@ -564,10 +557,7 @@ static void onWidgetDefaultTouch(const WidgetCursor &widgetCursor, Event &touchE
         g_touchActionExecuted = false;
         g_touchActionExecutedAtDown = false;
 
-        if (action == EEZ_ACTION_ID_DRAG_OVERLAY) {
-            dragOverlay(touchEvent);
-            g_activeWidget = widgetCursor;
-        } else if (widgetCursor.appContext->testExecuteActionOnTouchDown(action)) {
+        if (widgetCursor.appContext->testExecuteActionOnTouchDown(action)) {
             executeAction(widgetCursor, action);
             g_touchActionExecutedAtDown = true;
             if (widgetCursor.appContext->isAutoRepeatAction(action)) {
@@ -575,10 +565,6 @@ static void onWidgetDefaultTouch(const WidgetCursor &widgetCursor, Event &touchE
             }
         } else {
             g_activeWidget = widgetCursor;
-        }
-    } else if (touchEvent.type == EVENT_TYPE_TOUCH_MOVE) {
-        if (action == EEZ_ACTION_ID_DRAG_OVERLAY) {
-            dragOverlay(touchEvent);
         }
     } else if (touchEvent.type == EVENT_TYPE_AUTO_REPEAT) {
         if (g_pressInside && widgetCursor.appContext->isWidgetActionEnabled(widgetCursor) && widgetCursor.appContext->isAutoRepeatAction(action)) {
@@ -599,11 +585,7 @@ static void onWidgetDefaultTouch(const WidgetCursor &widgetCursor, Event &touchE
     } else if (touchEvent.type == EVENT_TYPE_TOUCH_UP) {
         if (!g_touchActionExecutedAtDown && g_pressInside) {
             if (!g_touchActionExecuted) {
-                if (action == EEZ_ACTION_ID_DRAG_OVERLAY) {
-                    dragOverlay(touchEvent);
-                } else {
-                    executeAction(widgetCursor, action);
-                }
+                executeAction(widgetCursor, action);
             }
         }
     }
