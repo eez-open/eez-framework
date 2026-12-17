@@ -922,6 +922,13 @@ f.log("log", '"showpage push done"');
 f.chain("start", "show", "log");
 addPage(f);
 
+f = new Flow("showpage_animation");
+f.start();
+f.add("ShowPageActionComponent", "show", [], [], { page: "flow_target", mode: "push", animation: "slideLeft" });
+f.log("log", '"showpage animation done"');
+f.chain("start", "show", "log");
+addPage(f);
+
 f = new Flow("showpage_set");
 f.start();
 f.add("ShowPageActionComponent", "show", [], [], { page: "flow_target", mode: "set" });

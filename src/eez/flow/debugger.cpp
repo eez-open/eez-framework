@@ -830,93 +830,78 @@ void logScpiQueryResult(FlowState *flowState, unsigned componentIndex, const cha
     }
 }
 
-#if EEZ_OPTION_GUI
-void onPageChanged(int previousPageId, int activePageId, bool activePageIsFromStack, bool previousPageIsStillOnStack) {
-    if (flow::isFlowStopped()) {
-        return;
-    }
-
-    if (previousPageId == activePageId) {
-        return;
-    }
-
-    if (!previousPageIsStillOnStack) {
-		WidgetCursor widgetCursor;
-		getPageAsset(previousPageId, widgetCursor);
-		if (widgetCursor.flowState) {
-			onEvent(widgetCursor.flowState, FLOW_EVENT_CLOSE_PAGE, Value());
-		}
-    }
-
-    if (!activePageIsFromStack) {
-		WidgetCursor widgetCursor;
-		getPageAsset(activePageId, widgetCursor);
-		if (widgetCursor.flowState) {
-			onEvent(widgetCursor.flowState, FLOW_EVENT_OPEN_PAGE, Value());
-		}
-    }
-
-    if (g_debuggedAssetsFilter && g_debuggedAssets) {
-        // the page id in the debugged assets, e.g. an external page id
-        Assets *assets = nullptr;
-        int pageId = activePageId;
-        if (pageId < 0) {
-            pageId = gui::g_hooks.resolveExternalPage(pageId, &assets);
-        }
-        if (assets != g_debuggedAssets) {
-            return;
-        }
-        activePageId = pageId;
-    } else if (g_debuggedAssetsFilter) {
-        return;
-    }
-
-	if (isSubscribedTo(MESSAGE_TO_DEBUGGER_PAGE_CHANGED)) {
+static void notifyDebuggerPageChanged(int pageId) {
+    if (isSubscribedTo(MESSAGE_TO_DEBUGGER_PAGE_CHANGED)) {
         char buffer[256];
         snprintf(buffer, sizeof(buffer), "%d\t%d\n",
             MESSAGE_TO_DEBUGGER_PAGE_CHANGED,
-            activePageId
+            pageId
         );
         writeDebuggerBufferHook(buffer, (uint32_t)strlen(buffer));
     }
 }
-#else
-void onPageChanged(int previousPageId, int activePageId, bool activePageIsFromStack, bool previousPageIsStillOnStack) {
-    if (flow::isFlowStopped()) {
+
+#if EEZ_OPTION_GUI
+
+static void sendPageEvent(int pageId, FlowEvent event) {
+    if (isFlowStopped()) {
         return;
     }
 
-    if (previousPageId == activePageId) {
-        return;
-    }
-
-    if (!previousPageIsStillOnStack) {
-        if (previousPageId > 0) {
-            auto flowState = getPageFlowState(g_mainAssets, previousPageId - 1);
-            if (flowState) {
-                onEvent(flowState, FLOW_EVENT_CLOSE_PAGE, Value());
-            }
-        }
-    }
-
-    if (!activePageIsFromStack) {
-        if (activePageId > 0) {
-            auto flowState = getPageFlowState(g_mainAssets, activePageId - 1);
-            if (flowState) {
-                onEvent(flowState, FLOW_EVENT_OPEN_PAGE, Value());
-            }
-        }
-    }
-
-	if (isSubscribedTo(MESSAGE_TO_DEBUGGER_PAGE_CHANGED)) {
-        char buffer[256];
-        snprintf(buffer, sizeof(buffer), "%d\t%d\n",
-            MESSAGE_TO_DEBUGGER_PAGE_CHANGED,
-            activePageId
-        );
-        writeDebuggerBufferHook(buffer, strlen(buffer));
+    WidgetCursor widgetCursor;
+    getPageAsset(pageId, widgetCursor);
+    if (widgetCursor.flowState) {
+        onEvent(widgetCursor.flowState, event, Value());
     }
 }
+
+void onPageOpened(int pageId) {
+    sendPageEvent(pageId, FLOW_EVENT_OPEN_PAGE);
+}
+
+void onPageClosed(int pageId) {
+    sendPageEvent(pageId, FLOW_EVENT_CLOSE_PAGE);
+}
+
+void onActivePageChanged(int pageId) {
+    if (isFlowStopped()) {
+        return;
+    }
+
+    if (g_debuggedAssetsFilter) {
+        // the page id in the debugged assets, e.g. an external page id
+        Assets *assets = nullptr;
+        if (pageId < 0) {
+            pageId = gui::g_hooks.resolveExternalPage(pageId, &assets);
+        }
+        if (!g_debuggedAssets || assets != g_debuggedAssets) {
+            return;
+        }
+    }
+
+    notifyDebuggerPageChanged(pageId);
+}
+
+#else
+
+static void sendPageEvent(int pageId, FlowEvent event) {
+    auto flowState = pageId > 0 ? getPageFlowState(g_mainAssets, pageId - 1) : nullptr;
+    if (flowState) {
+        onEvent(flowState, event, Value());
+    }
+}
+
+void onPageChanged(int previousPageId, int activePageId) {
+    if (isFlowStopped() || previousPageId == activePageId) {
+        return;
+    }
+
+    sendPageEvent(previousPageId, FLOW_EVENT_CLOSE_PAGE);
+    sendPageEvent(activePageId, FLOW_EVENT_OPEN_PAGE);
+
+    notifyDebuggerPageChanged(activePageId);
+}
+
 #endif // EEZ_OPTION_GUI
 
 } // namespace flow

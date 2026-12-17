@@ -65,8 +65,8 @@ struct ScrollableWidgetState : public WidgetState {
     // scroll). Touch scroll also keeps it for the page on the stack (see
     // WIDGET_MEMORY_SCROLL_POSITION), from where a new state takes it.
     bool localPosition;
-    // the page stack index of the page with the widget
-    int pageStackIndex = -1;
+    // the page with the widget (PageOnStack::instanceId)
+    uint32_t pageInstanceId = 0;
     bool isVertical;
     int pitch;          // distance between two lines in px
     int lineExtent;     // line size along the scroll direction in px (without gap)

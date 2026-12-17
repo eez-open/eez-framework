@@ -116,14 +116,40 @@ std::string keypadText();
 struct TestPage : public Page {
     int allocCount = 0;
     int freeCount = 0;
+    int closedCount = 0;
     int willAppearCount = 0;
+    bool closedWhenHidden = false;
     void pageAlloc() override { allocCount++; }
     void pageFree() override { freeCount++; }
+    void pageClosed() override { closedCount++; }
     void pageWillAppear() override { willAppearCount++; }
+    bool closeWhenHidden() override { return closedWhenHidden; }
 };
 
-// protected AppContext members, called without a cast to a derived class
-bool isPageFullyCovered(AppContext *appContext, int stackIndex);
-void getPageRect(AppContext *appContext, int pageId, const Page *page, int &x, int &y, int &w, int &h);
+// the message of the toast that is shown, "<no toast>" if none is
+std::string toastMessage();
+inline bool isToastShown() { return app()->getToasts().getShown() != nullptr; }
+
+// finds the widget of an internal page for which accept returns true by
+// scanning the page; returns false if none
+template <typename Accept>
+bool findInternalWidget(InternalPage *page, Accept accept, int &x, int &y, WidgetCursor *found = nullptr) {
+    for (int yy = page->y; yy < page->y + page->height; yy += 2) {
+        for (int xx = page->x; xx < page->x + page->width; xx += 2) {
+            auto widgetCursor = page->findWidgetInternalPage(xx, yy, false);
+            if (widgetCursor.widget && accept(widgetCursor)) {
+                // a bit inside of the top left corner (the cursors of the
+                // internal pages don't have the widget size)
+                x = xx + 4;
+                y = yy + 4;
+                if (found) {
+                    *found = widgetCursor;
+                }
+                return true;
+            }
+        }
+    }
+    return false;
+}
 
 } // namespace gui_test

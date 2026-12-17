@@ -28,6 +28,7 @@ struct AppViewWidgetState : public WidgetState {
 	AppContext *appContext;
 
     bool updateState() override;
+    void render() override;
 	void enumChildren() override;
 };
 

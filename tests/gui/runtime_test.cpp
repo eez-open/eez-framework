@@ -1,7 +1,7 @@
 /*
  * eez-framework tests: gui/gui.cpp (actions, override style rules, blink),
- * gui/data.cpp, gui/thread.cpp (the GUI queue and other threads),
- * gui/update.cpp and gui/animation.cpp.
+ * gui/data.cpp, gui/thread.cpp (the GUI queue and other threads) and
+ * gui/update.cpp.
  */
 
 #include <stdlib.h>
@@ -21,9 +21,6 @@ namespace eez {
 namespace gui {
 // gui/gui.cpp
 bool isInternalAction(int actionId);
-// gui/animation.cpp (not in animation.h)
-void animateOpenCloseCallback(float t, VideoBuffer bufferOld, VideoBuffer bufferNew, VideoBuffer bufferDst);
-void animateRectsStep(float t, VideoBuffer bufferOld, VideoBuffer bufferNew, VideoBuffer bufferDst);
 }
 }
 
@@ -242,7 +239,7 @@ TEST("gui/thread: an info toast from another thread is shown by the GUI thread")
     std::thread thread([]() { app()->infoMessage("from another thread"); });
     thread.join();
     processQueuedMessages();
-    CHECK_EQ(activePageId(), (int)INTERNAL_PAGE_ID_TOAST_MESSAGE);
+    CHECK_EQ(toastMessage(), std::string("from another thread"));
 }
 
 TEST("gui/thread: a toast from another thread doesn't change the toast shown by the GUI thread") {
@@ -252,9 +249,11 @@ TEST("gui/thread: a toast from another thread doesn't change the toast shown by 
     harness::frame(1);
     std::thread thread([]() { app()->errorMessage("second"); });
     thread.join();
-    auto toast = (ToastMessagePage *)app()->getActivePage();
-    CHECK_STR(toast->messageValue.getString(), "first");
-    CHECK(!toast->hasAction());
+    CHECK_EQ(toastMessage(), std::string("first"));
+    processQueuedMessages();
+    CHECK_EQ(toastMessage(), std::string("first"));
+    app()->getToasts().close();
+    CHECK_EQ(toastMessage(), std::string("second"));
 }
 
 TEST("gui/thread: yesNoDialog from another thread doesn't change the message shown by the GUI thread") {
@@ -341,170 +340,4 @@ TEST("gui/update: the new page is drawn on the frame after showPage") {
     harness::frame(1);
     CHECK_EQ(rgb(A_BTN1_X - 60, A_BTN1_Y), 0u);
     CHECK_EQ(rgb(B_BTN1_X, B_BTN1_Y - 25), 0xC06020u);
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// animation.cpp (the callbacks are called directly with buffers of the test)
-
-static const uint32_t OLD_COLOR = 0xFF111111;
-static const uint32_t NEW_COLOR = 0xFF222222;
-
-struct AnimationBuffers {
-    std::vector<uint32_t> oldBuffer = std::vector<uint32_t>(DISPLAY_WIDTH * DISPLAY_HEIGHT, OLD_COLOR);
-    std::vector<uint32_t> newBuffer = std::vector<uint32_t>(DISPLAY_WIDTH * DISPLAY_HEIGHT, NEW_COLOR);
-    std::vector<uint32_t> dstBuffer = std::vector<uint32_t>(DISPLAY_WIDTH * DISPLAY_HEIGHT, 0);
-
-    uint32_t at(int x, int y) {
-        return dstBuffer[y * DISPLAY_WIDTH + x];
-    }
-
-    // bounding box of the pixels of the color in the visible part of dst
-    bool box(uint32_t color, int &x1, int &y1, int &x2, int &y2) {
-        x1 = y1 = 100000;
-        x2 = y2 = -1;
-        for (int y = 0; y < (int)DISPLAY_HEIGHT; y++) {
-            for (int x = 0; x < (int)DISPLAY_WIDTH; x++) {
-                if (at(x, y) == color) {
-                    if (x < x1) x1 = x;
-                    if (y < y1) y1 = y;
-                    if (x > x2) x2 = x;
-                    if (y > y2) y2 = y;
-                }
-            }
-        }
-        return x2 >= 0;
-    }
-};
-
-static void finishAnimation() {
-    // animate() started the display animation, no frame runs it
-    g_animationState.enabled = false;
-}
-
-TEST("gui/animation: the open animation grows the new page from the source rect") {
-    AnimationBuffers b;
-    animateOpen(Rect{ 350, 200, 100, 80 }, Rect{ 0, 0, 800, 480 });
-    animateOpenCloseCallback(0, b.oldBuffer.data(), b.newBuffer.data(), b.dstBuffer.data());
-    int x1, y1, x2, y2;
-    REQUIRE(b.box(NEW_COLOR, x1, y1, x2, y2));
-    CHECK_EQ(x1, 350);
-    CHECK_EQ(y1, 200);
-    CHECK(x2 >= 449 && x2 <= 450);
-    CHECK(y2 >= 279 && y2 <= 280);
-
-    animateOpenCloseCallback(1, b.oldBuffer.data(), b.newBuffer.data(), b.dstBuffer.data());
-    REQUIRE(b.box(NEW_COLOR, x1, y1, x2, y2));
-    CHECK_EQ(x1, 0);
-    CHECK_EQ(y1, 0);
-    CHECK_EQ(x2, 799);
-    CHECK_EQ(y2, 479);
-    finishAnimation();
-}
-
-TEST("gui/animation: the open animation to the full display stays inside the buffers") {
-    // the right and bottom edges are exclusive, bitBlt gets the last column
-    // and row (NEW-gui-4: it got x + w and y + h)
-    std::vector<uint32_t> oldBuffer(DISPLAY_WIDTH * DISPLAY_HEIGHT, OLD_COLOR);
-    std::vector<uint32_t> newBuffer(DISPLAY_WIDTH * DISPLAY_HEIGHT, NEW_COLOR);
-    std::vector<uint32_t> dstBuffer(DISPLAY_WIDTH * DISPLAY_HEIGHT, 0);
-    animateOpen(Rect{ 350, 200, 100, 80 }, Rect{ 0, 0, 800, 480 });
-    animateOpenCloseCallback(1, oldBuffer.data(), newBuffer.data(), dstBuffer.data());
-    finishAnimation();
-}
-
-TEST("gui/animation: the close animation starts with the closed page on the whole display") {
-    // closing to a rect at the bottom (G15: the start top used dx instead of dy)
-    AnimationBuffers b;
-    animateClose(Rect{ 0, 0, 800, 480 }, Rect{ 300, 400, 200, 80 });
-    // in the close direction the closed page is the old buffer
-    animateOpenCloseCallback(0, b.oldBuffer.data(), b.newBuffer.data(), b.dstBuffer.data());
-    int x1, y1, x2, y2;
-    REQUIRE(b.box(OLD_COLOR, x1, y1, x2, y2));
-    CHECK_EQ(x1, 0);
-    CHECK_EQ(y1, 0);
-    finishAnimation();
-}
-
-TEST("gui/animation: the close animation to a centered rect stays centered") {
-    // G15: dy missed the parentheses around dst.y + dst.h
-    AnimationBuffers b;
-    animateClose(Rect{ 0, 0, 800, 480 }, Rect{ 200, 200, 400, 80 });
-    animateOpenCloseCallback(0.2f, b.oldBuffer.data(), b.newBuffer.data(), b.dstBuffer.data());
-    int x1, y1, x2, y2;
-    REQUIRE(b.box(OLD_COLOR, x1, y1, x2, y2));
-    CHECK_NEAR(x1, 799 - x2, 1);
-    CHECK_NEAR(y1, 479 - y2, 1);
-    finishAnimation();
-}
-
-TEST("gui/animation: the close animation ends at the destination rect") {
-    AnimationBuffers b;
-    animateClose(Rect{ 0, 0, 800, 480 }, Rect{ 200, 200, 400, 80 });
-    animateOpenCloseCallback(1, b.oldBuffer.data(), b.newBuffer.data(), b.dstBuffer.data());
-    int x1, y1, x2, y2;
-    REQUIRE(b.box(OLD_COLOR, x1, y1, x2, y2));
-    CHECK_EQ(x1, 200);
-    CHECK_EQ(y1, 200);
-    CHECK(x2 >= 599 && x2 <= 600);
-    CHECK(y2 >= 279 && y2 <= 280);
-    finishAnimation();
-}
-
-TEST("gui/animation: a moved rect of the old buffer ends at its destination") {
-    AnimationBuffers b;
-    for (int y = 0; y < (int)DISPLAY_HEIGHT; y++) {
-        for (int x = 0; x < (int)DISPLAY_WIDTH; x++) {
-            b.oldBuffer[y * DISPLAY_WIDTH + x] = 0xFF000000 | (y << 12) | x;
-        }
-    }
-    g_animRects[0].buffer = BUFFER_OLD;
-    g_animRects[0].srcRect = Rect{ 100, 100, 50, 40 };
-    g_animRects[0].dstRect = Rect{ 400, 300, 50, 40 };
-    g_animRects[0].opacity = OPACITY_SOLID;
-    g_animRects[0].position = POSITION_TOP_LEFT;
-    animateRects(app(), BUFFER_NEW, 1);
-    animateRectsStep(1, b.oldBuffer.data(), b.newBuffer.data(), b.dstBuffer.data());
-    CHECK_EQ(b.at(400, 300), 0xFF000000 | (100 << 12) | 100);
-    CHECK_EQ(b.at(449, 339), 0xFF000000 | (139 << 12) | 149);
-    CHECK_EQ(b.at(399, 300), NEW_COLOR);
-    finishAnimation();
-}
-
-TEST("gui/animation: a solid color rect is clipped at the bottom of the clip rect") {
-    // G15: clipped at clip.y + clip.y instead of clip.y + clip.h
-    AnimationBuffers b;
-    g_animRects[0].buffer = BUFFER_SOLID_COLOR;
-    g_animRects[0].srcRect = Rect{ 0, 250, 100, 100 };
-    g_animRects[0].dstRect = Rect{ 0, 250, 100, 100 };
-    g_animRects[0].color = COLOR_ID_ERROR;
-    g_animRects[0].opacity = OPACITY_SOLID;
-    g_animRects[0].position = POSITION_TOP_LEFT;
-    Rect clip{ 0, 0, 800, 300 };
-    animateRects(app(), BUFFER_NEW, 1, 1.0f, &clip);
-    animateRectsStep(1, b.oldBuffer.data(), b.newBuffer.data(), b.dstBuffer.data());
-    CHECK(b.at(50, 275) != NEW_COLOR);
-    CHECK_EQ(b.at(50, 310), NEW_COLOR);
-    finishAnimation();
-}
-
-TEST("gui/animation: a rect from below the clip rect is clipped in its height") {
-    // G15: the clipping moved sy instead of cutting sh
-    AnimationBuffers b;
-    for (int y = 0; y < (int)DISPLAY_HEIGHT; y++) {
-        for (int x = 0; x < (int)DISPLAY_WIDTH; x++) {
-            b.oldBuffer[y * DISPLAY_WIDTH + x] = 0xFF000000 | (y << 12) | x;
-        }
-    }
-    g_animRects[0].buffer = BUFFER_OLD;
-    g_animRects[0].srcRect = Rect{ 0, 250, 100, 100 };
-    g_animRects[0].dstRect = Rect{ 0, 0, 100, 100 };
-    g_animRects[0].opacity = OPACITY_SOLID;
-    g_animRects[0].position = POSITION_TOP_LEFT;
-    Rect clip{ 0, 0, 800, 300 };
-    animateRects(app(), BUFFER_NEW, 1, 1.0f, &clip);
-    animateRectsStep(1, b.oldBuffer.data(), b.newBuffer.data(), b.dstBuffer.data());
-    // rows 250..299 of the old buffer (inside the clip rect) are copied to rows 0..49
-    CHECK_EQ(b.at(10, 10), 0xFF000000 | (260 << 12) | 10);
-    CHECK_EQ(b.at(10, 75), NEW_COLOR);
-    finishAnimation();
 }

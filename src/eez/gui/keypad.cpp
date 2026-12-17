@@ -73,7 +73,7 @@ void Keypad::pageFree() {
 
 void Keypad::init(AppContext *appContext, const char *label_) {
     if (m_appContext != appContext) {
-        if (m_appContext) {
+        if (m_appContext && m_appContext->getActivePage() == this) {
             m_appContext->popPage();
         }
         m_appContext = appContext;
@@ -795,11 +795,11 @@ static float getLimitTolerance(float limit) {
 }
 
 void NumericKeypad::showLessThanMinErrorMessage() {
-	m_appContext->errorMessageWithAction("Less than min. allowed value", nullptr, "Close");
+	m_appContext->errorMessage("Less than min. allowed value");
 }
 
 void NumericKeypad::showGreaterThanMaxErrorMessage() {
-	m_appContext->errorMessageWithAction("Greater than max. allowed value", nullptr, "Close");
+	m_appContext->errorMessage("Greater than max. allowed value");
 }
 
 void NumericKeypad::ok() {

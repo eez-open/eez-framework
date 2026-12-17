@@ -134,10 +134,7 @@ static ActionExecFunc g_internalActionExecFunctions[] = {
     popPage,
 
     // ACTION_ID_INTERNAL_TOAST_ACTION
-    ToastMessagePage::executeAction,
-
-    // ACTION_ID_INTERNAL_TOAST_ACTION_WITHOUT_PARAM
-    ToastMessagePage::executeActionWithoutParam,
+    ToastPage::executeAction,
 
     // ACTION_ID_INTERNAL_MENU_WITH_BUTTONS
     MenuWithButtonsPage::executeAction,

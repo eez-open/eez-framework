@@ -347,6 +347,9 @@ extern EnumWidgetsCallback g_findCallback;
 void forEachWidget(EnumWidgetsCallback callback);
 
 WidgetCursor findWidget(int16_t x, int16_t y, bool clicked = true);
+// the last findWidget closed a dialog or a toast that was touched outside of it
+// (clicked): the touch is not for anything else
+bool isPageTouchedOutside();
 
 // point is outside if it is not on some visible widget of the active page
 // (widgets not on the screen and transparent containers are not taken into account)

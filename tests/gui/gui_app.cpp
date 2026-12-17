@@ -144,20 +144,14 @@ std::string keypadText() {
     return value.getString() ? value.getString() : "";
 }
 
-// protected members of AppContext through member pointers of a derived class
-struct AppContextAccess : public AppContext {
-    using AppContext::isPageFullyCovered;
-    using AppContext::getPageRect;
-};
-
-bool isPageFullyCovered(AppContext *appContext, int stackIndex) {
-    bool (AppContext::*f)(int) = &AppContextAccess::isPageFullyCovered;
-    return (appContext->*f)(stackIndex);
-}
-
-void getPageRect(AppContext *appContext, int pageId, const Page *page, int &x, int &y, int &w, int &h) {
-    bool (AppContext::*f)(int, const Page *, int &, int &, int &, int &) = &AppContextAccess::getPageRect;
-    (appContext->*f)(pageId, page, x, y, w, h);
+std::string toastMessage() {
+    const Toast *toast = app()->getToasts().getShown();
+    if (!toast) {
+        return "<no toast>";
+    }
+    char text[256];
+    toast->message.toText(text, sizeof(text));
+    return text;
 }
 
 } // namespace gui_test

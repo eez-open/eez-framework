@@ -76,7 +76,7 @@ TEST("render/compose: golden info toast") {
     render::showPage(PAGE_ID_RENDER_TEXT_ALIGN);
     harness::appContext()->infoMessage("Info toast message");
     harness::frame(3);
-    CHECK_EQ(harness::appContext()->getActivePageId(), (int)INTERNAL_PAGE_ID_TOAST_MESSAGE);
+    CHECK(harness::appContext()->getToasts().getShown() != nullptr);
     CHECK_GOLDEN("compose_toast", render::captureFrame());
 }
 

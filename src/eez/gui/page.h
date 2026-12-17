@@ -24,20 +24,33 @@ extern Value g_alertMessage;
 // longer text is cut at a UTF-8 character boundary. A null text is copied as an
 // empty text.
 void copyTextToBuffer(char *buffer, size_t bufferSize, const char *text);
+// the same for the text of the value
+void copyValueTextToBuffer(char *buffer, size_t bufferSize, const Value &value);
 
 ////////////////////////////////////////////////////////////////////////////////
 
 class Page {
     friend class AppContext;
+    friend class ToastStack;
 
 public:
     virtual ~Page() {
     }
 
     virtual void pageAlloc();
+    // The page is not drawn anymore. This is later than pageClosed: a closed
+    // page is drawn until its animation ends.
     virtual void pageFree();
 
+    // the page is shown: it is opened, the pages above it are closed or its
+    // stack is shown again
     virtual void pageWillAppear();
+    // the page is closed, it is not on a page stack anymore
+    virtual void pageClosed();
+
+    // true: the page doesn't stay open when another page stack is shown instead
+    // of its stack, it is closed then with the pages above it
+    virtual bool closeWhenHidden();
 
     virtual void onEncoder(int counter);
     virtual void onEncoderClicked();
@@ -79,6 +92,8 @@ public:
 	virtual WidgetCursor findWidgetInternalPage(int x, int y, bool clicked) = 0;
     virtual bool canClickPassThrough();
     virtual bool closeIfTouchedOutside();
+    // touched outside
+    virtual void close();
 
     int x;
     int y;
@@ -87,81 +102,6 @@ public:
 
 protected:
     Widget widget;
-};
-
-////////////////////////////////////////////////////////////////////////////////
-
-enum ToastType {
-    INFO_TOAST,
-    ERROR_TOAST
-};
-
-// The toast page is one object: a new toast replaces the toast shown before.
-// The texts (the message and the action label) are copied into the page.
-class ToastMessagePage : public InternalPage {
-    friend class AppContext;
-
-    static ToastMessagePage *findFreePage();
-
-public:
-    static ToastMessagePage *create(AppContext *appContext, ToastType type, const char *message, bool autoDismiss = false);
-    static ToastMessagePage *create(AppContext *appContext, ToastType type, Value message);
-    static ToastMessagePage *create(AppContext *appContext, ToastType type, Value message, bool autoDismiss);
-    // dismissed: called with actionParam when the toast is closed without its
-    // button (touched outside, closed by code, replaced by another page or by a
-    // newer toast)
-    static ToastMessagePage *create(AppContext *appContext, ToastType type, Value message, void (*action)(int param), const char *actionLabel, int actionParam, void (*dismissed)(int param) = nullptr);
-    static ToastMessagePage *create(AppContext *appContext, ToastType type, const char *message, void (*action)(), const char *actionLabel);
-    static ToastMessagePage *create(AppContext *appContext, ToastType type, Value message, void (*action)(), const char *actionLabel);
-
-    void init(AppContext *appContext, ToastType type, const Value& message);
-
-    void pageFree();
-
-    void onEncoder(int counter);
-    void onEncoderClicked();
-
-    void updateInternalPage();
-    WidgetCursor findWidgetInternalPage(int x, int y, bool clicked);
-    bool canClickPassThrough();
-    bool closeIfTouchedOutside();
-
-    bool hasAction() {
-      return actionWidget.action != 0;
-    }
-
-    static void executeAction();
-    static void executeActionWithoutParam();
-
-	AppContext *appContext;
-    Value messageValue;
-
-private:
-    ToastType type;
-
-    static const size_t MAX_MESSAGE_LENGTH = 200;
-    char messageBuffer[MAX_MESSAGE_LENGTH];
-
-    static const size_t MAX_ACTION_LABEL_LENGTH = 48;
-    char actionLabelBuffer[MAX_ACTION_LABEL_LENGTH];
-
-    // actionLabelBuffer or nullptr (no button)
-    const char *actionLabel;
-    void (*action)(int param);
-    int actionParam;
-    void (*actionWithoutParam)();
-    void (*dismissed)(int param);
-
-    void setActionLabel(const char *label);
-    void dismiss();
-
-    RectangleWidget containerRectangleWidget;
-    TextWidget line1Widget;
-    TextWidget line2Widget;
-    TextWidget line3Widget;
-    ButtonWidget actionWidget;
-
-    WidgetCursor lastActiveWidget;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -193,8 +133,8 @@ public:
 
     void init();
 
-    void updateInternalPage();
-    WidgetCursor findWidgetInternalPage(int x, int y, bool clicked);
+    void updateInternalPage() override;
+    WidgetCursor findWidgetInternalPage(int x, int y, bool clicked) override;
 
     AppContext *appContext;
 
@@ -248,8 +188,8 @@ class MenuWithButtonsPage : public InternalPage {
 public:
     static MenuWithButtonsPage *create(AppContext *appContext, const char *message, const char **menuItems, void (*callback)(int));
 
-    void updateInternalPage();
-    WidgetCursor findWidgetInternalPage(int x, int y, bool clicked);
+    void updateInternalPage() override;
+    WidgetCursor findWidgetInternalPage(int x, int y, bool clicked) override;
 
     static void executeAction();
 
@@ -281,17 +221,15 @@ public:
     // code, replaced by a newer question)
     static QuestionPage *create(AppContext *appContext, const Value &message, const Value &buttons, void *userParam, void (*callback)(void *userParam, unsigned buttonIndex), void (*dismissed)(void *userParam) = nullptr);
 
-    void pageFree();
+    void pageClosed() override;
 
-    void updateInternalPage();
-    WidgetCursor findWidgetInternalPage(int x, int y, bool clicked);
+    void updateInternalPage() override;
+    WidgetCursor findWidgetInternalPage(int x, int y, bool clicked) override;
 
     static void executeAction();
 
 private:
     AppContext *m_appContext;
-    Value m_message;
-    Value m_buttons;
     void *m_userParam;
     void (*m_callback)(void *userParam, unsigned buttonIndex);
     void (*m_dismissed)(void *userParam);

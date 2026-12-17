@@ -10,7 +10,10 @@
 
 #pragma once
 
-#define CONF_GUI_PAGE_NAVIGATION_STACK_SIZE 10
+#include <eez/gui/page_stack.h>
+#include <eez/gui/page_swipe.h>
+#include <eez/gui/toast.h>
+#include <eez/gui/widget_memory.h>
 
 #define APP_CONTEXT_ID_DEVICE 0
 #define APP_CONTEXT_ID_SIMULATOR_FRONT_PANEL 1
@@ -18,72 +21,20 @@
 namespace eez {
 namespace gui {
 
-// The number of values kept for the widgets of an app context (see
-// AppContext::getWidgetMemory), 0: none are kept.
-#ifndef CONF_GUI_WIDGET_MEMORY_SIZE
-#define CONF_GUI_WIDGET_MEMORY_SIZE 64
-#endif
-
-class Page;
-
-// What is kept for a widget: the kinds of the framework, then the ones of the
-// application from WIDGET_MEMORY_FIRST_APP_KIND.
-enum WidgetMemoryKind {
-    // The scroll position of a List, a Grid or a scrolling Container that
-    // keeps its position in its widget state
-    // (ScrollableWidgetState::localPosition), for the page on the stack.
-    WIDGET_MEMORY_SCROLL_POSITION,
-
-    WIDGET_MEMORY_FIRST_APP_KIND = 32
-};
-
-// a value kept for the app context, not for a page on the stack
-static const int WIDGET_MEMORY_APP = -1;
-
-union WidgetMemoryValue {
-    int32_t intValue;
-    float floatValue;
-};
-
-struct WidgetMemoryEntry {
-    uint8_t kind;
-    // WIDGET_MEMORY_APP or the index of the page on the stack
-    int16_t pageStackIndex;
-    int16_t dataId;
-    // the widget WidgetCursor::operator== compares and its assets
-    const Widget *widget;
-    const Assets *assets;
-    Cursor cursor;
-    int32_t iterators[MAX_ITERATORS];
-    uint32_t userWidgetPath;
-    WidgetMemoryValue value;
-};
-
-struct PageOnStack {
-    int pageId = EEZ_PAGE_ID_NONE;
-    Page *page = nullptr;
-    int displayBufferIndex = -1;
-    float timelinePosition;
-};
-
-// Pages taken off the stack and kept to be pushed again later
-// (AppContext::savePages, pushSavedPages): their ids and the values kept for
-// their widgets (AppContext::getWidgetMemory). The page objects are not kept:
-// a page pushed again is a new page, as with pushPage.
-struct SavedPages {
-    int pageIds[CONF_GUI_PAGE_NAVIGATION_STACK_SIZE];
-    int numPages = 0;
-#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
-    // pageStackIndex: the index in pageIds
-    WidgetMemoryEntry widgetMemory[CONF_GUI_WIDGET_MEMORY_SIZE];
-    int widgetMemorySize = 0;
-#endif
-};
-
-class ToastMessagePage;
-
+// The pages of a display, or of a part of it: the GUI of the device and, in a
+// simulator, the GUI around the display of the device.
+//
+// The pages are on page stacks. One stack is shown at a time, its top page is
+// the active page. Most applications need only the main stack; a stack of its
+// own is for pages that are opened and closed together and stay open while
+// another stack is shown, e.g. a menu that slides over the main page.
+//
+// The toasts are in a stack of their own, above all the pages.
+//
+// The pages must be changed on the GUI thread. showPage, pushPage and the
+// functions for toasts and dialogs can be called on any thread.
 class AppContext {
-    friend struct AppViewWidgetState;
+    friend class ToastStack;
 
 public:
     int app_context_id;
@@ -94,111 +45,174 @@ public:
 
     virtual void stateManagment();
 
-    void showPage(int pageId);
-    void replacePage(int pageId, Page *page = nullptr);
-    void pushPage(int pageId, Page *page = nullptr);
-    void popPage();
-    // The pages on the top of the stack, numPages of them, are closed at once
-    // and the page below them is shown, as with popPage, which closes one
-    // page. The page at the bottom of the stack stays.
-    void popPages(int numPages);
+    ////////////////////////////////////////
+    // Pages. The animation tells how the page comes in, it covers the page
+    // before it, which stays at its place until then. When the page is closed
+    // it goes out with the opposite animation, or with the one given here, and
+    // what is below it is uncovered. A page that is animated is live: the
+    // closed one also, it is freed (Page::pageFree) after the animation.
+    //
+    // Pages changed while another change is still animated: that animation
+    // jumps to its end first.
+
+    // The page is the only one on the main stack, which is shown. Nothing is
+    // done if it is the active page already.
+    void showPage(int pageId, PageAnimation animation = PAGE_ANIMATION_NONE);
+    // The page goes above the active page. The page for an asynchronous
+    // operation (EEZ_PAGE_ID_ASYNC_OPERATION_IN_PROGRESS) is replaced by it.
+    void pushPage(int pageId, PageAnimation animation = PAGE_ANIMATION_NONE, Page *page = nullptr);
+    // The page takes the place of the active page.
+    void replacePage(int pageId, PageAnimation animation = PAGE_ANIMATION_NONE, Page *page = nullptr);
+    // The active page is closed. The page at the bottom of the main stack
+    // stays; the page at the bottom of another stack stays too, but the main
+    // stack is shown instead of its stack.
+    void popPage(PageAnimation animation = PAGE_ANIMATION_OPPOSITE);
+    // numPages pages are closed at once, with the animation of the lowest one
+    // of them. The page at the bottom of the stack stays.
+    void popPages(int numPages, PageAnimation animation = PAGE_ANIMATION_OPPOSITE);
+    // The topmost page with the id is closed, on whichever stack it is. The
+    // page at the bottom of the shown stack stays.
     void removePageFromStack(int pageId);
 
-    // The page goes under the pages on the stack, as the first one: it is
-    // shown when the pages above it are closed. The active page stays as it
-    // is. false: the stack is full.
-    bool insertPageAtBottom(int pageId);
+    ////////////////////////////////////////
+    // Page stacks
 
-    // The ids of the pages from the stack index up and the values kept for
-    // their widgets are saved, the pages stay on the stack.
-    void savePages(int fromPageStackIndex, SavedPages &savedPages);
-    // The saved pages are pushed again, each one as with pushPage, and the
-    // values kept for their widgets are back. A page the stack has no room
-    // for is not pushed, nor are the pages after it.
-    void pushSavedPages(const SavedPages &savedPages);
+    PageStack &getMainStack() { return m_mainStack; }
+    PageStack &getShownStack() { return *m_shownStack; }
+    bool isMainStackShown() const { return m_shownStack == &m_mainStack; }
 
-    int getActivePageStackPointer() {
-        return m_updatePageIndex != -1 ? m_updatePageIndex : m_pageNavigationStackPointer;
-    }
+    // The stack comes in and covers the stack shown until now, whose pages stay
+    // open, except the ones that don't want to (isPageClosedWhenHidden). An
+    // empty stack starts with its root page (PageStack::setRootPage).
+    void showStack(PageStack &stack, PageAnimation animation = PAGE_ANIMATION_NONE);
+    // The shown stack goes out and uncovers the main stack. Without an
+    // animation given here it goes back the way it came in.
+    void showMainStack(PageAnimation animation = PAGE_ANIMATION_OPPOSITE);
+    // All pages of a stack that is not shown are closed: it starts with its
+    // root page again.
+    void clearStack(PageStack &stack);
 
-    // true while the widgets of the page on the top of the stack are enumerated
-    bool isTopPageEnumerated() {
-        return m_updatePageIndex == m_pageNavigationStackPointer;
-    }
+    // the page animation in progress jumps to its end
+    void finishPageTransition();
 
-    int getActivePageId() {
-        return m_pageNavigationStack[getActivePageStackPointer()].pageId;
-    }
+    // The stack is shown as with showStack (showMainStack for the main stack),
+    // but its animation, a slide, is held at a position (0: the start, 1: the
+    // end) that is set from outside, e.g. by a finger (page_swipe.h), until
+    // finishPageTransition or cancelPageTransition. Another change of the pages
+    // also finishes it. false: there is nothing to hold, the stack is at its
+    // place.
+    bool showStackHeld(PageStack &stack, PageAnimation animation);
+    bool isPageTransitionHeld() const { return m_transition.isHeld(); }
+    void setPageTransitionPosition(float position) { m_transition.setPosition(position); }
+    // The stack shown before is shown again, its pages are as they were.
+    void cancelPageTransition();
 
-    Page *getActivePage() {
-        return m_pageNavigationStack[getActivePageStackPointer()].page;
-    }
+    ////////////////////////////////////////
+    // The active page: the top page of the shown stack or, while the widgets
+    // of a page are enumerated (drawn, searched), that page.
 
-    bool isActivePageInternal();
+    int getActivePageId() const { return getActivePageOnStack().pageId; }
+    Page *getActivePage() const { return getActivePageOnStack().page; }
+    uint32_t getActivePageInstanceId() const { return getActivePageOnStack().instanceId; }
+    bool isActivePageInternal() const;
 
-    int getPreviousPageId() {
-        int index = getActivePageStackPointer();
-        return index == 0 ? 0 : m_pageNavigationStack[index - 1].pageId;
-    }
+    // the page below the active page, EEZ_PAGE_ID_NONE: there is none
+    int getPreviousPageId() const;
+    // of the shown stack
+    int getNumPagesOnStack() const { return m_shownStack->getNumPages(); }
 
-    // The pages on the top of the stack, numPages of them, are not drawn and
-    // the pages below them are, as if they were not on the stack. The active
-    // page stays the active page. For a page swipe that takes pages away (see
-    // page_swipe.h): hidden in onPageSwipe, removed from the stack in
-    // onPageSwipeFinished. They are shown again when the swipe is canceled
-    // (0) and whenever a page is shown (pushPage, popPage, showPage,
-    // replacePage). The page at the bottom of the stack is never hidden.
-    void setTopPagesHidden(int numPages);
+    // true while the widgets of the top page of the shown stack are enumerated
+    bool isTopPageEnumerated() const;
 
-    int getNumHiddenPages() {
-        return m_numHiddenPages;
-    }
+    // On any stack, also on one that is not shown. While the widgets of a page
+    // are enumerated also the closed pages that are still drawn: their widgets
+    // show the same until the end of the animation.
+    bool isPageOnStack(int pageId) const;
+    Page *getPage(int pageId) const;
+    // a page of the assets (pageIndex in assets->pages), the ids of external
+    // pages are resolved with g_hooks.resolveExternalPage
+    bool isPageOnStack(Assets *assets, int pageIndex) const;
 
-    Page *getPage(int pageId);
-    bool isPageOnStack(int pageId);
-    // a page of the assets (pageIndex in assets->pages) is on the stack, the
-    // ids of external pages are resolved with g_hooks.resolveExternalPage
-    bool isPageOnStack(Assets *assets, int pageIndex);
+    // when the active page was changed last
+    uint32_t getShowPageTime() const { return m_showPageTime; }
 
-    uint32_t getShowPageTime() {
-        return m_showPageTime;
-    }
+    ////////////////////////////////////////
+    // Toasts and dialogs
 
-    int getNumPagesOnStack() {
-        return m_pageNavigationStackPointer + 1;
-    }
+    ToastStack &getToasts() { return m_toasts; }
 
-    // the page at the index of the stack, 0: the page at the bottom
-    int getPageIdOnStack(int pageStackIndex) {
-        return m_pageNavigationStack[pageStackIndex].pageId;
-    }
+    void showToast(const Toast &toast);
+    void infoMessage(const Value &message);
+    void infoMessage(const Value &message, void (*action)(), const char *buttonLabel);
+    // with a Close button, unless it goes away on its own (autoDismiss)
+    void errorMessage(const Value &message, bool autoDismiss = false);
+    void errorMessage(const Value &message, void (*action)(), const char *buttonLabel);
 
-    Page *getPageOnStack(int pageStackIndex) {
-        return m_pageNavigationStack[pageStackIndex].page;
-    }
+    void yesNoDialog(int yesNoPageId, const Value &message, void (*yesCallback)(), void (*noCallback)(), void (*cancelCallback)());
 
-    // the page at the index of the stack fills the app context (rect)
-    bool isPageOnStackFullSize(int pageStackIndex);
+    // The question page with a button for each string of the buttons array (at
+    // most MAX_MENU_ITEMS): callback is called with the index of the pressed
+    // button, dismissed (optional) when the question is closed without a button
+    // (closed by code, replaced by a newer question).
+    void questionDialog(const Value &message, const Value &buttons, void *userParam, void (*callback)(void *userParam, unsigned buttonIndex), void (*dismissed)(void *userParam) = nullptr);
 
-    // The values kept for widgets in memory (not saved): the widget states
-    // are freed when the page is covered by another page and by refreshScreen
-    // (also on every page change). A value is kept for a kind, a widget, a
-    // data id and either the page at pageStackIndex (dropped when the page
-    // leaves the stack or another page takes its place) or the app context
-    // (WIDGET_MEMORY_APP, until forgetWidgetMemory of its assets). The least
-    // recently set value is dropped when there is no room for another one.
-    bool getWidgetMemory(int kind, int pageStackIndex, const WidgetCursor &widgetCursor, int16_t dataId, WidgetMemoryValue &value);
-    void setWidgetMemory(int kind, int pageStackIndex, const WidgetCursor &widgetCursor, int16_t dataId, WidgetMemoryValue value);
-    void removeWidgetMemory(int kind, int pageStackIndex, const WidgetCursor &widgetCursor, int16_t dataId);
+    // the callbacks of the dialog shown last, called by its buttons
+    void (*m_dialogYesCallback)() = nullptr;
+    void (*m_dialogNoCallback)() = nullptr;
+    void (*m_dialogCancelCallback)() = nullptr;
+    void (*m_dialogLaterCallback)() = nullptr;
 
-    // forgets the values kept for the widgets of the assets (before the
-    // assets are freed)
-    void forgetWidgetMemory(const Assets *assets);
+    ////////////////////////////////////////
+    // Drawing
 
-    // The scroll position kept for the widget (WIDGET_MEMORY_SCROLL_POSITION)
-    // of the page at the stack index: false if none is kept (the position is 0).
-    bool getScrollPosition(int pageStackIndex, const WidgetCursor &widgetCursor, int &position);
-    void setScrollPosition(int pageStackIndex, const WidgetCursor &widgetCursor, int position);
+    // The widgets of all the pages that are seen are enumerated, in the order
+    // they are drawn (AppViewWidgetState).
+    void enumPages();
+
+    // once in a display update, before the pages are drawn (tickPages)
+    void tick();
+
+    // The pages or a toast are animated by the clock (not by a finger).
+    bool isAnimated() const;
+    // the pages and the toast are at their places at once
+    void finishAnimations();
+    // the pages are not seen where their widgets are: they can't be touched
+    bool arePagesSliding() const { return m_transition.isSliding(); }
+
+    // around all the pages of the shown stack, the dialogs are placed in it
+    void getBoundingRect(Rect &rect) const;
+
+    // Where the page is on the display. false: the page is of external assets
+    // that are gone, the rect is empty.
+    bool getPageRect(int pageId, const Page *page, int &x, int &y, int &w, int &h) const;
+
+    // the values kept for the widgets of this app context
+    WidgetMemory &getWidgetMemory() { return m_widgetMemory; }
+
+    ////////////////////////////////////////
+    // For the application to override
+
+    virtual int getMainPageId() = 0;
+
+    // What the active page is about, a value of the application, e.g. the
+    // selected channel. It is kept for a page while another page is the active
+    // one and set again when the page is the active one again, and while its
+    // widgets are enumerated. A new page starts with the context of the active
+    // page before it.
+    virtual int32_t getPageContext() { return 0; }
+    virtual void setPageContext(int32_t context) {}
+
+    // true: the page doesn't stay open when another stack is shown instead of
+    // its stack, it is closed then with the pages above it. The default:
+    // Page::closeWhenHidden.
+    virtual bool isPageClosedWhenHidden(const PageStack &stack, int index);
+
+    // Page swipe (see page_swipe.h): the finger that touched the screen at x, y
+    // (foundWidget: the widget found there at touch down, can be empty) is
+    // dragged in the direction. Returns the stack that is then shown instead of
+    // the shown one, nullptr (the default): the touch stays with the widget.
+    // It is asked more than once for a touch, nothing must be shown here.
+    virtual PageStack *getPageSwipeStack(SwipeDirection direction, const WidgetCursor &foundWidget, int x, int y);
 
     virtual bool isFocusWidget(const WidgetCursor &widgetCursor);
 
@@ -231,127 +245,110 @@ public:
     // can List widget be scrolled by dragging it with a finger
     virtual bool isTouchScrollEnabled(const WidgetCursor &widgetCursor);
 
-    // Page swipe (see page_swipe.h): the finger that touched the screen at x, y
-    // (foundWidget: the widget found there at touch down, can be empty) is
-    // dragged in the direction. true: the app context changes its pages for
-    // that. Nothing is changed here, onPageSwipe follows in the next frame
-    // (false, the default: the touch stays with the widget). Also asked at
-    // touch down, for every direction, before the finger has moved: if a swipe
-    // can start there, the widget gets its touch down later.
-    virtual bool canPageSwipe(SwipeDirection direction, const WidgetCursor &foundWidget, int x, int y);
-    // The pages are changed here (pushPage, showPage, popPage, ...), or the
-    // pages on the top of the stack are hidden (setTopPagesHidden): the screen
-    // with the new pages comes in with the finger. false: nothing is changed
-    // after all (the rest of the touch is ignored).
-    virtual bool onPageSwipe(SwipeDirection direction, int x, int y);
-    // The swipe is finished, the screen with the new pages is at its end: the
-    // pages hidden in onPageSwipe are removed from the stack here.
-    virtual void onPageSwipeFinished();
-    // The swipe is not finished, the screen with the old pages is back: the
-    // pages changed in onPageSwipe are changed back here (the pages hidden
-    // there are shown again before this).
-    virtual void onPageSwipeCanceled();
-
     virtual int getLongTouchActionHook(const WidgetCursor &widgetCursor);
 
-    void infoMessage(const char *message);
-    void infoMessage(Value value);
-    void infoMessage(const char *message, void (*action)(), const char *actionLabel);
-    void errorMessage(const char *message, bool autoDismiss = false);
-    void errorMessage(Value value);
-    void errorMessageWithAction(const char *message, void (*action)(), const char *actionLabel);
-
-    // A toast with a button: action is called with actionParam when the button is
-    // pressed, dismissed (optional) with actionParam when the toast is closed
-    // without the button (touched outside, closed by code, replaced by another
-    // page or by a newer toast).
-    void infoMessageWithAction(Value value, void (*action)(int param), const char *actionLabel, int actionParam, void (*dismissed)(int param) = nullptr);
-    void errorMessageWithAction(Value value, void (*action)(int param), const char *actionLabel, int actionParam, void (*dismissed)(int param) = nullptr);
-
-    void yesNoDialog(int yesNoPageId, const char *message, void (*yes_callback)(), void (*no_callback)(), void (*cancel_callback)());
-    void yesNoDialog(int yesNoPageId, Value value, void(*yes_callback)(), void(*no_callback)(), void(*cancel_callback)());
-
-    // The question page with a button for each string of the buttons array (at
-    // most MAX_MENU_ITEMS): callback is called with the index of the pressed
-    // button, dismissed (optional) when the question is closed without a button
-    // (closed by code, replaced by a newer question).
-    void questionDialog(Value message, Value buttons, void *userParam, void (*callback)(void *userParam, unsigned buttonIndex), void (*dismissed)(void *userParam) = nullptr);
-
-    // The toasts and dialogs above can be asked for on any thread: on another
-    // thread they are made later on the GUI thread, with copies of the message
-    // and the buttons. The action labels are used as they are, so they must stay
-    // valid (string literals). The callbacks are called on the GUI thread.
-
-    // makes a toast or a dialog asked for on another thread (the GUI queue calls
-    // it with a DeferredMessage of app_context.cpp)
-    static void showDeferredMessage(void *param);
-
-	// TODO these should be private
-	void(*m_dialogYesCallback)();
-	void(*m_dialogNoCallback)();
-	void(*m_dialogCancelCallback)();
-	void(*m_dialogLaterCallback)();
-
-    virtual int getMainPageId() = 0;
-
-    void getBoundingRect(Rect &rect);
-
 protected:
-    PageOnStack m_pageNavigationStack[CONF_GUI_PAGE_NAVIGATION_STACK_SIZE];
-    int m_pageNavigationStackPointer = 0;
-    int m_updatePageIndex;
-    int m_numHiddenPages = 0;
+    // The active page is another one than before. The pages are in order here,
+    // they can be changed again.
+    virtual void onPageChanged(int previousPageId, int activePageId);
+    // Another stack is shown, also when a page swipe is canceled (back from
+    // "to" to "from"). Called before onPageChanged.
+    virtual void onShownStackChanged(PageStack &from, PageStack &to);
 
-    uint32_t m_showPageTime;
-
-    virtual void onPageChanged(int previousPageId, int activePageId, bool activePageIsFromStack, bool previousPageIsStillOnStack);
-    virtual void onBeforePushPage(int pageId);
-    virtual void onBeforeShowPage(int pageId);
-
-    void doShowPage(int index, Page *page, int previousPageId, bool activePageIsFromStack, bool previousPageIsStillOnStack);
-    void setPage(int pageId);
-
-    void updatePage(int i, WidgetCursor &widgetCursor);
-    virtual void pageRenderCustom(int i, WidgetCursor &widgetCursor);
+    // after the widgets of the page, into the same layer
+    virtual void pageRenderCustom(const PageOnStack &pageOnStack, WidgetCursor &widgetCursor);
 
     // false: the pages are drawn without a shadow and a backdrop, so what a
     // transparent page doesn't draw stays transparent (the Studio page editor
     // draws one page on a transparent screen)
     virtual bool hasPageBackdrops() { return true; }
 
-    // the stack index of the topmost page that is drawn
-    int getTopShownPageIndex() {
-        return m_pageNavigationStackPointer - m_numHiddenPages;
+    // calls the function for the pages on all the stacks, from the top page of
+    // each one down; the function can't change the pages
+    template <typename Function> void forEachPageOnStack(Function function) const {
+        for (const PageStack *stack = &m_mainStack; stack; stack = stack->m_next) {
+            for (int i = stack->getNumPages() - 1; i >= 0; i--) {
+                function(*stack, stack->getPage(i));
+            }
+        }
     }
 
-    // false: the page is of external assets that are gone, the rect is empty
-    bool getPageRect(int pageId, const Page *page, int &x, int &y, int &w, int &h);
-    bool isPageFullyCovered(int pageNavigationStackIndex);
-
-    // is the page object on the stack, not counting the stack index exceptIndex
-    bool isPageObjectOnStack(const Page *page, int exceptIndex = -1);
-
-    void pushToastMessage(ToastMessagePage *toastMessage);
+    uint32_t m_showPageTime = 0;
 
 private:
-#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
-    // the least recently set value first
-    WidgetMemoryEntry m_widgetMemory[CONF_GUI_WIDGET_MEMORY_SIZE];
-    int m_widgetMemorySize = 0;
+    PageStack m_mainStack;
+    PageStack *m_shownStack;
 
-    int findWidgetMemory(int kind, int pageStackIndex, const WidgetCursor &widgetCursor, int16_t dataId);
-    void removeWidgetMemoryEntry(int index);
-    // the entry, the least recently set value is dropped when there is no room
-    void addWidgetMemoryEntry(const WidgetMemoryEntry &entry);
-#endif
-    // the page values of the pages from the stack index up
-    void forgetPageWidgetMemory(int fromPageStackIndex);
-    // the page at the stack index is removed from the stack, the pages above
-    // it go one down
-    void removePageWidgetMemory(int pageStackIndex);
+    // The transition: the pages of m_shownStack and of m_otherPages are seen.
+    // Either pages of m_shownStack come in, the ones from m_firstMovingPage up,
+    // over the pages below them and m_otherPages, or m_otherPages go out over
+    // the pages of m_shownStack.
+    PageTransition m_transition;
+    // m_closedPages or the stack shown before, nullptr: none
+    PageStack *m_otherPages = nullptr;
+    int m_firstMovingPage = 0;
+    // closed, not freed until the end of the transition
+    PageStack m_closedPages;
+
+    ToastStack m_toasts;
+
+    WidgetMemory m_widgetMemory;
+
+    // whose widgets are enumerated now
+    const PageOnStack *m_enumeratedPage = nullptr;
+
+    const PageOnStack &getActivePageOnStack() const;
+
+    // Every change of the pages is between beginPageChange, which finishes the
+    // transition in progress, and endPageChange, which tells everybody about it.
+    struct PageChange {
+        PageStack *shownStack;
+        int activePageId;
+    };
+    PageChange beginPageChange();
+    void endPageChange(const PageChange &pageChange);
+    // the context of the active page, before another page is the active one
+    void keepPageContext();
+
+    // on the top of the shown stack; page nullptr: the object of the pageId
+    void addPage(int pageId, Page *page, PageAnimation animation);
+    // The pages of the shown stack from the index up are closed, they are drawn
+    // and not freed until the end of the transition. keptObject: the object of
+    // the page that is added next, it is not freed.
+    void closePages(int index, const Page *keptObject = nullptr);
+    // the pages of a stack that is not seen from the index up are closed and
+    // freed
+    void closeHiddenPages(PageStack &stack, int index);
+    void freePage(const PageOnStack &pageOnStack);
+    // The object of the page (page nullptr: the one of the pageId) is about to be
+    // used for a new page: a page that has it and is not on the shown stack is
+    // closed and freed.
+    void releasePageObject(int pageId, const Page *page);
+
+    void setShownStack(PageStack &stack);
+    void changeShownStack(PageStack &stack, PageAnimation animation, bool incoming, bool held);
+
+    void startTransition(PageAnimation animation, bool incoming, bool held, PageStack &otherPages, int firstMovingPage);
+    void endTransition();
+
+    // transition: of the page, nullptr: the page is at its place;
+    // movesWithBackdrop: otherwise the backdrop stays while the page moves
+    void enumPage(PageOnStack &pageOnStack, const PageTransition *transition, bool movesWithBackdrop, bool isLeaving);
+
+    void onToastShown(const Toast &toast);
 };
 
 AppContext *getRootAppContext();
+
+// Once in a display update, before the pages are drawn: the page animations and
+// the toasts of all the app contexts (and the page swipe) move on.
+void tickPages();
+// AppContext::finishAnimations of all the app contexts
+void finishPageAnimations();
+// AppContext::isAnimated of some app context
+bool arePagesAnimated();
+// the app context whose pages slide at the point, nullptr: there is none
+AppContext *getSlidingAppContext(int x, int y);
 
 } // namespace gui
 } // namespace eez

@@ -171,4 +171,8 @@ struct Native {
 
 extern Native g_native;
 
+// the app context of the AppView of w_appview (w_app_view): without a page
+// until a test shows one
+eez::gui::AppContext &appViewContext();
+
 } // namespace wt

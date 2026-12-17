@@ -123,35 +123,46 @@ public:
         return f ? f(widgetCursor, iconStyle) : AppContext::getFocusIcon(widgetCursor, iconStyle);
     }
 
-    bool canPageSwipe(SwipeDirection direction, const WidgetCursor &foundWidget, int x, int y) override {
-        auto f = harness::g_appContextOverrides.canPageSwipe;
-        return f ? f(direction, foundWidget, x, y) : AppContext::canPageSwipe(direction, foundWidget, x, y);
+    PageStack *getPageSwipeStack(SwipeDirection direction, const WidgetCursor &foundWidget, int x, int y) override {
+        auto f = harness::g_appContextOverrides.getPageSwipeStack;
+        return f ? f(direction, foundWidget, x, y) : AppContext::getPageSwipeStack(direction, foundWidget, x, y);
     }
 
-    bool onPageSwipe(SwipeDirection direction, int x, int y) override {
-        auto f = harness::g_appContextOverrides.onPageSwipe;
-        return f ? f(direction, x, y) : AppContext::onPageSwipe(direction, x, y);
+    int32_t getPageContext() override {
+        auto f = harness::g_appContextOverrides.getPageContext;
+        return f ? f() : AppContext::getPageContext();
     }
 
-    void onPageSwipeFinished() override {
-        auto f = harness::g_appContextOverrides.onPageSwipeFinished;
+    bool isPageClosedWhenHidden(const PageStack &stack, int index) override {
+        auto f = harness::g_appContextOverrides.isPageClosedWhenHidden;
+        return f ? f(stack, index) : AppContext::isPageClosedWhenHidden(stack, index);
+    }
+
+    void setPageContext(int32_t context) override {
+        auto f = harness::g_appContextOverrides.setPageContext;
         if (f) {
-            f();
+            f(context);
         } else {
-            AppContext::onPageSwipeFinished();
-        }
-    }
-
-    void onPageSwipeCanceled() override {
-        auto f = harness::g_appContextOverrides.onPageSwipeCanceled;
-        if (f) {
-            f();
-        } else {
-            AppContext::onPageSwipeCanceled();
+            AppContext::setPageContext(context);
         }
     }
 
 protected:
+    void onPageChanged(int previousPageId, int activePageId) override {
+        AppContext::onPageChanged(previousPageId, activePageId);
+        auto f = harness::g_appContextOverrides.onPageChanged;
+        if (f) {
+            f(previousPageId, activePageId);
+        }
+    }
+
+    void onShownStackChanged(PageStack &from, PageStack &to) override {
+        auto f = harness::g_appContextOverrides.onShownStackChanged;
+        if (f) {
+            f(from, to);
+        }
+    }
+
     bool canExecuteActionWhenTouchedOutsideOfActivePage(int pageId, int action) override {
         auto f = harness::g_appContextOverrides.canExecuteActionWhenTouchedOutsideOfActivePage;
         return f ? f(pageId, action) : AppContext::canExecuteActionWhenTouchedOutsideOfActivePage(pageId, action);

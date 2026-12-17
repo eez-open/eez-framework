@@ -1,6 +1,7 @@
 /*
  * eez-framework tests: Container (static, horizontal, vertical layout), List,
- * Grid, Select, UserWidget (pages w_cont, w_cont_tl, w_list, w_select, w_uw).
+ * Grid, Select, AppView, UserWidget (pages w_cont, w_cont_tl, w_list, w_select,
+ * w_appview, w_uw).
  */
 
 #include <stddef.h>
@@ -247,6 +248,44 @@ TEST("widgets/spacer: a Spacer with Grow takes the space between the children of
     CHECK_EQ(countOther(SP_ROW[0], SP_ROW[1], 50, 50, RED), 0);
     CHECK_EQ(countOther(SP_ROW[0] + 50, SP_ROW[1], 200, 50, BLUE), 0);
     CHECK_EQ(countOther(SP_ROW[0] + 250, SP_ROW[1], 50, 50, GREEN), 0);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// AppView
+
+namespace {
+
+// w_appview: the AppView, red (w_red_box)
+const int AV[] = { 100, 100, 300, 200 };
+
+void closeAppViewPages() {
+    auto &context = appViewContext();
+    context.popPages(context.getNumPagesOnStack(), PAGE_ANIMATION_NONE);
+}
+
+}
+
+TEST("widgets/appview: its style is seen where no page of its app context draws") {
+    closeAppViewPages();
+    REQUIRE(appViewContext().getNumPagesOnStack() == 0);
+    show(PAGE_ID_W_APPVIEW);
+    CHECK_EQ(countOther(RECT(AV), RED), 0);
+    CHECK_EQ(rgb(AV[0] - 2, AV[1] + 10), BLACK);
+}
+
+TEST("widgets/appview: a page of its app context covers its style") {
+    set(V_BOOL, boolValue(true));
+    closeAppViewPages();
+    appViewContext().showPage(PAGE_ID_W_RECT);
+    show(PAGE_ID_W_APPVIEW);
+    // w_rect at the place of the AppView: the red box at 10, 10, the green box
+    // at 150, 10, the black background of the page
+    CHECK_EQ(rgb(AV[0] + 60, AV[1] + 30), RED);
+    CHECK_EQ(rgb(AV[0] + 200, AV[1] + 30), GREEN);
+    CHECK_EQ(rgb(AV[0] + 250, AV[1] + 150), BLACK);
+    // the page is clipped to the AppView
+    CHECK_EQ(rgb(AV[0] + AV[2] + 10, AV[1] + 10), BLACK);
+    closeAppViewPages();
 }
 
 ////////////////////////////////////////////////////////////////////////////////

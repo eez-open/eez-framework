@@ -21,6 +21,7 @@ struct Value;
 struct Assets;
 namespace gui {
 class AppContext;
+class PageStack;
 struct WidgetCursor;
 struct Style;
 }
@@ -45,10 +46,9 @@ static const uint32_t FRAME_MS = 16;
 void frame(int count = 1);
 int frameCount();
 
-// RGBA of the frame drawn last (bytes R, G, B, A in memory, 0xAABBGGRR): the
-// presented frame, except during an animation (the screen after it)
+// RGBA of the frame drawn last (bytes R, G, B, A in memory, 0xAABBGGRR)
 uint32_t pixel(int x, int y);
-// RGBA of the presented frame, also during an animation
+// RGBA of the frame presented last
 uint32_t presentedPixel(int x, int y);
 // the number of the presented frames that were not the same as the frame
 // before
@@ -77,10 +77,12 @@ struct AppContextOverrides {
     bool (*getFocusEditValue)(const eez::gui::WidgetCursor &widgetCursor, int16_t id, eez::Value &value);
     const char *(*getFocusIcon)(const eez::gui::WidgetCursor &widgetCursor, const eez::gui::Style *&iconStyle);
     // direction: a SwipeDirection
-    bool (*canPageSwipe)(int direction, const eez::gui::WidgetCursor &foundWidget, int x, int y);
-    bool (*onPageSwipe)(int direction, int x, int y);
-    void (*onPageSwipeFinished)();
-    void (*onPageSwipeCanceled)();
+    eez::gui::PageStack *(*getPageSwipeStack)(int direction, const eez::gui::WidgetCursor &foundWidget, int x, int y);
+    int32_t (*getPageContext)();
+    void (*setPageContext)(int32_t context);
+    bool (*isPageClosedWhenHidden)(const eez::gui::PageStack &stack, int index);
+    void (*onPageChanged)(int previousPageId, int activePageId);
+    void (*onShownStackChanged)(eez::gui::PageStack &from, eez::gui::PageStack &to);
 };
 extern AppContextOverrides g_appContextOverrides;
 

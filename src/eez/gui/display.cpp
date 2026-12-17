@@ -19,8 +19,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include <vector>
-
 #include <eez/core/utf8.h>
 #include <eez/core/util.h>
 #if OPTION_KEYBOARD
@@ -34,6 +32,7 @@
 #include <eez/core/os.h>
 
 #include <eez/gui/gui.h>
+#include <eez/gui/display-private.h>
 #include <eez/gui/thread.h>
 #include <eez/gui/touch.h>
 #include <eez/gui/scrolling.h>
@@ -41,31 +40,6 @@
 
 #if defined(EEZ_NEMA_GFX)
 #include <eez/gui/nema_hal_stm32.h>
-#include <nema_graphics.h>
-#include <nema_blender.h>
-#include <tsi_malloc.h>
-#endif
-
-#define CONF_BACKDROP_OPACITY 128
-
-#if EEZ_USE_SDL
-#define EEZ_SW_BACKDROP_BLUR 1
-#include <vector>
-
-// backdrop blur: downscale -> N x box blur (approximates gaussian) -> bilinear upscale + tint
-#define CONF_BACKDROP_BLUR_DOWNSCALE 2
-#define CONF_BACKDROP_BLUR_RADIUS 2 // in downscaled pixels
-#define CONF_BACKDROP_BLUR_PASSES 3
-#define CONF_BACKDROP_BLUR_TINT_OPACITY 80
-#endif
-
-// Full redraw: a frame in which something changed is drawn from the start,
-// every widget in order (see update). Without it only the widgets that
-// changed are drawn, over the previous frame.
-#if EEZ_USE_SDL
-#define EEZ_FULL_REDRAW 1
-#else
-#define EEZ_FULL_REDRAW 0
 #endif
 
 #if defined(EEZ_PLATFORM_STM32)
@@ -87,132 +61,11 @@ extern "C" DMA2D_HandleTypeDef hdma2d_eval;
 #include <SDL.h>
 #endif
 
-#if DISPLAY_BPP == 16
-#define COLOR_BLACK 0x0000
-#define COLOR_WHITE 0xFFFF
-#define COLOR_RED 0xF800
-#define COLOR_GREEN 0x0400
-#define COLOR_BLUE 0x001F
-#else
-#define COLOR_BLACK 0xFF000000
-#define COLOR_WHITE 0xFFFFFFFF
-#define COLOR_RED 0xFF0000FF
-#define COLOR_GREEN 0xFF00FF00
-#define COLOR_BLUE 0xFFFF0000
-#endif
-
-// 8 bits of a channel of an RGB565 color: the bits of the channel, then its
-// high bits again, so the maximum is 255
-#define RGB565_COLOR_TO_R(C) (uint8_t((((C) >> 8) & 0xF8) | (((C) >> 13) & 0x07)))
-#define RGB565_COLOR_TO_G(C) (uint8_t((((C) >> 3) & 0xFC) | (((C) >> 9) & 0x03)))
-#define RGB565_COLOR_TO_B(C) (uint8_t((((C) << 3) & 0xF8) | (((C) >> 2) & 0x07)))
-
-#if DISPLAY_BPP == 16
-// C: rrrrrggggggbbbbb
-#define RGB_TO_COLOR(R, G, B) (uint16_t((R)&0xF8) << 8) | (uint16_t((G)&0xFC) << 3) | (((B)&0xF8) >> 3)
-
-#define COLOR_TO_R(C) RGB565_COLOR_TO_R(C)
-#define COLOR_TO_G(C) RGB565_COLOR_TO_G(C)
-#define COLOR_TO_B(C) RGB565_COLOR_TO_B(C)
-#define COLOR_TO_A(C) 255
-#else
-// C: aaaaaaaabbbbbbbbggggggggrrrrrrrr
-#define RGB_TO_COLOR(R, G, B) (Color(((R) << 0) | ((G) << 8) | ((B) << 16) | (255 << 24)))
-
-#define COLOR_TO_R(C) (uint8_t((C) & 0xFF))
-#define COLOR_TO_G(C) (uint8_t(((C) >> 8) & 0xFF))
-#define COLOR_TO_B(C) (uint8_t(((C) >> 16) & 0xFF))
-#define COLOR_TO_A(C) (uint8_t(((C) >> 24) & 0xFF))
-#endif
-
 using namespace eez::gui;
 
 namespace eez {
 namespace gui {
 namespace display {
-
-// rectangle in display coordinates (inclusive), empty when x1 > x2
-struct DamageRect {
-    int x1 = 0;
-    int y1 = 0;
-    int x2 = -1;
-    int y2 = -1;
-
-    bool isEmpty() const { return x1 > x2 || y1 > y2; }
-
-    void clear() {
-        x1 = y1 = 0;
-        x2 = y2 = -1;
-    }
-
-    void setFull() {
-        x1 = y1 = 0;
-        x2 = DISPLAY_WIDTH - 1;
-        y2 = DISPLAY_HEIGHT - 1;
-    }
-
-    void add(int ax1, int ay1, int ax2, int ay2) {
-        if (ax1 > ax2 || ay1 > ay2) {
-            return;
-        }
-        if (isEmpty()) {
-            x1 = ax1;
-            y1 = ay1;
-            x2 = ax2;
-            y2 = ay2;
-        } else {
-            x1 = std::min(x1, ax1);
-            y1 = std::min(y1, ay1);
-            x2 = std::max(x2, ax2);
-            y2 = std::max(y2, ay2);
-        }
-    }
-
-    void add(const DamageRect &r) { add(r.x1, r.y1, r.x2, r.y2); }
-
-    void intersect(int ax1, int ay1, int ax2, int ay2) {
-        x1 = std::max(x1, ax1);
-        y1 = std::max(y1, ay1);
-        x2 = std::min(x2, ax2);
-        y2 = std::min(y2, ay2);
-    }
-
-    bool contains(int ax1, int ay1, int ax2, int ay2) const {
-        return ax1 >= x1 && ay1 >= y1 && ax2 <= x2 && ay2 <= y2;
-    }
-
-    bool intersects(int ax1, int ay1, int ax2, int ay2) const {
-        return ax1 <= x2 && ax2 >= x1 && ay1 <= y2 && ay2 >= y1;
-    }
-
-    uint32_t area() const {
-        return isEmpty() ? 0 : (uint32_t)(x2 - x1 + 1) * (uint32_t)(y2 - y1 + 1);
-    }
-
-    bool operator==(const DamageRect &other) const {
-        return x1 == other.x1 && y1 == other.y1 && x2 == other.x2 && y2 == other.y2;
-    }
-};
-
-struct RenderBuffer {
-    VideoBuffer bufferPointer;
-    VideoBuffer previousBuffer;
-    DamageRect damage; // the bounding rectangle of what is drawn into this buffer in the current frame
-    DamageRect *previousDamage;
-    int x;
-    int y;
-    int width;
-    int height;
-    bool withShadow;
-    uint8_t opacity;
-    int xOffset;
-    int yOffset;
-    gui::Rect *backdrop;
-    int previousBufferIndex;
-    bool rendering; // between beginBufferRendering and endBufferRendering
-    bool hasBackgroundBelow; // see setBufferBackgroundBelow
-    bool hadBackgroundBelow; // hasBackgroundBelow in the previous frame
-};
 
 DisplayState g_displayState;
 
@@ -222,31 +75,12 @@ VideoBuffer g_renderBuffer2;
 VideoBuffer g_syncedBuffer;
 VideoBuffer g_renderBuffer;
 
-#if EEZ_OPTION_GUI_ANIMATIONS
-VideoBuffer g_animationBuffer1;
-VideoBuffer g_animationBuffer2;
-VideoBuffer g_animationBuffer;
-#endif
-
 // takeScreenshot asks the GUI thread to copy the frame (see update), the GUI
 // thread clears it when the copy is done
 static std::atomic<bool> g_takeScreenshot;
 
-// The screenshot buffer is in use, from the copy until releaseScreenshot. Where
-// it is also the block of the animation buffers
-// (SCREENSHOT_IN_ANIMATION_BUFFERS), the animations are not drawn while it is
-// set.
+// the screenshot buffer is in use, from the copy until releaseScreenshot
 static std::atomic<bool> g_screenshotAllocated;
-
-// The screenshot is copied into the block of the animation buffers, except
-// with SDL (memory is not scarce there): it has its own buffer, so it doesn't
-// stop the animations and it can be taken of an animation held at a position
-// (see setAnimationPosition).
-#if EEZ_OPTION_GUI_ANIMATIONS && !EEZ_USE_SDL
-#define SCREENSHOT_IN_ANIMATION_BUFFERS 1
-#else
-#define SCREENSHOT_IN_ANIMATION_BUFFERS 0
-#endif
 
 #if EEZ_OPTION_THREADS && !EEZ_EMSCRIPTEN_NO_THREADS
 // One screenshot at a time: taken in takeScreenshot, given back in
@@ -271,51 +105,17 @@ static const void *g_colors;
 static uint32_t g_colorsCount;
 static bool g_colors32;
 
-bool g_dirty;
-inline void clearDirty() { g_dirty = false; }
-inline void setDirty() { 
-    g_dirty = true; 
-}
-inline bool isDirty() { return g_dirty; }
+static bool g_dirty;
 
-// The render buffers, one for each page drawn in a frame (see
-// beginBufferRendering). NUM_AUX_BUFFERS of them are allocated by init, the
-// others when they are needed the first time, and then kept.
-#ifndef NUM_AUX_BUFFERS
-#if defined(EEZ_PLATFORM_STM32)
-// allocated at the start, before the heap is fragmented
-#define NUM_AUX_BUFFERS 6
-#else
-#define NUM_AUX_BUFFERS 0
-#endif
-#endif
+// the buffer of the frame that is drawn now
+static VideoBuffer g_frameBuffer;
+DamageRect *g_damage;
+// drawn directly into the frame, not into a layer
+static DamageRect g_frameDamage;
+bool g_renderBufferStale = true;
+bool g_presentNeeded = true;
 
-// the most layers drawn in a frame, a layer above them is drawn into the
-// current buffer
-#ifndef MAX_RENDER_BUFFERS
-#define MAX_RENDER_BUFFERS 32
-#endif
-
-static_assert(NUM_AUX_BUFFERS <= MAX_RENDER_BUFFERS, "NUM_AUX_BUFFERS is greater than MAX_RENDER_BUFFERS");
-
-RenderBuffer g_renderBuffers[MAX_RENDER_BUFFERS];
-static VideoBuffer g_mainBufferPointer;
-static int g_numBuffersToDraw;
-// render buffer currently drawn into (-1 for the main buffer)
-static int g_currentBufferIndex = -1;
-
-// what is drawn into the buffer currently drawn into in this frame (nullptr when not collected)
-static DamageRect *g_damage;
-// drawn directly into the main render buffer in this frame
-static DamageRect g_mainDamage;
-// the render buffer to be drawn next is not the same as the synced buffer
-static bool g_renderBufferStale = true;
-// the synced buffer must be transferred to the screen
-static bool g_presentNeeded = true;
-
-// Dry run (see update): the drawing functions draw nothing, they only note
-// that something would be drawn (isDirty).
-static bool g_dryRun;
+bool g_dryRun;
 
 bool isDryRun() {
     return g_dryRun;
@@ -324,11 +124,9 @@ bool isDryRun() {
 #if EEZ_FULL_REDRAW
 // the next frame is drawn also if nothing changed
 static bool g_redrawNeeded = true;
-// The screen is transparent where no widget draws (see clearScreenTransparent):
-// every frame is drawn into cleared buffers, so what is blended over the
-// transparent screen is not blended over the previous frame.
-static bool g_transparentScreen;
 #endif
+
+bool g_transparentScreen;
 
 static inline void addDamage(int x1, int y1, int x2, int y2) {
     if (g_damage) {
@@ -336,106 +134,18 @@ static inline void addDamage(int x1, int y1, int x2, int y2) {
     }
 }
 
-// buffers composed in the previous frame, if they are not the same in this frame everything has to be composed
-struct LayerInfo {
-    int x;
-    int y;
-    int width;
-    int height;
-    int xOffset;
-    int yOffset;
-    bool withShadow;
-    uint8_t opacity;
-    bool hasBackdrop;
-
-    bool operator==(const LayerInfo &other) const {
-        return x == other.x && y == other.y && width == other.width && height == other.height &&
-            xOffset == other.xOffset && yOffset == other.yOffset && withShadow == other.withShadow &&
-            opacity == other.opacity && hasBackdrop == other.hasBackdrop;
-    }
-};
-static LayerInfo g_lastLayers[MAX_RENDER_BUFFERS];
-static int g_lastNumLayers = -1;
-// layers changed in the previous frame
-static bool g_lastLayersChanged = true;
-
-static LayerInfo getLayerInfo(const RenderBuffer &renderBuffer) {
-    LayerInfo layer;
-    layer.x = renderBuffer.x;
-    layer.y = renderBuffer.y;
-    layer.width = renderBuffer.width;
-    layer.height = renderBuffer.height;
-    layer.xOffset = renderBuffer.xOffset;
-    layer.yOffset = renderBuffer.yOffset;
-    layer.withShadow = renderBuffer.withShadow;
-    layer.opacity = renderBuffer.opacity;
-    layer.hasBackdrop = renderBuffer.backdrop != nullptr;
-    return layer;
-}
-
 static void setFullDamage() {
     g_renderBufferStale = true;
     g_presentNeeded = true;
 }
 
-// the frame of a backdrop: its rectangle inside the display
-static DamageRect getBackdropFrame(int x, int y, int w, int h) {
-    DamageRect frame;
-    frame.add(x, y, x + w - 1, y + h - 1);
-    frame.intersect(0, 0, DISPLAY_WIDTH - 1, DISPLAY_HEIGHT - 1);
-    return frame;
-}
-
-static DamageRect getBackdropFrame(const Rect &backdrop) {
-    return getBackdropFrame(backdrop.x, backdrop.y, backdrop.w, backdrop.h);
-}
-
-// The backdrop of the render buffer can be seen: false also if the render
-// buffer is opaque and covers the frame of its backdrop, so the blurred
-// backdrop is overwritten by the render buffer when composed.
-static bool isBackdropVisible(const RenderBuffer &renderBuffer) {
-    if (!renderBuffer.backdrop) {
-        return false;
-    }
-    DamageRect frame = getBackdropFrame(*renderBuffer.backdrop);
-    if (frame.isEmpty()) {
-        return false;
-    }
-    if (renderBuffer.opacity != 255) {
-        return true;
-    }
-    int x1 = renderBuffer.x + renderBuffer.xOffset;
-    int y1 = renderBuffer.y + renderBuffer.yOffset;
-    int x2 = x1 + renderBuffer.width - 1;
-    int y2 = y1 + renderBuffer.height - 1;
-    return !(x1 <= frame.x1 && y1 <= frame.y1 && x2 >= frame.x2 && y2 >= frame.y2);
-}
-
-#if !EEZ_FULL_REDRAW
-// the visible part (inside its rectangle) of what is drawn into the render
-// buffer in this frame, in display coordinates
-static DamageRect getLayerDamage(const RenderBuffer &renderBuffer) {
-    DamageRect damage = renderBuffer.damage;
-    damage.intersect(renderBuffer.x, renderBuffer.y, renderBuffer.x + renderBuffer.width - 1, renderBuffer.y + renderBuffer.height - 1);
-    if (!damage.isEmpty()) {
-        damage.x1 += renderBuffer.xOffset;
-        damage.y1 += renderBuffer.yOffset;
-        damage.x2 += renderBuffer.xOffset;
-        damage.y2 += renderBuffer.yOffset;
-    }
-    return damage;
-}
-#endif
-
 ////////////////////////////////////////////////////////////////////////////////
 
 static void initDriver();
-static bool updateLayers();
 static bool isOverlayDirty();
 static void syncBuffer();
 static void copySyncedBufferToScreenshotBuffer();
 static void drawStrInit();
-static void resetClipRect();
 static void drawGlyph(const uint8_t *src, uint32_t srcLineOffset, int x, int y, int width, int height);
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -458,56 +168,6 @@ static uint16_t color32to16(uint32_t color) {
 }
 #endif
 
-// blends fgColor with opacity a (0..255) over the opaque bgColor, using integer arithmetic only
-static inline uint32_t blendColorOpaque(uint32_t fgColor, uint32_t bgColor, uint32_t a) {
-    uint32_t ia = 255 - a;
-
-    // R and B channels in parallel, G separately; (x + 128 + ((x + 128) >> 8)) >> 8 == round(x / 255)
-    uint32_t rb = (fgColor & 0x00FF00FF) * a + (bgColor & 0x00FF00FF) * ia + 0x00800080;
-    rb = ((rb + ((rb >> 8) & 0x00FF00FF)) >> 8) & 0x00FF00FF;
-
-    uint32_t g = ((fgColor >> 8) & 0xFF) * a + ((bgColor >> 8) & 0xFF) * ia + 0x80;
-    g = ((g + (g >> 8)) >> 8) & 0xFF;
-
-    return 0xFF000000 | rb | (g << 8);
-}
-
-static inline uint32_t blendColor(uint32_t fgColor, uint32_t bgColor) {
-    uint32_t fgAlpha = fgColor >> 24;
-    if (fgAlpha == 255) {
-        return fgColor;
-    }
-    if (fgAlpha == 0) {
-        return bgColor;
-    }
-    if ((bgColor >> 24) == 255) {
-        return blendColorOpaque(fgColor, bgColor, fgAlpha);
-    }
-
-    uint8_t *fg = (uint8_t *)&fgColor;
-    uint8_t *bg = (uint8_t *)&bgColor;
-
-    float alphaMult = fg[3] * bg[3] / 255.0f;
-    float alphaOut = fg[3] + bg[3] - alphaMult;
-
-    float r = (fg[0] * fg[3] + bg[0] * bg[3] - bg[0] * alphaMult) / alphaOut;
-    float g = (fg[1] * fg[3] + bg[1] * bg[3] - bg[1] * alphaMult) / alphaOut;
-    float b = (fg[2] * fg[3] + bg[2] * bg[3] - bg[2] * alphaMult) / alphaOut;
-
-    r = clamp(r, 0.0f, 255.0f);
-    g = clamp(g, 0.0f, 255.0f);
-    b = clamp(b, 0.0f, 255.0f);
-
-    uint32_t result;
-    uint8_t *presult = (uint8_t *)&result;
-    presult[0] = (uint8_t)r;
-    presult[1] = (uint8_t)g;
-    presult[2] = (uint8_t)b;
-    presult[3] = (uint8_t)alphaOut;
-
-    return result;
-}
-
 // The opacity a color is drawn with: the current opacity (setOpacity) and the
 // alpha of the color (theme colors of assets with 32-bit colors can have one).
 // Every drawing operation takes the opacity of its color from here.
@@ -521,17 +181,8 @@ static inline uint32_t getDrawOpacity(Color color) {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-static uint32_t getVideoBufferSize() {
+uint32_t getVideoBufferSize() {
     return DISPLAY_WIDTH * DISPLAY_HEIGHT * DISPLAY_BPP / 8;
-}
-
-// the pixels of the render buffer, false if there is not enough memory
-static bool allocRenderBuffer(int bufferIndex) {
-    RenderBuffer &renderBuffer = g_renderBuffers[bufferIndex];
-    if (!renderBuffer.bufferPointer) {
-        renderBuffer.bufferPointer = (VideoBuffer)allocBuffer(getVideoBufferSize());
-    }
-    return renderBuffer.bufferPointer != nullptr;
 }
 
 void init() {
@@ -543,26 +194,11 @@ void init() {
     g_renderBuffer2 = (VideoBuffer)allocBuffer(videoBufferSize);
     assert(g_renderBuffer1 && g_renderBuffer2);
 
-#if EEZ_OPTION_GUI_ANIMATIONS
-    // one block: with SCREENSHOT_IN_ANIMATION_BUFFERS the screenshot is copied
-    // into it (see update), the RGB copy of a 16-bit frame doesn't fit into
-    // one animation buffer
-    uint8_t *animationBuffers = allocBuffer(2 * videoBufferSize);
-    assert(animationBuffers);
-    g_animationBuffer1 = (VideoBuffer)animationBuffers;
-    g_animationBuffer2 = (VideoBuffer)(animationBuffers + videoBufferSize);
-#endif
-
-#if SCREENSHOT_IN_ANIMATION_BUFFERS
-    g_screenshotBuffer = animationBuffers;
-#else
-    g_screenshotBuffer = allocBuffer(2 * videoBufferSize);
+    // RGB, 3 bytes each pixel
+    g_screenshotBuffer = allocBuffer(DISPLAY_WIDTH * DISPLAY_HEIGHT * 3);
     assert(g_screenshotBuffer);
-#endif
 
-    for (int i = 0; i < NUM_AUX_BUFFERS; i++) {
-        allocRenderBuffer(i);
-    }
+    initLayers();
 
     initDriver();
 
@@ -572,10 +208,6 @@ void init() {
     fillRect(0, 0, getDisplayWidth() - 1, getDisplayHeight() - 1);
     g_renderBuffer = g_renderBuffer2;
     fillRect(0, 0, getDisplayWidth() - 1, getDisplayHeight() - 1);
-
-#if EEZ_OPTION_GUI_ANIMATIONS
-    g_animationBuffer = g_animationBuffer1;
-#endif
 
     g_syncedBuffer = g_renderBuffer1;
     setFullDamage();
@@ -588,18 +220,13 @@ void init() {
 void clearScreenTransparent() {
     memset((void *)g_renderBuffer1, 0, getVideoBufferSize());
     memset((void *)g_renderBuffer2, 0, getVideoBufferSize());
-    // and the buffers of the pages: where a transparent page draws nothing
-    // (e.g. outside of rounded corners) they keep what was drawn before
-    for (int i = 0; i < MAX_RENDER_BUFFERS; i++) {
-        if (g_renderBuffers[i].bufferPointer) {
-            memset((void *)g_renderBuffers[i].bufferPointer, 0, getVideoBufferSize());
-        }
-    }
+    // (the layers are drawn over what is in them)
+    clearLayers();
     setFullDamage();
 #if EEZ_FULL_REDRAW
     g_redrawNeeded = true;
-    g_transparentScreen = true;
 #endif
+    g_transparentScreen = true;
 }
 
 void turnOn() {
@@ -692,140 +319,17 @@ void drawFpsGraph(int x, int y, int w, int h, const Style *style) {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-#if EEZ_OPTION_GUI_ANIMATIONS
-// the id of the animation started last (see getActiveAnimationId)
-static uint32_t g_animationId;
-// setAnimationPosition: the animation gets to its end soon
-static bool g_animationEnding;
-// the position of the animation in the frame presented last, -1 before its
-// first frame
-static float g_animationPresentedPosition;
-// when the first frame of the animation was drawn (see
-// getAnimationFirstFrameTime)
-static uint32_t g_animationFirstFrameTime;
-
-// The end of the animation: the screen after it (the new one) is in both
-// render buffers. It is not presented here.
-static void endAnimation() {
-    g_animationState.enabled = false;
-
-    if (g_renderBuffer == g_renderBuffer1) {
-        g_renderBuffer = g_renderBuffer2;
-        bitBlt(g_renderBuffer1, 0, 0, getDisplayWidth() - 1, getDisplayHeight() - 1);
+// no layer covers the whole display: what is below them is black
+static void clearFrame() {
+    if (g_transparentScreen) {
+        memset((void *)g_frameBuffer, 0, getVideoBufferSize());
     } else {
-        g_renderBuffer = g_renderBuffer1;
-        bitBlt(g_renderBuffer2, 0, 0, getDisplayWidth() - 1, getDisplayHeight() - 1);
-    }
-
-    g_syncedBuffer = g_renderBuffer1;
-    setFullDamage();
-}
-
-// called once in a display update, instead of its syncBuffer
-static void finishAnimation() {
-    endAnimation();
-    syncBuffer();
-}
-
-void animate(Buffer startBuffer, void (*callback)(float t, VideoBuffer bufferOld, VideoBuffer bufferNew, VideoBuffer bufferDst), float duration) {
-    if (g_animationState.enabled) {
-        // Not presented: this is not a display update (syncBuffer here would
-        // queue one more display update for every frame from now on), the
-        // next one presents the first frame of this animation.
-        endAnimation();
-    }
-
-    g_animationState.enabled = true;
-    g_animationState.startTime = 0;
-    g_animationState.duration = duration != -1 ? duration : g_hooks.getDefaultAnimationDuration();
-    g_animationState.position = -1;
-    g_animationState.startBuffer = startBuffer;
-    g_animationState.callback = callback;
-    g_animationState.easingRects = remapOutQuad;
-    g_animationState.easingOpacity = remapOutCubic;
-
-    if (++g_animationId == 0) {
-        g_animationId = 1;
-    }
-    g_animationEnding = false;
-    g_animationPresentedPosition = -1;
-    g_animationFirstFrameTime = 0;
-}
-
-uint32_t getActiveAnimationId() {
-    return g_animationState.enabled ? g_animationId : 0;
-}
-
-uint32_t getAnimationFirstFrameTime() {
-    return g_animationState.enabled ? g_animationFirstFrameTime : 0;
-}
-
-void setAnimationPosition(float position, bool ending) {
-    if (g_animationState.enabled) {
-        g_animationState.position = position < 0 ? 0 : position;
-        g_animationEnding = ending;
+        auto savedColor = g_fc;
+        setColor(0, 0, 0);
+        fillRect(0, 0, getDisplayWidth() - 1, getDisplayHeight() - 1);
+        g_fc = savedColor;
     }
 }
-
-void cancelAnimation() {
-    if (g_animationState.enabled) {
-        g_animationState.enabled = false;
-        // the next display update draws the render buffer (it was not
-        // presented during the animation) and presents it
-        setFullDamage();
-#if EEZ_FULL_REDRAW
-        g_redrawNeeded = true;
-#endif
-    }
-}
-
-static void animateStep() {
-    uint32_t time = millis();
-    if (time == 0) {
-        time = 1;
-    }
-    if (g_animationFirstFrameTime == 0) {
-        g_animationFirstFrameTime = time;
-    }
-
-    float t;
-    if (g_animationState.position >= 0) {
-        t = g_animationState.position;
-    } else {
-        if (g_animationState.startTime == 0) {
-            g_animationState.startTime = time;
-        }
-        t = (time - g_animationState.startTime) / (1000.0f * g_animationState.duration);
-    }
-    if (t < 1.0f) {
-        if (t == g_animationPresentedPosition && !isDirty()) {
-            // held at the position of the presented frame and nothing was
-            // drawn since: the presented frame stays
-            syncBuffer();
-            return;
-        }
-        g_animationPresentedPosition = t;
-
-		if (g_syncedBuffer == g_animationBuffer1) {
-			g_animationBuffer = g_animationBuffer2;
-		} else {
-			g_animationBuffer = g_animationBuffer1;
-		}
-
-        if (g_renderBuffer == g_renderBuffer1) {
-            g_animationState.callback(t, g_renderBuffer2, g_renderBuffer1, g_animationBuffer);
-        } else {
-            g_animationState.callback(t, g_renderBuffer1, g_renderBuffer2, g_animationBuffer);
-        }
-
-        g_syncedBuffer = g_animationBuffer;
-        setFullDamage();
-        syncBuffer();
-    } else {
-    	finishAnimation();
-    }
-}
-#endif
 
 void update() {
     if (g_displayState == TURNING_ON) {
@@ -833,12 +337,7 @@ void update() {
     } else if (g_displayState == TURNING_OFF) {
 		g_hooks.turnOffDisplayTick();
     } else if (g_displayState == OFF) {
-		#if EEZ_OPTION_GUI_ANIMATIONS
-			if (g_animationState.enabled) {
-				// presented below (with SDL), or when the display is on again
-				endAnimation();
-			}
-		#endif
+        finishPageAnimations();
 
 #if !EEZ_USE_SDL
 		#if EEZ_OPTION_THREADS
@@ -855,9 +354,9 @@ void update() {
 #endif
 
     touchScrollTick();
-    pageSwipeTick();
+    tickPages();
 
-    display::beginRendering();
+    beginRendering();
 
 #if EEZ_FULL_REDRAW
     // Dry run: the widgets are updated as when only the widgets that changed
@@ -866,32 +365,37 @@ void update() {
     updateScreen();
     g_dryRun = false;
 
-    bool changed = isDirty() || g_redrawNeeded;
-    if (!updateLayers()) {
-        // page opened/closed, moved or changed opacity
-        changed = true;
-    }
-    if (isOverlayDirty()) {
-        changed = true;
-    }
+    LayersChange layersChange = updateLayers();
+    bool draw = isDirty() || layersChange == LAYERS_CHANGED || g_redrawNeeded;
+    // what is drawn in the layers stays, they are only composed again
+    bool compose = layersChange == LAYERS_MOVED || isOverlayDirty();
 
-    if (changed) {
-        // every widget is drawn, in order
-        g_redrawNeeded = false;
-        display::beginRendering();
-        if (g_transparentScreen) {
-            memset((void *)g_renderBuffer, 0, getVideoBufferSize());
+    clearDirty();
+
+    if (draw || compose) {
+        if (!isDisplayCovered() || g_transparentScreen) {
+            clearFrame();
         }
-        updateScreen(true);
+        if (draw) {
+            // every widget is drawn, in order
+            g_redrawNeeded = false;
+            beginRendering();
+            updateScreen(true);
+        }
         setDirty();
-    } else {
-        clearDirty();
     }
 #else
     updateScreen();
+
+    if (updateLayers() != LAYERS_SAME || isOverlayDirty()) {
+        setDirty();
+    }
+    if (isDirty() && !isDisplayCovered()) {
+        clearFrame();
+    }
 #endif
 
-    display::endRendering();
+    endRendering();
 
 #ifdef GUI_CALC_FPS
     if (g_calcFpsEnabled) {
@@ -899,47 +403,17 @@ void update() {
     }
 #endif
 
-#if EEZ_OPTION_GUI_ANIMATIONS
-    bool animating = g_animationState.enabled;
-#if SCREENSHOT_IN_ANIMATION_BUFFERS
-    // the screenshot is in the animation buffers until it is released
-    if (g_screenshotAllocated) {
-        animating = false;
-    }
-#endif
-    if (animating) {
-        animateStep();
-    } else
-#endif
-    {
-        g_syncedBuffer = g_renderBuffer;
-		syncBuffer();
-    }
+    g_syncedBuffer = g_renderBuffer;
+    syncBuffer();
 
-    if (g_takeScreenshot) {
-        // The screenshot waits for the end of an animation that ends soon,
-        // so it is of the screen after it. An animation held at a position
-        // can stay for long: the screenshot is of its frame, where it has its
-        // own buffer.
-        bool wait = false;
-#if EEZ_OPTION_GUI_ANIMATIONS
-        if (g_animationState.enabled) {
-#if SCREENSHOT_IN_ANIMATION_BUFFERS
-            wait = true;
-#else
-            wait = g_animationState.position < 0 || g_animationEnding;
-#endif
-        }
-#endif
-        if (!wait) {
-            copySyncedBufferToScreenshotBuffer();
+    // (a screenshot waits for the end of a page animation, so it is of the page
+    // after it)
+    if (g_takeScreenshot && !arePagesAnimated()) {
+        copySyncedBufferToScreenshotBuffer();
 
-            // allocated before the request is done: with
-            // SCREENSHOT_IN_ANIMATION_BUFFERS no animation step overwrites
-            // the copy before releaseScreenshot
-            g_screenshotAllocated = true;
-            g_takeScreenshot = false;
-        }
+        // set before the request is done, for releaseScreenshot
+        g_screenshotAllocated = true;
+        g_takeScreenshot = false;
     }
 }
 
@@ -987,327 +461,23 @@ VideoBuffer getBufferPointer() {
     return g_renderBuffer;
 }
 
-void setBufferPointer(VideoBuffer buffer) {
-    g_renderBuffer = buffer;
-}
-
 void beginRendering() {
-    if (g_syncedBuffer == g_renderBuffer1) {
-        g_renderBuffer = g_renderBuffer2;
-    } else if (g_syncedBuffer == g_renderBuffer2) {
-        g_renderBuffer = g_renderBuffer1;
-    }
+    g_frameBuffer = g_syncedBuffer == g_renderBuffer1 ? g_renderBuffer2 : g_renderBuffer1;
+    g_renderBuffer = g_frameBuffer;
 
     clearDirty();
 
     resetClipRect();
 
-    g_mainBufferPointer = getBufferPointer();
-    g_numBuffersToDraw = 0;
-    g_currentBufferIndex = -1;
+    beginLayers();
 
-    g_mainDamage.clear();
-    g_damage = &g_mainDamage;
-}
-
-static int g_maxNumBuffersToDraw = 0;
-
-int beginBufferRendering() {
-    if (g_numBuffersToDraw >= MAX_RENDER_BUFFERS || !allocRenderBuffer(g_numBuffersToDraw)) {
-        // No render buffer (more layers than MAX_RENDER_BUFFERS or not enough
-        // memory): it is drawn into the current buffer, endBufferRendering with
-        // -1 does nothing.
-        return -1;
-    }
-
-    int bufferIndex = g_numBuffersToDraw++;
-    if (g_numBuffersToDraw > g_maxNumBuffersToDraw) {
-        g_maxNumBuffersToDraw = g_numBuffersToDraw;
-    }
-	g_renderBuffers[bufferIndex].previousBuffer = getBufferPointer();
-    setBufferPointer(g_renderBuffers[bufferIndex].bufferPointer);
-
-#if EEZ_FULL_REDRAW
-    if (g_transparentScreen && !g_dryRun) {
-        memset((void *)g_renderBuffers[bufferIndex].bufferPointer, 0, getVideoBufferSize());
-    }
-#endif
-
-    g_renderBuffers[bufferIndex].damage.clear();
-    g_renderBuffers[bufferIndex].previousDamage = g_damage;
-    g_damage = &g_renderBuffers[bufferIndex].damage;
-
-    g_renderBuffers[bufferIndex].previousBufferIndex = g_currentBufferIndex;
-    g_currentBufferIndex = bufferIndex;
-
-    g_renderBuffers[bufferIndex].rendering = true;
-    g_renderBuffers[bufferIndex].hadBackgroundBelow = g_renderBuffers[bufferIndex].hasBackgroundBelow;
-    g_renderBuffers[bufferIndex].hasBackgroundBelow = false;
-
-    return bufferIndex;
-}
-
-#if defined(EEZ_NEMA_GFX)
-static void blurBackdrop(int x, int y, int w, int h) {
-    const int DOWNSCALE_FACTOR = 4;
-
-    if (w <= 0 || h <= 0) {
-        return;
-    }
-
-    int displayWidth = getDisplayWidth();
-    int displayHeight = getDisplayHeight();
-
-    // Clamp blur rect to the visible display area.
-    if (x < 0) {
-        w += x;
-        x = 0;
-    }
-    if (y < 0) {
-        h += y;
-        y = 0;
-    }
-    if (x + w > displayWidth) {
-        w = displayWidth - x;
-    }
-    if (y + h > displayHeight) {
-        h = displayHeight - y;
-    }
-    if (w <= 0 || h <= 0) {
-        return;
-    }
-
-    uint8_t *srcBuffer = (uint8_t *)g_renderBuffer;
-
-    int dsW = (w + DOWNSCALE_FACTOR - 1) / DOWNSCALE_FACTOR;
-    int dsH = (h + DOWNSCALE_FACTOR - 1) / DOWNSCALE_FACTOR;
-
-#if DISPLAY_BPP == 16
-    const uint32_t nemaFormat = NEMA_RGB565;
-    int stride = displayWidth * 2;
-    int tmpStride = dsW * 2;
-    int tmpSize = tmpStride * dsH;
-#else
-    const uint32_t nemaFormat = NEMA_ARGB8888;
-    int stride = displayWidth * 4;
-    int tmpStride = dsW * 4;
-    int tmpSize = tmpStride * dsH;
-#endif
-
-    static uint8_t *tmpBuffer = nullptr;
-    static int tmpBufferSize = 0;
-    if (tmpBuffer == nullptr || tmpBufferSize < tmpSize) {
-        if (tmpBuffer) {
-            tsi_free(tmpBuffer);
-        }
-        tmpBuffer = (uint8_t *)tsi_malloc(tmpSize);
-        tmpBufferSize = tmpBuffer ? tmpSize : 0;
-    }
-    if (tmpBuffer == nullptr) {
-        return;
-    }
-
-    uintptr_t srcPhys = tsi_virt2phys((void *)srcBuffer);
-    if (srcPhys == 0) {
-        srcPhys = (uintptr_t)srcBuffer;
-    }
-
-    uintptr_t tmpPhys = tsi_virt2phys((void *)tmpBuffer);
-    if (tmpPhys == 0) {
-        tmpPhys = (uintptr_t)tmpBuffer;
-    }
-
-    nema_cl_rewind(&nema_hal_stm32_cmd_list);
-    nema_cl_bind(&nema_hal_stm32_cmd_list);
-
-    nema_set_blend_blit(NEMA_BL_SRC);
-    nema_set_clip(0, 0, dsW, dsH);
-    nema_bind_src_tex(srcPhys + y * stride + x * (stride / displayWidth),
-                      w, h, nemaFormat, stride, NEMA_FILTER_BL | NEMA_TEX_CLAMP);
-    nema_bind_dst_tex(tmpPhys, dsW, dsH, nemaFormat, tmpStride);
-    nema_blit_rect_fit(0, 0, dsW, dsH);
-    nema_cl_submit(&nema_hal_stm32_cmd_list);
-    nema_cl_wait(&nema_hal_stm32_cmd_list);
-
-    nema_cl_rewind(&nema_hal_stm32_cmd_list);
-    nema_cl_bind(&nema_hal_stm32_cmd_list);
-
-    nema_set_blend_blit(NEMA_BL_SRC);
-    nema_set_clip(x, y, w, h);
-    nema_bind_src_tex(tmpPhys, dsW, dsH, nemaFormat, tmpStride, NEMA_FILTER_BL | NEMA_TEX_CLAMP);
-    nema_bind_dst_tex(srcPhys, displayWidth, getDisplayHeight(), nemaFormat, stride);
-    nema_blit_rect_fit(x, y, w, h);
-    nema_cl_submit(&nema_hal_stm32_cmd_list);
-    nema_cl_wait(&nema_hal_stm32_cmd_list);
-}
-#endif
-
-#if defined(EEZ_SW_BACKDROP_BLUR)
-// box blur along "numLines" lines of "length" packed RGB pixels; "step" and "lineStep" are byte strides along/between lines
-static void boxBlurLines(const uint8_t *src, uint8_t *dst, int length, int numLines, int step, int lineStep, int r) {
-    const int div = 2 * r + 1;
-    const int last = length - 1;
-    for (int line = 0; line < numLines; line++) {
-        const uint8_t *in = src + line * lineStep;
-        uint8_t *out = dst + line * lineStep;
-        for (int c = 0; c < 3; c++) {
-            int sum = 0;
-            for (int i = -r; i <= r; i++) {
-                sum += in[std::min(std::max(i, 0), last) * step + c];
-            }
-            for (int i = 0; i < length; i++) {
-                out[i * step + c] = (uint8_t)((sum + div / 2) / div);
-                sum += in[std::min(i + r + 1, last) * step + c] - in[std::max(i - r, 0) * step + c];
-            }
-        }
-    }
-}
-
-// The blur of a backdrop: its frame (the backdrop rectangle inside the display)
-// is downscaled (block average), blurred with box blur passes and upscaled
-// bilinearly, mixed with the backdrop tint color.
-
-// source coordinate (8.8 fixed point) of the destination pixel center: (p + 0.5) / F - 0.5
-static inline void blurSrcCoord(int p, int maxIndex, int &i0, int &i1, int &f) {
-    const int F = CONF_BACKDROP_BLUR_DOWNSCALE;
-    int u = ((2 * p + 1) * 256) / (2 * F) - 128;
-    u = std::min(std::max(u, 0), maxIndex * 256);
-    i0 = u >> 8;
-    i1 = std::min(i0 + 1, maxIndex);
-    f = u & 255;
-}
-
-// blurs the frame of the buffer
-static void blurBackdropFrame(uint32_t *buffer, const DamageRect &frame) {
-    const int F = CONF_BACKDROP_BLUR_DOWNSCALE;
-
-    int displayWidth = getDisplayWidth();
-
-    int w = frame.x2 - frame.x1 + 1;
-    int h = frame.y2 - frame.y1 + 1;
-    int dsW = (w + F - 1) / F;
-    int dsH = (h + F - 1) / F;
-
-    static std::vector<uint8_t> bufA;
-    static std::vector<uint8_t> bufB;
-    static std::vector<int> colX0;
-    static std::vector<int> colX1;
-    static std::vector<int> colFx;
-    bufA.resize(dsW * dsH * 3);
-    bufB.resize(dsW * dsH * 3);
-    colX0.resize(w);
-    colX1.resize(w);
-    colFx.resize(w);
-
-    // 1. downscale (block average)
-    for (int dy = 0; dy < dsH; dy++) {
-        int y0 = dy * F;
-        int y1 = std::min(y0 + F, h);
-        for (int dx = 0; dx < dsW; dx++) {
-            int x0 = dx * F;
-            int x1 = std::min(x0 + F, w);
-            uint32_t r = 0, g = 0, b = 0;
-            for (int sy = y0; sy < y1; sy++) {
-                const uint8_t *p = (const uint8_t *)(buffer + (frame.y1 + sy) * displayWidth + frame.x1 + x0);
-                for (int sx = x0; sx < x1; sx++, p += 4) {
-                    r += p[0];
-                    g += p[1];
-                    b += p[2];
-                }
-            }
-            uint32_t n = (y1 - y0) * (x1 - x0);
-            uint8_t *d = &bufA[(dy * dsW + dx) * 3];
-            d[0] = (uint8_t)((r + n / 2) / n);
-            d[1] = (uint8_t)((g + n / 2) / n);
-            d[2] = (uint8_t)((b + n / 2) / n);
-        }
-    }
-
-    // 2. separable box blur passes, the lines are clamped at the edges of the frame
-    for (int pass = 0; pass < CONF_BACKDROP_BLUR_PASSES; pass++) {
-        boxBlurLines(bufA.data(), bufB.data(), dsW, dsH, 3, dsW * 3, CONF_BACKDROP_BLUR_RADIUS);
-        boxBlurLines(bufB.data(), bufA.data(), dsH, dsW, dsW * 3, 3, CONF_BACKDROP_BLUR_RADIUS);
-    }
-
-    // 3. bilinear upscale back into the buffer, mixed with the backdrop tint color
-    auto savedColor = g_fc;
-    setColor(EEZ_COLOR_ID_BACKDROP);
-    const int ta = CONF_BACKDROP_BLUR_TINT_OPACITY;
-    const int tr = COLOR_TO_R(g_fc) * ta;
-    const int tg = COLOR_TO_G(g_fc) * ta;
-    const int tb = COLOR_TO_B(g_fc) * ta;
-    g_fc = savedColor;
-
-    for (int px = 0; px < w; px++) {
-        blurSrcCoord(px, dsW - 1, colX0[px], colX1[px], colFx[px]);
-    }
-
-    for (int py = 0; py < h; py++) {
-        int y0, y1, fy;
-        blurSrcCoord(py, dsH - 1, y0, y1, fy);
-        const uint8_t *row0 = &bufA[y0 * dsW * 3];
-        const uint8_t *row1 = &bufA[y1 * dsW * 3];
-        uint32_t *dst = buffer + (frame.y1 + py) * displayWidth + frame.x1;
-        for (int px = 0; px < w; px++) {
-            const uint8_t *p00 = row0 + colX0[px] * 3;
-            const uint8_t *p01 = row0 + colX1[px] * 3;
-            const uint8_t *p10 = row1 + colX0[px] * 3;
-            const uint8_t *p11 = row1 + colX1[px] * 3;
-            int fx = colFx[px];
-
-            uint32_t value = 0xFF000000;
-            for (int c = 0; c < 3; c++) {
-                int top = p00[c] * (256 - fx) + p01[c] * fx;
-                int bottom = p10[c] * (256 - fx) + p11[c] * fx;
-                int v = (top * (256 - fy) + bottom * fy) >> 16;
-                int t = c == 0 ? tr : c == 1 ? tg : tb;
-                v = (v * (256 - ta) + t) >> 8;
-                value |= (uint32_t)v << (8 * c);
-            }
-            dst[px] = value;
-        }
-    }
-}
-
-static void blurBackdrop(int x, int y, int w, int h) {
-    DamageRect frame = getBackdropFrame(x, y, w, h);
-    if (!frame.isEmpty()) {
-        blurBackdropFrame((uint32_t *)g_renderBuffer, frame);
-    }
-}
-#endif
-
-void endBufferRendering(int bufferIndex, int x, int y, int width, int height, bool withShadow, uint8_t opacity, int xOffset, int yOffset, Rect *backdrop) {
-    if (bufferIndex < 0) {
-        // beginBufferRendering had no free buffer
-        return;
-    }
-
-    // the buffers are ended in the reverse order of beginBufferRendering
-    assert(bufferIndex == g_currentBufferIndex);
-
-    RenderBuffer &renderBuffer = g_renderBuffers[bufferIndex];
-
-	renderBuffer.x = x;
-	renderBuffer.y = y;
-	renderBuffer.width = width;
-	renderBuffer.height = height;
-	renderBuffer.withShadow = withShadow;
-	renderBuffer.opacity = opacity;
-	renderBuffer.xOffset = xOffset;
-	renderBuffer.yOffset = yOffset;
-	renderBuffer.backdrop = backdrop;
-
-    setBufferPointer(renderBuffer.previousBuffer);
-    g_damage = renderBuffer.previousDamage;
-
-    g_currentBufferIndex = renderBuffer.previousBufferIndex;
-    renderBuffer.rendering = false;
+    g_frameDamage.clear();
+    g_damage = &g_frameDamage;
 }
 
 static ClipRect g_clipRect = { 0, 0, (int)DISPLAY_WIDTH - 1, (int)DISPLAY_HEIGHT - 1 };
 
-static void resetClipRect() {
+void resetClipRect() {
     g_clipRect.x1 = 0;
     g_clipRect.y1 = 0;
     g_clipRect.x2 = getDisplayWidth() - 1;
@@ -1335,8 +505,7 @@ static inline bool isInsideClipRect(int x, int y) {
     return x >= g_clipRect.x1 && x <= g_clipRect.x2 && y >= g_clipRect.y1 && y <= g_clipRect.y2;
 }
 
-// returns false if nothing is left
-static inline bool clipToClipRect(int &x1, int &y1, int &x2, int &y2) {
+bool clipToClipRect(int &x1, int &y1, int &x2, int &y2) {
     if (x1 < g_clipRect.x1) x1 = g_clipRect.x1;
     if (y1 < g_clipRect.y1) y1 = g_clipRect.y1;
     if (x2 > g_clipRect.x2) x2 = g_clipRect.x2;
@@ -1350,194 +519,6 @@ void addDamageRect(int x1, int y1, int x2, int y2) {
             addDamage(x1, y1, x2, y2);
         }
         setDirty();
-    }
-}
-
-static void composeBackdrop(const Rect &backdrop) {
-#if (0 && defined(EEZ_NEMA_GFX)) || defined(EEZ_SW_BACKDROP_BLUR)
-    // only the part inside the clip rectangle
-    int x1 = backdrop.x, y1 = backdrop.y, x2 = backdrop.x + backdrop.w - 1, y2 = backdrop.y + backdrop.h - 1;
-    if (clipToClipRect(x1, y1, x2, y2)) {
-        blurBackdrop(x1, y1, x2 - x1 + 1, y2 - y1 + 1);
-    }
-#else
-    // opacity backdrop
-    auto savedOpacity = setOpacity(CONF_BACKDROP_OPACITY);
-    setColor(EEZ_COLOR_ID_BACKDROP);
-    fillRect(backdrop.x, backdrop.y, backdrop.x + backdrop.w - 1, backdrop.y + backdrop.h - 1);
-    setOpacity(savedOpacity);
-#endif
-}
-
-// Composes the render buffer into the buffer currently drawn into, only the
-// part inside the clip rectangle, with its backdrop if it can be seen.
-static void composeRenderBuffer(const RenderBuffer &renderBuffer) {
-    int sx = renderBuffer.x;
-    int sy = renderBuffer.y;
-
-    int x1 = renderBuffer.x + renderBuffer.xOffset;
-    int y1 = renderBuffer.y + renderBuffer.yOffset;
-    int x2 = x1 + renderBuffer.width - 1;
-    int y2 = y1 + renderBuffer.height - 1;
-
-    if (isBackdropVisible(renderBuffer)) {
-        composeBackdrop(*renderBuffer.backdrop);
-    }
-
-    if (renderBuffer.withShadow) {
-        drawShadow(x1, y1, x2, y2);
-    }
-
-    // copy only the part inside the clip rectangle
-    int dx1 = x1, dy1 = y1, dx2 = x2, dy2 = y2;
-    if (clipToClipRect(dx1, dy1, dx2, dy2)) {
-        bitBlt(renderBuffer.bufferPointer, nullptr, sx + dx1 - x1, sy + dy1 - y1, dx2 - dx1 + 1, dy2 - dy1 + 1, dx1, dy1, renderBuffer.opacity);
-    }
-}
-
-#if !EEZ_FULL_REDRAW
-static bool isBufferBackgroundChanged(int bufferIndex, int x, int y, int width, int height, Rect *backdrop, bool withShadow) {
-    const RenderBuffer &renderBuffer = g_renderBuffers[bufferIndex];
-
-    if (g_lastLayersChanged || !renderBuffer.hadBackgroundBelow || bufferIndex >= g_lastNumLayers) {
-        return true;
-    }
-
-    const LayerInfo &lastLayer = g_lastLayers[bufferIndex];
-    if (lastLayer.x != x || lastLayer.y != y || lastLayer.width != width || lastLayer.height != height || lastLayer.hasBackdrop != (backdrop != nullptr) || lastLayer.withShadow != withShadow) {
-        return true;
-    }
-
-    for (int i = 0; i < bufferIndex; i++) {
-        const RenderBuffer &below = g_renderBuffers[i];
-
-        // (buffer still being rendered, i.e. the one this buffer is inside of, gets its layer info at the end)
-        if (!below.rendering && !(getLayerInfo(below) == g_lastLayers[i])) {
-            return true;
-        }
-
-        if (getLayerDamage(below).intersects(x, y, x + width - 1, y + height - 1)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-#endif
-
-bool setBufferBackgroundBelow(int x, int y, int width, int height, Rect *backdrop, bool withShadow) {
-    if (g_currentBufferIndex == -1) {
-        return false;
-    }
-
-    int bufferIndex = g_currentBufferIndex;
-    RenderBuffer &renderBuffer = g_renderBuffers[bufferIndex];
-
-#if EEZ_FULL_REDRAW
-    // a change below is a change of the frame, the buffer is drawn again in any case
-    bool changed = false;
-#else
-    bool changed = isBufferBackgroundChanged(bufferIndex, x, y, width, height, backdrop, withShadow);
-#endif
-
-    renderBuffer.hasBackgroundBelow = true;
-    // also set in endBufferRendering, but it is needed before (see drawBufferBackground)
-    renderBuffer.x = x;
-    renderBuffer.y = y;
-    renderBuffer.width = width;
-    renderBuffer.height = height;
-    renderBuffer.backdrop = backdrop;
-    renderBuffer.withShadow = withShadow;
-
-    return changed;
-}
-
-// draws the buffers below, own backdrop and shadow, only the part inside the
-// clip rectangle
-static void composeBufferBackground(const RenderBuffer &renderBuffer) {
-    auto savedColor = g_fc;
-    auto savedOpacity = setOpacity(255);
-
-    // compose the buffers below in the same way as in endRendering
-    for (int bufferIndex = 0; bufferIndex < g_currentBufferIndex; bufferIndex++) {
-        composeRenderBuffer(g_renderBuffers[bufferIndex]);
-    }
-
-    // own backdrop is composed (in endRendering) under this buffer, so it must be in the background
-    if (renderBuffer.backdrop) {
-        composeBackdrop(*renderBuffer.backdrop);
-    }
-
-    // own shadow too, also below the page: it shows outside of the rounded
-    // corners of the page
-    if (renderBuffer.withShadow) {
-        drawShadow(renderBuffer.x, renderBuffer.y, renderBuffer.x + renderBuffer.width - 1, renderBuffer.y + renderBuffer.height - 1, true);
-    }
-
-    setOpacity(savedOpacity);
-    g_fc = savedColor;
-}
-
-void drawBufferBackground(int x1, int y1, int x2, int y2) {
-    if (g_currentBufferIndex == -1) {
-        return;
-    }
-
-    const RenderBuffer &renderBuffer = g_renderBuffers[g_currentBufferIndex];
-    if (!renderBuffer.hasBackgroundBelow || g_dryRun) {
-        return;
-    }
-
-    auto savedClipRect = intersectClipRect(x1, y1, x2 - x1 + 1, y2 - y1 + 1);
-
-    if (g_clipRect.x1 <= g_clipRect.x2 && g_clipRect.y1 <= g_clipRect.y2) {
-#if defined(EEZ_SW_BACKDROP_BLUR)
-        if (renderBuffer.backdrop) {
-            // The blur of a part of the backdrop is not the same as the part
-            // of the blurred backdrop, so the whole backdrop is blurred (as in
-            // endRendering) and there is no seam at the edge of the buffer.
-            // What is composed outside of the rectangle of the buffer is not
-            // shown.
-            resetClipRect();
-            const Rect &backdrop = *renderBuffer.backdrop;
-            intersectClipRect(
-                MIN(backdrop.x, renderBuffer.x),
-                MIN(backdrop.y, renderBuffer.y),
-                MAX(backdrop.x + backdrop.w, renderBuffer.x + renderBuffer.width) - MIN(backdrop.x, renderBuffer.x),
-                MAX(backdrop.y + backdrop.h, renderBuffer.y + renderBuffer.height) - MIN(backdrop.y, renderBuffer.y)
-            );
-        }
-#endif
-        composeBufferBackground(renderBuffer);
-    }
-
-    restoreClipRect(savedClipRect);
-}
-
-// returns false if the buffers to compose are not the same as in the previous frame
-static bool updateLayers() {
-    bool same = g_numBuffersToDraw == g_lastNumLayers;
-
-    for (int bufferIndex = 0; bufferIndex < g_numBuffersToDraw; bufferIndex++) {
-        RenderBuffer &renderBuffer = g_renderBuffers[bufferIndex];
-
-        LayerInfo layer = getLayerInfo(renderBuffer);
-
-        if (same && !(layer == g_lastLayers[bufferIndex])) {
-            same = false;
-        }
-        g_lastLayers[bufferIndex] = layer;
-    }
-
-    g_lastNumLayers = g_numBuffersToDraw;
-
-    return same;
-}
-
-// composes the layers in the clip rectangle
-static void composeLayers() {
-    for (int bufferIndex = 0; bufferIndex < g_numBuffersToDraw; bufferIndex++) {
-        composeRenderBuffer(g_renderBuffers[bufferIndex]);
     }
 }
 
@@ -1567,24 +548,12 @@ static bool isOverlayDirty() {
 }
 
 void endRendering() {
-    setBufferPointer(g_mainBufferPointer);
+    g_renderBuffer = g_frameBuffer;
 
     resetClipRect();
 
     // composing below is not collected
     g_damage = nullptr;
-
-#if !EEZ_FULL_REDRAW
-    if (isOverlayDirty()) {
-        setDirty();
-    }
-#endif
-
-    g_lastLayersChanged = !updateLayers();
-    if (g_lastLayersChanged) {
-        // page opened/closed, moved or changed opacity
-        setDirty();
-    }
 
     if (isDirty()) {
         // the whole frame is composed
@@ -1608,12 +577,10 @@ void endRendering() {
         g_renderBufferStale = true;
         g_presentNeeded = true;
     } else {
-        // Nothing was drawn: the render buffer is made the same as the synced
-        // buffer (once, the next idle frames have nothing to copy). During an
-        // animation it is not known what is in the render buffer.
-        bool isRenderBufferTracked = g_syncedBuffer != g_renderBuffer && (g_syncedBuffer == g_renderBuffer1 || g_syncedBuffer == g_renderBuffer2);
-        if (isRenderBufferTracked && g_renderBufferStale) {
-            bitBlt(g_syncedBuffer, 0, 0, getDisplayWidth() - 1, getDisplayHeight() - 1);
+        // nothing was drawn: the frame is made the same as the presented one
+        // (once, the next idle frames have nothing to copy)
+        if (g_renderBufferStale) {
+            bitBlt(g_syncedBuffer, 0, 0, getDisplayWidth(), getDisplayHeight(), 0, 0);
             g_renderBufferStale = false;
         }
         clearDirty();
@@ -2154,14 +1121,8 @@ void endRoundedClip(RoundedClip &clip) {
                 }
 
                 // what is drawn over the part of the pixel inside the corner
-                int a = (int)(coverage * 256.0f + 0.5f);
-                uint32_t result = 0;
-                for (int shift = 0; shift < 32; shift += 8) {
-                    int s = (saved >> shift) & 0xFF;
-                    int c = (current >> shift) & 0xFF;
-                    result |= (uint32_t)((s + (((c - s) * a) >> 8)) & 0xFF) << shift;
-                }
-                row[x] = result;
+                uint32_t inside = (uint32_t)(coverage * 255.0f + 0.5f);
+                row[x] = mixColors(current, (current >> 24) * inside, saved, (saved >> 24) * (255 - inside));
             }
         }
     }
@@ -3222,23 +2183,6 @@ void bitBlt(void *src, int srcBpp, uint32_t srcLineOffset, uint16_t *dst, int x,
 #endif
 }
 
-void bitBlt(uint16_t *src, uint16_t *dst, int x, int y, int width, int height) {
-    hdma2d.Init.Mode = DMA2D_M2M;
-    hdma2d.Init.ColorMode = DMA2D_DISPLAY_OUTPUT_MODE;
-    hdma2d.Init.OutputOffset = DISPLAY_WIDTH - width;
-
-    hdma2d.LayerCfg[1].InputOffset = DISPLAY_WIDTH - width;
-    hdma2d.LayerCfg[1].InputColorMode = DMA2D_DISPLAY_INPUT_MODE;
-    hdma2d.LayerCfg[1].AlphaMode = DMA2D_NO_MODIF_ALPHA;
-    hdma2d.LayerCfg[1].InputAlpha = 0;
-
-    DMA2D_WAIT;
-    HAL_DMA2D_Init(&hdma2d);
-    HAL_DMA2D_ConfigLayer(&hdma2d, 1);
-    HAL_DMA2D_Start(&hdma2d, vramOffset(src, x, y), vramOffset(dst, x, y), width, height);
-    g_waitDMA = true;
-}
-
 static void bitBltRGB888(uint16_t *src, uint8_t *dst, int x, int y, int width, int height) {
     hdma2d.Init.Mode = DMA2D_M2M_PFC;
     hdma2d.Init.ColorMode = DMA2D_OUTPUT_RGB888;
@@ -3452,34 +2396,6 @@ void fillRect(int x1, int y1, int x2, int y2) {
     setDirty();
 }
 
-void fillRect(void *dstBuffer, int x1, int y1, int x2, int y2) {
-    if (g_dryRun) {
-        setDirty();
-        return;
-    }
-
-    if (dstBuffer == g_renderBuffer) {
-        addDamage(x1, y1, x2, y2);
-    }
-
-#if EEZ_USE_SDL
-    uint32_t *dst = (uint32_t *)dstBuffer + y1 * (int)DISPLAY_WIDTH + x1;
-    int width = x2 - x1 + 1;
-    if (width > 0) {
-        for (int y = y1; y <= y2; y++) {
-            std::fill_n(dst, width, g_fc);
-            dst += DISPLAY_WIDTH;
-        }
-    }
-#endif
-
-#if defined(EEZ_PLATFORM_STM32)
-    fillRect((uint16_t *)dstBuffer, x1, y1, x2 - x1 + 1, y2 - y1 + 1, g_fc);
-#endif    
-
-    setDirty();
-}
-
 void bitBlt(int x1, int y1, int x2, int y2, int dstx, int dsty) {
     // clip destination rectangle and move source rectangle along
     int dx1 = dstx;
@@ -3529,73 +2445,26 @@ void bitBlt(int x1, int y1, int x2, int y2, int dstx, int dsty) {
     setDirty();
 }
 
-void bitBlt(void *src, int x1, int y1, int x2, int y2) {
-    bitBlt(src, g_renderBuffer, x1, y1, x2, y2);
-    setDirty();
-}
-
-void bitBlt(void *src, void *dst, int x1, int y1, int x2, int y2) {
+void bitBlt(VideoBuffer src, int sx, int sy, int sw, int sh, int dx, int dy, uint8_t opacity) {
     if (g_dryRun) {
         setDirty();
         return;
     }
 
-    if (dst == g_renderBuffer) {
-        addDamage(x1, y1, x2, y2);
-    }
+    addDamage(dx, dy, dx + sw - 1, dy + sh - 1);
 
 #if EEZ_USE_SDL
-    if (src != dst) {
-        int width = x2 - x1 + 1;
-        if (width > 0) {
-            uint32_t *srcRow = (uint32_t *)src + y1 * (int)DISPLAY_WIDTH + x1;
-            uint32_t *dstRow = (uint32_t *)dst + y1 * (int)DISPLAY_WIDTH + x1;
-            for (int y = y1; y <= y2; y++) {
-                memcpy(dstRow, srcRow, width * sizeof(uint32_t));
-                srcRow += DISPLAY_WIDTH;
-                dstRow += DISPLAY_WIDTH;
-            }
-        }
-    }
-#endif
-
-#if defined(EEZ_PLATFORM_STM32)
-    bitBlt((uint16_t *)src, (uint16_t *)dst, x1, y1, x2 - x1 + 1, y2 - y1 + 1);
-#endif    
-
-    setDirty();
-}
-
-void bitBlt(void *src, void *dst, int sx, int sy, int sw, int sh, int dx, int dy, uint8_t opacity) {
-    if (g_dryRun) {
-        setDirty();
-        return;
-    }
-
-    if (dst == nullptr) {
-        dst = g_renderBuffer;
-    }
-
-    if (dst == g_renderBuffer) {
-        addDamage(dx, dy, dx + sw - 1, dy + sh - 1);
-    }
-
-#if EEZ_USE_SDL
-    if (sw > 0 && sh > 0 && opacity != 0 && !(src == dst && sx == dx && sy == dy)) {
-        // when copying within the same buffer, go bottom-up if moving down so the rows don't overlap
-        bool bottomUp = src == dst && dy > sy;
-        int rowStep = bottomUp ? -(int)DISPLAY_WIDTH : (int)DISPLAY_WIDTH;
-        int firstRow = bottomUp ? sh - 1 : 0;
-        const uint32_t *srcRow = (const uint32_t *)src + (sy + firstRow) * (int)DISPLAY_WIDTH + sx;
-        uint32_t *dstRow = (uint32_t *)dst + (dy + firstRow) * (int)DISPLAY_WIDTH + dx;
+    if (sw > 0 && sh > 0 && opacity != 0) {
+        const uint32_t *srcRow = src + sy * (int)DISPLAY_WIDTH + sx;
+        uint32_t *dstRow = g_renderBuffer + dy * (int)DISPLAY_WIDTH + dx;
 
         if (opacity == 255) {
-            for (int y = 0; y < sh; y++, srcRow += rowStep, dstRow += rowStep) {
-                memmove(dstRow, srcRow, sw * sizeof(uint32_t));
+            for (int y = 0; y < sh; y++, srcRow += (int)DISPLAY_WIDTH, dstRow += (int)DISPLAY_WIDTH) {
+                memcpy(dstRow, srcRow, sw * sizeof(uint32_t));
             }
         } else {
             uint32_t alpha = (uint32_t)opacity << 24;
-            for (int y = 0; y < sh; y++, srcRow += rowStep, dstRow += rowStep) {
+            for (int y = 0; y < sh; y++, srcRow += (int)DISPLAY_WIDTH, dstRow += (int)DISPLAY_WIDTH) {
                 for (int x = 0; x < sw; x++) {
                     dstRow[x] = blendColor((srcRow[x] & 0x00FFFFFF) | alpha, dstRow[x]);
                 }
@@ -3606,7 +2475,7 @@ void bitBlt(void *src, void *dst, int sx, int sy, int sw, int sh, int dx, int dy
 
 #if defined(EEZ_PLATFORM_STM32)
     auto srcOffset = vramOffset((uint16_t *)src, sx, sy);
-    auto dstOffset = vramOffset((uint16_t *)dst, dx, dy);
+    auto dstOffset = vramOffset((uint16_t *)g_renderBuffer, dx, dy);
 
     if (opacity == 255) {
         hdma2d.Init.Mode = DMA2D_M2M;

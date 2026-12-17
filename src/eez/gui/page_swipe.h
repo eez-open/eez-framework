@@ -14,53 +14,33 @@ namespace eez {
 namespace gui {
 
 ////////////////////////////////////////////////////////////////////////////////
-// Page swipe: the pages of an app context changed by dragging the screen with
-// a finger.
+// Page swipe: another page stack shown by dragging the screen with a finger.
 //
-// When the finger has moved far enough from where it touched the screen and
-// the list under it (if any) can't scroll that way, the app context of the
-// touched widget is asked with AppContext::canPageSwipe. If it wants the
-// swipe, the touch belongs to the swipe from then on: the pressed widget is
-// released without its action and, one frame later (so the widget is not
-// drawn pressed anymore), AppContext::onPageSwipe changes the pages (pushPage,
-// showPage, popPage, ...). The screen as it was then moves with the finger
-// and the screen with the new pages comes in behind it, from the side the
-// finger moves away from. When the finger is lifted, the swipe is finished if
-// the finger was flicked in the direction of the swipe or, lifted without a
-// flick, moved the screen at least half of the way: the screens move on to
-// the end. Otherwise they move back and AppContext::onPageSwipeCanceled
-// changes the pages back. A touch of the app context that starts while its
-// screens still move is ignored.
+// When the finger has moved far enough from where it touched the screen and the
+// list under it (if any) can't scroll that way, the app context of the touched
+// widget is asked which stack the swipe shows (AppContext::getPageSwipeStack).
+// If there is one, the touch belongs to the swipe from then on: the pressed
+// widget is released without its action and, one frame later (so the widget is
+// not drawn pressed anymore), the stack is shown with a slide in the direction
+// of the finger (AppContext::showStackHeld): it comes in over the shown pages,
+// or, when the main stack is shown again, the shown pages go out and uncover it.
+// The slide is held at the position of the finger.
+//
+// When the finger is lifted, the swipe is finished if the finger was flicked in
+// the direction of the swipe or, lifted without a flick, moved the pages at
+// least half of the way: the pages move on to the end. Otherwise they move back
+// and the stack shown before is shown again (AppContext::cancelPageTransition).
+// The pages don't move on their own after the finger is lifted when the default
+// animation duration (g_hooks.getDefaultAnimationDuration) is 0. The swipe is
+// over at once if the pages are changed by something else.
 //
 // The widget under the finger is not drawn pressed when the finger starts a
-// swipe: at touch down the app context is asked (canPageSwipe, for every
-// direction) if a swipe can start there, and if it can, the touch down of the
-// widget is postponed as under a list that can still scroll (event.cpp,
-// CONF_GUI_TOUCH_SCROLL_TOUCH_DOWN_DELAY_MS). The widget gets it when that
-// time has passed, when the finger has passed the drag threshold in a
-// direction without a swipe, or when the finger is lifted (a tap).
-//
-// A swipe that takes pages away changes nothing before it is finished:
-// onPageSwipe hides the pages on the top of the stack
-// (AppContext::setTopPagesHidden), so the screen that comes in is the one with
-// the pages below them, and AppContext::onPageSwipeFinished, called when the
-// screens are at the end, removes the pages from the stack. When such a swipe
-// is canceled the pages are shown again as they were (they never left the
-// stack: the values kept for their widgets, their scroll positions and the
-// state of their flows are untouched). The swipe is over at once, without
-// onPageSwipeFinished and onPageSwipeCanceled, if a page is shown while pages
-// are hidden.
-//
-// The screens are moved by an animation (display::animate) held at the
-// position of the finger: the swipe is over at once if another animation
-// takes its place. Without EEZ_OPTION_GUI_ANIMATIONS the new pages are shown
-// at once and the swipe is finished there, never canceled. The screens don't
-// move on their own after the finger is lifted when the default animation
-// duration (g_hooks.getDefaultAnimationDuration) is 0.
-//
-// Pages changed by something else than a finger (a button that opens or
-// closes the page a swipe opens and closes) can move the same way:
-// animatePageSwipe.
+// swipe: at touch down the app context is asked (for every direction) if a swipe
+// can start there, and if it can, the touch down of the widget is postponed as
+// under a list that can still scroll (event.cpp,
+// CONF_GUI_TOUCH_SCROLL_TOUCH_DOWN_DELAY_MS). The widget gets it when that time
+// has passed, when the finger has passed the drag threshold in a direction
+// without a swipe, or when the finger is lifted (a tap).
 
 // the direction in which the finger moves
 enum SwipeDirection {
@@ -70,13 +50,15 @@ enum SwipeDirection {
     SWIPE_DIRECTION_DOWN
 };
 
-// Called on touch down. Returns false for a touch of the app context whose
-// screens still move after the previous swipe: the touch must be ignored.
-bool pageSwipeBegin(const Event &touchEvent);
+// the slide that moves as the finger does
+PageAnimation getSwipeAnimation(SwipeDirection direction);
+
+// Called on touch down.
+void pageSwipeBegin(const Event &touchEvent);
 
 // Called on touch down after pageSwipeBegin, with the widget found there, when
-// that widget can lose the touch to a swipe. true: the app context takes a
-// swipe from there in some direction.
+// that widget can lose the touch to a swipe. true: a swipe can start there in
+// some direction.
 bool pageSwipeCanStart(const WidgetCursor &foundWidget);
 
 // The touch can still become a swipe: pageSwipeCanStart was true and the
@@ -90,23 +72,14 @@ bool pageSwipeShouldCapture(const WidgetCursor &foundWidget, const Event &touchE
 // Touch function of the swipe after it took over the touch.
 void pageSwipeOnTouch(const WidgetCursor &widgetCursor, Event &touchEvent);
 
-// a swipe took over the touch and its screens are not at their end yet
+// a swipe took over the touch and its pages are not at their end yet
 bool isPageSwipeActive();
 
-// The screens of the app context move as with a swipe in the direction (the
-// way the finger would move) finished by a flick, without a finger. It is
-// called in the GUI thread right after the pages were changed: the screen as
-// it is on the display moves out and the screen with the pages as they are
-// now comes in behind it, over the whole way in the longest time the screens
-// take after a finger is lifted. The pages are not changed here and no swipe
-// function of the app context is called. As after a swipe, a touch of the
-// app context that starts while its screens move is ignored. A swipe in
-// progress is over, as when a page is shown under it, and the touch in
-// progress doesn't become a swipe. Nothing moves when the default animation
-// duration is 0 and without EEZ_OPTION_GUI_ANIMATIONS.
-void animatePageSwipe(AppContext *appContext, SwipeDirection direction);
+// The pages that still move after a swipe in the app context are where they go
+// at once.
+void pageSwipeFinish(AppContext *appContext);
 
-// Called once per frame, before the frame is drawn.
+// Called once per frame, before the frame is drawn (tickPages).
 void pageSwipeTick();
 
 } // namespace gui

@@ -132,7 +132,7 @@ bool ScrollableWidgetState::updateScrollState(const WidgetCursor &widgetCursor, 
         size = (int)sizeValue.getUInt32();
     }
 
-    pageStackIndex = widgetCursor.appContext->getActivePageStackPointer();
+    pageInstanceId = widgetCursor.appContext->getActivePageInstanceId();
 
     focused = isFocusWidget(widgetCursor);
 
@@ -146,10 +146,7 @@ bool ScrollableWidgetState::updateScrollState(const WidgetCursor &widgetCursor, 
             // after refreshScreen) or something is changed (e.g. the count):
             // the position kept in the page, not clamped there, so it is
             // restored also when the content was shorter for a while.
-            int position;
-            if (widgetCursor.appContext->getScrollPosition(pageStackIndex, widgetCursor, position)) {
-                newStartPosition = position;
-            }
+            newStartPosition = widgetCursor.appContext->getWidgetMemory().getScrollPosition(pageInstanceId, widgetCursor);
         }
         newStartPosition = getTouchScrollLocalPosition(widgetCursor, newStartPosition);
         int requestedPosition;
@@ -508,7 +505,7 @@ struct TouchScrollList {
     bool isPager;       // item is as big as the list, flick moves by one item only
     int extent;         // list height (or width)
     bool localPosition; // position is kept in the widget state, not in the list data
-    int pageStackIndex; // the page with the list (where a local position is kept)
+    uint32_t pageInstanceId; // the page with the list (where a local position is kept)
     int itemsPerLine;   // 1 for the List, items in one row (or column) for the Grid
     int maxPosition;    // in lines
     int dataPosition;   // in lines
@@ -529,7 +526,7 @@ struct TouchScroll {
     int pagerStartPosition; // item at touch start (in pager mode)
     int extent;         // list height (or width)
     bool localPosition; // position is kept in the widget state, not in the list data
-    int pageStackIndex; // the page with the list (where a local position is kept)
+    uint32_t pageInstanceId; // the page with the list (where a local position is kept)
     int itemsPerLine;   // 1 for the List, items in one row (or column) for the Grid
     int maxPosition;    // in lines
     float maxScroll;    // in px
@@ -620,7 +617,7 @@ static void setTouchScroll(float scroll) {
         if (ts.localPosition) {
             g_localPositionList = ts.list;
             g_localPosition = position * ts.itemsPerLine;
-            ts.list.appContext->setScrollPosition(ts.pageStackIndex, ts.list, g_localPosition);
+            ts.list.appContext->getWidgetMemory().setScrollPosition(ts.pageInstanceId, ts.list, g_localPosition);
         } else {
             ytDataSetPosition(ts.list, ts.list.widget->data, position * ts.itemsPerLine);
         }
@@ -836,7 +833,7 @@ static void setListPosition(const WidgetCursor &list, int position) {
     auto state = (ScrollableWidgetState *)list.currentState;
     if (state->localPosition) {
         addScrollRequest(list, position);
-        list.appContext->setScrollPosition(state->pageStackIndex, list, position);
+        list.appContext->getWidgetMemory().setScrollPosition(state->pageInstanceId, list, position);
     } else {
         ytDataSetPosition(list, list.widget->data, position);
     }
@@ -972,7 +969,7 @@ static bool initTouchScrollList(const WidgetCursor &listWidgetCursor, TouchScrol
     }
 
     c.localPosition = state->localPosition;
-    c.pageStackIndex = state->pageStackIndex;
+    c.pageInstanceId = state->pageInstanceId;
     c.itemsPerLine = state->itemsPerLine;
     c.maxPosition = state->maxPosition;
     c.dataPosition = state->startPosition / state->itemsPerLine;
@@ -989,7 +986,7 @@ static void selectTouchScrollList(const TouchScrollList &c) {
     ts.isPager = c.isPager;
     ts.extent = c.extent;
     ts.localPosition = c.localPosition;
-    ts.pageStackIndex = c.pageStackIndex;
+    ts.pageInstanceId = c.pageInstanceId;
     ts.itemsPerLine = c.itemsPerLine;
     ts.maxPosition = c.maxPosition;
     ts.maxScroll = 1.0f * ts.maxPosition * ts.pitch;

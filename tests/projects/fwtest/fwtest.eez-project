@@ -724,6 +724,13 @@
         "tags": "widgets",
         "type": "integer",
         "native": true
+      },
+      {
+        "objID": "c003ab07-b7de-5ced-bde0-34920e4546d8",
+        "name": "w_app_view",
+        "tags": "widgets",
+        "type": "any",
+        "native": true
       }
     ],
     "structures": [
@@ -28444,6 +28451,70 @@
       "componentGroups": []
     },
     {
+      "objID": "924bbf52-a95f-54bc-a4e9-ef2614219f0d",
+      "name": "flow_showpage_animation",
+      "tags": "flow",
+      "left": 0,
+      "top": 0,
+      "width": 800,
+      "height": 480,
+      "components": [
+        {
+          "type": "StartActionComponent",
+          "objID": "5dd1d755-a440-53a5-80fb-b6355077f089",
+          "left": 300,
+          "top": 40,
+          "width": 200,
+          "height": 80,
+          "customInputs": [],
+          "customOutputs": []
+        },
+        {
+          "type": "ShowPageActionComponent",
+          "objID": "db8be6a4-944d-5276-8b09-a7328410d563",
+          "left": 560,
+          "top": 40,
+          "width": 200,
+          "height": 80,
+          "customInputs": [],
+          "customOutputs": [],
+          "page": "flow_target",
+          "mode": "push",
+          "animation": "slideLeft"
+        },
+        {
+          "type": "LogActionComponent",
+          "objID": "1bbc1e7c-44f1-5950-a89f-933eb775b36e",
+          "left": 820,
+          "top": 40,
+          "width": 200,
+          "height": 80,
+          "customInputs": [],
+          "customOutputs": [],
+          "value": "\"showpage animation done\""
+        }
+      ],
+      "connectionLines": [
+        {
+          "objID": "a65d84a1-4a10-5319-8873-c1d2f7831210",
+          "source": "5dd1d755-a440-53a5-80fb-b6355077f089",
+          "output": "@seqout",
+          "target": "db8be6a4-944d-5276-8b09-a7328410d563",
+          "input": "@seqin"
+        },
+        {
+          "objID": "2c02a3a7-4561-583c-94e4-012f071bcbc4",
+          "source": "db8be6a4-944d-5276-8b09-a7328410d563",
+          "output": "@seqout",
+          "target": "1bbc1e7c-44f1-5950-a89f-933eb775b36e",
+          "input": "@seqin"
+        }
+      ],
+      "localVariables": [],
+      "userProperties": [],
+      "componentGroups": []
+    },
+    {
       "objID": "5bce429e-24cc-5090-94ec-3fce19942ff8",
       "name": "flow_showpage_set",
       "tags": "flow",
@@ -38315,6 +38386,33 @@
               }
             }
           ]
+        }
+      ],
+      "connectionLines": [],
+      "localVariables": [],
+      "userProperties": [],
+      "componentGroups": []
+    },
+    {
+      "objID": "9143510f-89a5-52b4-9442-96251ff35853",
+      "name": "w_appview",
+      "tags": "widgets",
+      "left": 0,
+      "top": 0,
+      "width": 800,
+      "height": 480,
+      "components": [
+        {
+          "type": "AppViewWidget",
+          "objID": "87a6e3f8-31c4-550d-a5aa-622727449836",
+          "left": 100,
+          "top": 100,
+          "width": 300,
+          "height": 200,
+          "style": {
+            "useStyle": "w_red_box"
+          },
+          "data": "w_app_view"
         }
       ],
       "connectionLines": [],

@@ -184,7 +184,7 @@ static Keypad g_textKeypad;
 
 static void startTextKeypad(const char *text, bool password = false) {
     g_textKeypad.start(app(), nullptr, text, 0, 20, password, [](char *) { app()->popPage(); }, nullptr, nullptr);
-    app()->pushPage(PAGE_ID_GUI_KEYPAD_TEXT, &g_textKeypad);
+    app()->pushPage(PAGE_ID_GUI_KEYPAD_TEXT, PAGE_ANIMATION_NONE, &g_textKeypad);
     harness::frame(2);
     harness::advance(400);
     REQUIRE(getActiveKeypad() == &g_textKeypad);

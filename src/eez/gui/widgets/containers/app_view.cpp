@@ -41,6 +41,13 @@ bool AppViewWidgetState::updateState() {
     WIDGET_STATE_END()
 }
 
+// The screen of the app context: its style is seen where none of its pages
+// draws, e.g. before the first page, or under a page that fades in.
+void AppViewWidgetState::render() {
+    const WidgetCursor &widgetCursor = g_widgetCursor;
+    drawRectangle(widgetCursor.x, widgetCursor.y, widgetCursor.w, widgetCursor.h, getStyle(widgetCursor.widget->style), false);
+}
+
 void AppViewWidgetState::enumChildren() {
     WidgetCursor &widgetCursor = g_widgetCursor;
 
@@ -52,19 +59,7 @@ void AppViewWidgetState::enumChildren() {
 	auto savedAppContext = widgetCursor.appContext;
     widgetCursor.appContext = appContext;
 
-    if (appContext->getActivePageId() != EEZ_PAGE_ID_NONE) {
-        // the hidden pages are not drawn (AppContext::setTopPagesHidden)
-        int topShownPageIndex = appContext->getTopShownPageIndex();
-        for (int i = 0; i <= appContext->m_pageNavigationStackPointer; i++) {
-			if (i <= topShownPageIndex && !appContext->isPageFullyCovered(i)) {
-				appContext->updatePage(i, widgetCursor);
-			} else {
-                appContext->m_pageNavigationStack[i].displayBufferIndex = -1;
-            }
-        }
-    } else {
-        enumNoneWidget();
-    }
+    appContext->enumPages();
 
 	widgetCursor.appContext = savedAppContext;
 }

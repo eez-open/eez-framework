@@ -79,10 +79,14 @@ void installDialogHooks() {
     flow::showKeyboardHook = keyboardHook;
 }
 
-// the button of the active toast page (Close)
+bool isToastShown() {
+    return harness::appContext()->getToasts().getShown() != nullptr;
+}
+
+// the button of the toast (Close)
 void clickToastButton() {
-    REQUIRE(harness::appContext()->getActivePageId() == INTERNAL_PAGE_ID_TOAST_MESSAGE);
-    ((ToastMessagePage *)harness::appContext()->getActivePage())->onEncoderClicked();
+    REQUIRE(isToastShown());
+    harness::appContext()->getToasts().pressButton();
 }
 
 WidgetCursor widgetCursorOf(int pageId, uint16_t widgetType) {
@@ -185,13 +189,13 @@ TEST("flow/show_page: replaces the active page and continues") {
     CHECK_EQ(harness::appContext()->getActivePageId(), (int)PAGE_ID_FLOW_TARGET);
     CHECK_LOGGED("showpage done");
     CHECK_LOGGED("target open");
-    CHECK_EQ(harness::appContext()->getActivePageStackPointer(), 0);
+    CHECK_EQ(harness::appContext()->getNumPagesOnStack(), 1);
 }
 
 TEST("flow/show_page: mode push puts the page on the stack") {
     showPage(PAGE_ID_FLOW_SHOWPAGE_PUSH);
     CHECK_EQ(harness::appContext()->getActivePageId(), (int)PAGE_ID_FLOW_TARGET);
-    CHECK_EQ(harness::appContext()->getActivePageStackPointer(), 1);
+    CHECK_EQ(harness::appContext()->getNumPagesOnStack(), 2);
     CHECK_EQ(harness::appContext()->getPreviousPageId(), (int)PAGE_ID_FLOW_SHOWPAGE_PUSH);
     CHECK_LOGGED("showpage push done");
     CHECK_LOGGED("target open");
@@ -202,6 +206,27 @@ TEST("flow/show_page: mode push puts the page on the stack") {
     CHECK_EQ(harness::appContext()->getActivePageId(), (int)PAGE_ID_FLOW_SHOWPAGE_PUSH);
 }
 
+TEST("flow/show_page: the page comes in with the animation and goes out the opposite way") {
+    g_hooks.getDefaultAnimationDuration = []() { return 0.1f; };
+    auto app = harness::appContext();
+
+    showPage(PAGE_ID_FLOW_SHOWPAGE_ANIMATION);
+    CHECK_EQ(app->getActivePageId(), (int)PAGE_ID_FLOW_TARGET);
+    CHECK_LOGGED("showpage animation done");
+    CHECK_LOGGED("target open");
+    CHECK(app->isAnimated());
+    CHECK(app->arePagesSliding());
+    harness::frame(10);
+    CHECK(!app->isAnimated());
+
+    app->popPage();
+    harness::frame();
+    CHECK(app->arePagesSliding());
+    CHECK_EQ(app->getActivePageId(), (int)PAGE_ID_FLOW_SHOWPAGE_ANIMATION);
+    harness::frame(10);
+    CHECK(!app->isAnimated());
+}
+
 TEST("flow/show_page: mode set clears the page stack") {
     showPage(PAGE_ID_MAIN);
     harness::appContext()->pushPage(PAGE_ID_FLOW_SHOWPAGE_SET);
@@ -209,7 +234,7 @@ TEST("flow/show_page: mode set clears the page stack") {
     harness::frame();
     harness::frame();
     CHECK_EQ(harness::appContext()->getActivePageId(), (int)PAGE_ID_FLOW_TARGET);
-    CHECK_EQ(harness::appContext()->getActivePageStackPointer(), 0);
+    CHECK_EQ(harness::appContext()->getNumPagesOnStack(), 1);
     CHECK_LOGGED("showpage set done");
     CHECK_LOGGED("target open");
 }
@@ -351,17 +376,17 @@ TEST("flow/show_keyboard: OK after the flow stopped does not use the freed flow 
 
 TEST("flow/show_message_box: an info message is a toast, Close continues the flow") {
     runPage(PAGE_ID_FLOW_MSGBOX_INFO);
-    CHECK_EQ(harness::appContext()->getActivePageId(), (int)INTERNAL_PAGE_ID_TOAST_MESSAGE);
+    CHECK(isToastShown());
     CHECK_NOT_LOGGED("info closed");
     clickToastButton();
     harness::frame(2);
     CHECK_LOGGED("info closed");
-    CHECK_EQ(harness::appContext()->getActivePageId(), (int)PAGE_ID_MAIN);
+    CHECK(!isToastShown());
 }
 
 TEST("flow/show_message_box: an error message is a toast, Close continues the flow") {
     runPage(PAGE_ID_FLOW_MSGBOX_ERROR);
-    CHECK_EQ(harness::appContext()->getActivePageId(), (int)INTERNAL_PAGE_ID_TOAST_MESSAGE);
+    CHECK(isToastShown());
     clickToastButton();
     harness::frame(2);
     CHECK_LOGGED("error closed");
@@ -399,19 +424,27 @@ TEST("flow/show_message_box: a question closed without a button fires no output,
     CHECK_NOT_LOGGED("q no");
 }
 
-TEST("flow/show_message_box: a newer toast replaces the toast of a message box, the flow continues") {
+TEST("flow/show_message_box: a newer toast waits until the toast of a message box is closed") {
     auto flowState = runPage(PAGE_ID_FLOW_MSGBOX_ACTION);
-    REQUIRE(harness::appContext()->getActivePageId() == (int)INTERNAL_PAGE_ID_TOAST_MESSAGE);
+    REQUIRE(isToastShown());
     harness::appContext()->errorMessage("module error");
+    harness::frame(2);
+    CHECK_NOT_LOGGED("mb action after");
+    clickToastButton();
     harness::frame(2);
     CHECK_LOGGED("mb action after");
     CHECK_EQ(childCount(flowState), 0);
+    CHECK(isToastShown());
 }
 
-TEST("flow/show_message_box: a page pushed over the toast of a message box, the flow continues") {
+TEST("flow/show_message_box: the toast of a message box stays when a page is pushed") {
     auto flowState = runPage(PAGE_ID_FLOW_MSGBOX_ACTION);
-    REQUIRE(harness::appContext()->getActivePageId() == (int)INTERNAL_PAGE_ID_TOAST_MESSAGE);
+    REQUIRE(isToastShown());
     harness::appContext()->pushPage(PAGE_ID_NUMERIC_KEYPAD);
+    harness::frame(2);
+    CHECK(isToastShown());
+    CHECK_NOT_LOGGED("mb action after");
+    clickToastButton();
     harness::frame(2);
     CHECK_LOGGED("mb action after");
     CHECK_EQ(childCount(flowState), 0);
@@ -419,10 +452,9 @@ TEST("flow/show_message_box: a page pushed over the toast of a message box, the 
 
 TEST("flow/show_message_box: the info message toast keeps a computed message") {
     runPage(PAGE_ID_FLOW_MSGBOX_INFO);
-    REQUIRE(harness::appContext()->getActivePageId() == (int)INTERNAL_PAGE_ID_TOAST_MESSAGE);
-    auto toast = (ToastMessagePage *)harness::appContext()->getActivePage();
+    REQUIRE(isToastShown());
     harness::frame(2);
-    CHECK(toast->messageValue.getString() != nullptr);
+    CHECK(harness::appContext()->getToasts().getShown()->message.getString() != nullptr);
 }
 
 TEST("flow/show_message_box: the action stays alive while the box is open, Close frees it") {
@@ -448,18 +480,18 @@ TEST("flow/show_message_box: an error in Buttons does not keep the action alive"
 
 TEST("flow/show_message_box: touching outside closes the toast of a message box") {
     runPage(PAGE_ID_FLOW_MSGBOX_ACTION);
-    REQUIRE(harness::appContext()->getActivePageId() == (int)INTERNAL_PAGE_ID_TOAST_MESSAGE);
+    REQUIRE(isToastShown());
     tap(5, 5);
-    CHECK_EQ(harness::appContext()->getActivePageId(), (int)PAGE_ID_MAIN);
+    CHECK(!isToastShown());
 }
 
 TEST("flow/show_message_box: a toast closed by touching outside does not leave the action waiting") {
     // the toast is popped without the callback: the action flow state is never
     // freed and the flow never continues
     auto flowState = runPage(PAGE_ID_FLOW_MSGBOX_ACTION);
-    REQUIRE(harness::appContext()->getActivePageId() == (int)INTERNAL_PAGE_ID_TOAST_MESSAGE);
+    REQUIRE(isToastShown());
     tap(5, 5);
-    REQUIRE(harness::appContext()->getActivePageId() == (int)PAGE_ID_MAIN);
+    REQUIRE(!isToastShown());
     CHECK_EQ(childCount(flowState), 0);
 }
 

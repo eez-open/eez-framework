@@ -23,7 +23,9 @@ struct Hooks {
     Page *(*getPageFromId)(int pageId);
     void (*setFocusCursor)(const WidgetCursor& cursor, int16_t dataId);
     void (*stateManagment)();
-    bool (*activePageHasBackdrop)();
+    // False: what is below a page that doesn't cover it is not dimmed (by
+    // default it is).
+    bool (*pageHasBackdrop)(int pageId);
     void (*executeActionThread)();
     bool (*isEventHandlingDisabled)();
     int (*overrideStyle)(const WidgetCursor &widgetCursor, int styleId);
@@ -35,7 +37,6 @@ struct Hooks {
     void (*turnOnDisplayTick)();
     void (*turnOffDisplayStart)();
     void (*turnOffDisplayTick)();
-    void (*toastMessagePageOnEncoder)(ToastMessagePage *toast, int counter);
 #if OPTION_TOUCH_CALIBRATION
     void (*onEnterTouchCalibration)();
     void (*onTouchCalibrationOk)();

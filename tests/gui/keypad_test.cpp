@@ -72,7 +72,7 @@ static NumericKeypadOptions voltOptions() {
 
 static void startNumeric(const Value &value, NumericKeypadOptions options, bool withCancel = false) {
     g_numericKeypad.init(app(), nullptr, value, options, okFloat, okUint32, withCancel ? cancelCallback : nullptr);
-    app()->pushPage(PAGE_ID_GUI_KEYPAD_NUM, &g_numericKeypad);
+    app()->pushPage(PAGE_ID_GUI_KEYPAD_NUM, PAGE_ANIMATION_NONE, &g_numericKeypad);
     harness::frame(2);
     harness::advance(400);
     REQUIRE(getActiveNumericKeypad() == &g_numericKeypad);
@@ -85,11 +85,7 @@ static std::string numericText() {
 }
 
 static bool isErrorToastShown(const char *message) {
-    if (activePageId() != INTERNAL_PAGE_ID_TOAST_MESSAGE) {
-        return false;
-    }
-    auto toast = (ToastMessagePage *)app()->getActivePage();
-    return strcmp(toast->messageValue.getString(), message) == 0;
+    return toastMessage() == message;
 }
 
 TEST("gui/keypad: the numeric keypad shows the start value until a key is typed") {
@@ -445,7 +441,7 @@ static void okText(char *text) {
 
 static void startText(const char *label, const char *text, int minChars, int maxChars, bool password = false, bool withCancel = false) {
     g_textKeypad.start(app(), label, text, minChars, maxChars, password, okText, withCancel ? cancelCallback : nullptr, nullptr);
-    app()->pushPage(PAGE_ID_GUI_KEYPAD_TEXT, &g_textKeypad);
+    app()->pushPage(PAGE_ID_GUI_KEYPAD_TEXT, PAGE_ANIMATION_NONE, &g_textKeypad);
     harness::frame(2);
     harness::advance(400);
     REQUIRE(getActiveKeypad() == &g_textKeypad);

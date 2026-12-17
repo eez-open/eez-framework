@@ -63,8 +63,7 @@ void copyTextToBuffer(char *buffer, size_t bufferSize, const char *text) {
     }
 }
 
-// the text of the value in the buffer, cut at a UTF-8 character boundary
-static void valueToTextBuffer(const Value &value, char *buffer, size_t bufferSize) {
+void copyValueTextToBuffer(char *buffer, size_t bufferSize, const Value &value) {
     value.toText(buffer, (int)bufferSize);
     if (strlen(buffer) + 1 == bufferSize) {
         // the text can be cut
@@ -89,6 +88,13 @@ void Page::pageFree() {
 }
 
 void Page::pageWillAppear() {
+}
+
+void Page::pageClosed() {
+}
+
+bool Page::closeWhenHidden() {
+    return false;
 }
 
 void Page::onEncoder(int counter) {
@@ -154,399 +160,8 @@ bool InternalPage::closeIfTouchedOutside() {
     return true;
 }
 
-static ToastMessagePage g_toastMessagePage;
-
-// The toast shown before (if it is still shown) is replaced by the new one.
-ToastMessagePage *ToastMessagePage::findFreePage() {
-    g_toastMessagePage.dismiss();
-    return &g_toastMessagePage;
-}
-
-void ToastMessagePage::pageFree() {
-    appContext = nullptr;
-    dismiss();
-}
-
-// the toast is closed without its button
-void ToastMessagePage::dismiss() {
-    auto dismissedCallback = dismissed;
-    dismissed = nullptr;
-    if (dismissedCallback) {
-        dismissedCallback(actionParam);
-    }
-}
-
-void ToastMessagePage::setActionLabel(const char *label) {
-    if (label) {
-        copyTextToBuffer(actionLabelBuffer, sizeof(actionLabelBuffer), label);
-        actionLabel = actionLabelBuffer;
-    } else {
-        actionLabel = nullptr;
-    }
-}
-
-////////////////////////////////////////
-
-ToastMessagePage *ToastMessagePage::create(AppContext *appContext, ToastType type, const char *message, bool autoDismiss) {
-    return create(appContext, type, Value(message), autoDismiss);
-}
-
-ToastMessagePage *ToastMessagePage::create(AppContext *appContext, ToastType type, Value message, bool autoDismiss) {
-    ToastMessagePage *page = ToastMessagePage::findFreePage();
-
-    page->setActionLabel(type == ERROR_TOAST && !autoDismiss ? "Close" : nullptr);
-    page->actionWidget.action = type == ERROR_TOAST && !autoDismiss ? ACTION_ID_INTERNAL_TOAST_ACTION_WITHOUT_PARAM : 0;
-    page->actionWithoutParam = nullptr;
-
-    page->init(appContext, type, message);
-
-    return page;
-}
-
-ToastMessagePage *ToastMessagePage::create(AppContext *appContext, ToastType type, Value message)  {
-    ToastMessagePage *page = ToastMessagePage::findFreePage();
-
-    page->setActionLabel(type == ERROR_TOAST ? "Close" : nullptr);
-    page->actionWidget.action = type == ERROR_TOAST ? ACTION_ID_INTERNAL_TOAST_ACTION_WITHOUT_PARAM : 0;
-    page->actionWithoutParam = nullptr;
-
-    page->init(appContext, type, message);
-
-    return page;
-}
-
-ToastMessagePage *ToastMessagePage::create(AppContext *appContext, ToastType type, Value message, void (*action)(int param), const char *actionLabel, int actionParam, void (*dismissed)(int param)) {
-    ToastMessagePage *page = ToastMessagePage::findFreePage();
-
-    page->setActionLabel(actionLabel);
-    page->actionWidget.action = ACTION_ID_INTERNAL_TOAST_ACTION;
-    page->action = action;
-    page->actionParam = actionParam;
-    page->dismissed = dismissed;
-
-    page->init(appContext, type, message);
-
-    return page;
-}
-
-ToastMessagePage *ToastMessagePage::create(AppContext *appContext, ToastType type, const char *message, void (*action)(), const char *actionLabel) {
-    return create(appContext, type, Value(message), action, actionLabel);
-}
-
-ToastMessagePage *ToastMessagePage::create(AppContext *appContext, ToastType type, Value message, void (*action)(), const char *actionLabel) {
-    ToastMessagePage *page = ToastMessagePage::findFreePage();
-
-    page->setActionLabel(actionLabel);
-    page->actionWidget.action = ACTION_ID_INTERNAL_TOAST_ACTION_WITHOUT_PARAM;
-    page->actionWithoutParam = action;
-
-    page->init(appContext, type, message);
-
-    return page;
-}
-
-////////////////////////////////////////
-
-void ToastMessagePage::init(AppContext *appContext, ToastType type, const Value& message) {
-    this->appContext = appContext;
-    this->type = type;
-    // a string is copied: the buffer of the caller can be used again while
-    // the toast is shown (BB3+ compares the message later)
-    if (message.getType() == VALUE_TYPE_STRING) {
-        const char *str = message.getString();
-        this->messageValue = Value::makeStringRef(str ? str : "", -1, 0x5d0a7c21);
-    } else {
-        this->messageValue = message;
-    }
-
-    lastActiveWidget = WidgetCursor();
-
-    auto styleId = type == INFO_TOAST ? EEZ_STYLE_ID_INFO_ALERT : EEZ_STYLE_ID_ERROR_ALERT;
-    auto style = getStyle(styleId);
-    auto actionStyleId = type == INFO_TOAST ? EEZ_STYLE_ID_INFO_ALERT_BUTTON : EEZ_STYLE_ID_ERROR_ALERT_BUTTON;
-    auto actionStyle = getStyle(actionStyleId);
-
-    font::Font font = styleGetFont(style);
-    font::Font actionFont = styleGetFont(actionStyle);
-    if (!actionFont) {
-        actionFont = font;
-    }
-
-    char *line1 = nullptr;
-    char *line2 = nullptr;
-    char *line3 = nullptr;
-
-    valueToTextBuffer(message, messageBuffer, sizeof(messageBuffer));
-
-    // split message to up to three lines
-    line1 = messageBuffer;
-    line2 = strchr(line1, '\n');
-    if (line2) {
-        *line2 = 0;
-        line2++;
-        line3 = strchr(line2, '\n');
-        if (line3) {
-            *line3 = 0;
-            line3++;
-        }
-    }
-
-    int minTextWidth = 80;
-    int line1Width = display::measureStr(line1, -1, font, 0);
-    int line2Width = line2 ? display::measureStr(line2, -1, font, 0) : 0;
-    int line3Width = line3 ? display::measureStr(line3, -1, font, 0) : 0;
-    int actionLabelWidth = actionLabel ? (actionStyle->paddingLeft + display::measureStr(actionLabel, -1, actionFont, 0) + actionStyle->paddingRight) : 0;
-    int textWidth = MAX(MAX(MAX(MAX(minTextWidth, line1Width), line2Width), line3Width), actionLabelWidth);
-
-    Rect rect;
-    appContext->getBoundingRect(rect);
-
-    // not wider than the display: longer lines (and the button) are cut
-    int insetWidth = style->borderSizeLeft + style->paddingLeft + style->paddingRight + style->borderSizeRight;
-    int maxTextWidth = MAX(rect.w - insetWidth, 0);
-    if (textWidth > maxTextWidth) {
-        textWidth = maxTextWidth;
-        line1Width = MIN(line1Width, textWidth);
-        line2Width = MIN(line2Width, textWidth);
-        line3Width = MIN(line3Width, textWidth);
-        actionLabelWidth = MIN(actionLabelWidth, textWidth);
-    }
-
-    int textHeight = font.getHeight();
-
-    width = insetWidth + textWidth;
-
-    int numLines = (line3 ? 3 : line2 ? 2 : 1);
-
-	auto actionLabelHeight = actionStyle->paddingTop + actionFont.getHeight() + actionStyle->paddingBottom;
-
-    height = style->borderSizeTop + style->paddingTop +
-        numLines * textHeight + (actionLabel ? (style->paddingTop + actionLabelHeight) : 0) +
-        style->paddingBottom + style->borderSizeBottom;
-
-    containerRectangleWidget.type = WIDGET_TYPE_RECTANGLE;
-    containerRectangleWidget.data = EEZ_DATA_ID_NONE;
-    containerRectangleWidget.action = EEZ_ACTION_ID_NONE;
-    containerRectangleWidget.style = styleId;
-	containerRectangleWidget.x = 0;
-	containerRectangleWidget.y = 0;
-	containerRectangleWidget.width = width;
-	containerRectangleWidget.height = height;
-
-    // the content box: inside the border and the padding
-    int xContent = style->borderSizeLeft + style->paddingLeft;
-    int yText = style->borderSizeTop + style->paddingTop;
-
-    line1Widget.type = WIDGET_TYPE_TEXT;
-    line1Widget.data = EEZ_DATA_ID_NONE;
-    line1Widget.action = EEZ_ACTION_ID_NONE;
-    line1Widget.style = styleId;
-    line1Widget.text = line1;
-    line1Widget.flags = 0;
-    line1Widget.x = xContent + (textWidth - line1Width) / 2;
-    line1Widget.y = yText;
-    line1Widget.width = line1Width;
-    line1Widget.height = textHeight;
-
-    yText += textHeight;
-
-    if (line2) {
-        line2Widget.type = WIDGET_TYPE_TEXT;
-        line2Widget.data = EEZ_DATA_ID_NONE;
-        line2Widget.action = EEZ_ACTION_ID_NONE;
-        line2Widget.style = styleId;
-        line2Widget.text = line2;
-        line2Widget.flags = 0;
-        line2Widget.x = xContent + (textWidth - line2Width) / 2;
-        line2Widget.y = yText;
-        line2Widget.width = line2Width;
-        line2Widget.height = textHeight;
-
-        yText += textHeight;
-
-        if (line3) {
-            line3Widget.type = WIDGET_TYPE_TEXT;
-            line3Widget.data = EEZ_DATA_ID_NONE;
-            line3Widget.action = EEZ_ACTION_ID_NONE;
-            line3Widget.style = styleId;
-            line3Widget.text = line3;
-            line3Widget.flags = 0;
-            line3Widget.x = xContent + (textWidth - line3Width) / 2;
-            line3Widget.y = yText;
-            line3Widget.width = line3Width;
-            line3Widget.height = textHeight;
-
-            yText += textHeight;
-        } else {
-            line3Widget.type = WIDGET_TYPE_NONE;
-        }
-    } else {
-        line2Widget.type = WIDGET_TYPE_NONE;
-        line3Widget.type = WIDGET_TYPE_NONE;
-    }
-
-    if (actionLabel) {
-        actionWidget.type = WIDGET_TYPE_BUTTON;
-        actionWidget.data = EEZ_DATA_ID_NONE;
-        actionWidget.style = actionStyleId;
-        actionWidget.text = actionLabel;
-        // the top padding of the toast between the text and the button
-        actionWidget.x = xContent + (textWidth - actionLabelWidth) / 2;
-        actionWidget.y = style->paddingTop + yText;
-        actionWidget.width = actionLabelWidth;
-        actionWidget.height = actionLabelHeight;
-    } else {
-        actionWidget.type = WIDGET_TYPE_NONE;
-    }
-
-	x = rect.x + (rect.w - width) / 2;
-	int upperHalfHeight = rect.h / 2;
-	if (height <= upperHalfHeight) {
-		y = rect.y + (upperHalfHeight - height) / 2;
-	} else {
-		y = rect.y + MAX(rect.h - height, 0) / 2;
-	}
-}
-
-void ToastMessagePage::updateInternalPage() {
-	WidgetCursor &widgetCursor = g_widgetCursor;
-
-	if (widgetCursor.hasPreviousState && g_activeWidget == lastActiveWidget) {
-		return;
-	}
-
-    lastActiveWidget = g_activeWidget;
-
-    auto savedWidgetCursor = widgetCursor;
-
-    widgetCursor.widget = &containerRectangleWidget;
-    widgetCursor.x = x + containerRectangleWidget.x;
-    widgetCursor.y = y + containerRectangleWidget.y;
-    widgetCursor.w = containerRectangleWidget.width;
-    widgetCursor.h = containerRectangleWidget.height;
-    RectangleWidgetState rectangleWidgetState;
-    rectangleWidgetState.flags.active = 0;
-    rectangleWidgetState.flags.disabled = 0;
-    rectangleWidgetState.render();
-
-    if (g_findCallback == nullptr && !widgetCursor.refreshed) {
-	    widgetCursor.pushBackground(widgetCursor.x, widgetCursor.y, getStyle(containerRectangleWidget.style), false);
-    }
-
-    // the lines in the font and the color of the toast style, over its
-    // background (not in boxes of the style, its border and padding are around
-    // all lines)
-    const Style *style = getStyle(containerRectangleWidget.style);
-    font::Font font = styleGetFont(style);
-    if (font && style->color != TRANSPARENT_COLOR_INDEX) {
-        const TextWidget *lines[] = { &line1Widget, &line2Widget, &line3Widget };
-        display::setColor(style->color);
-        for (auto line : lines) {
-            if (line->type == WIDGET_TYPE_TEXT) {
-                int x1 = x + line->x;
-                int y1 = y + line->y;
-                display::drawStr(
-                    static_cast<const char *>(line->text), -1,
-                    x1, y1, x1, y1, x1 + line->width - 1, y1 + line->height - 1,
-                    font, -1
-                );
-            }
-        }
-    }
-
-    if (actionWidget.type == WIDGET_TYPE_BUTTON) {
-        ButtonWidgetState buttonWidgetState;
-
-		buttonWidgetState.flags.active = g_activeWidget.widget == &actionWidget;
-		buttonWidgetState.flags.disabled = 0;
-		buttonWidgetState.flags.focused = 0;
-		buttonWidgetState.flags.enabled = 1;
-		buttonWidgetState.blinkOpacity = 255;
-		widgetCursor.widget = &actionWidget;
-        widgetCursor.x = x + actionWidget.x;
-        widgetCursor.y = y + actionWidget.y;
-        widgetCursor.w = actionWidget.width;
-        widgetCursor.h = actionWidget.height;
-        buttonWidgetState.render();
-    }
-
-    if (g_findCallback == nullptr && !widgetCursor.refreshed) {
-	    widgetCursor.popBackground();
-    }
-
-	widgetCursor = savedWidgetCursor;
-}
-
-WidgetCursor ToastMessagePage::findWidgetInternalPage(int x, int y, bool clicked) {
-    if (actionWidget.type == WIDGET_TYPE_BUTTON) {
-        auto xActionWidget = this->x + actionWidget.x;
-        auto yActionWidget = this->y + actionWidget.y;
-
-        if (
-            x >= xActionWidget && x < xActionWidget + actionWidget.width &&
-            y >= yActionWidget && y < yActionWidget + actionWidget.height
-        ) {
-			WidgetCursor widgetCursor = g_widgetCursor;
-			widgetCursor.appContext = appContext;
-			widgetCursor.widget = &actionWidget;
-            widgetCursor.x = xActionWidget;
-            widgetCursor.y = yActionWidget;
-            widgetCursor.w = actionWidget.width;
-            widgetCursor.h = actionWidget.height;
-            return widgetCursor;
-        }
-    }
-
-    return WidgetCursor();
-}
-
-void ToastMessagePage::onEncoder(int counter) {
-	g_hooks.toastMessagePageOnEncoder(this, counter);
-}
-
-void ToastMessagePage::onEncoderClicked() {
-    if (hasAction()) {
-		WidgetCursor widgetCursor;
-        eez::gui::executeAction(widgetCursor, (int)(int16_t)actionWidget.action);
-    } else {
-		appContext->popPage();
-    }
-}
-
-bool ToastMessagePage::canClickPassThrough() {
-    return !hasAction();
-}
-
-bool ToastMessagePage::closeIfTouchedOutside() {
-    return hasAction();
-}
-
-void ToastMessagePage::executeAction() {
-    auto appContext = g_toastMessagePage.appContext;
-    if (!appContext) {
-        return;
-    }
-    auto action = g_toastMessagePage.action;
-    auto actionParam = g_toastMessagePage.actionParam;
-    // closed by the button, not dismissed
-    g_toastMessagePage.dismissed = nullptr;
-    appContext->popPage();
-    if (action) {
-        action(actionParam);
-    }
-}
-
-void ToastMessagePage::executeActionWithoutParam() {
-    auto appContext = g_toastMessagePage.appContext;
-    if (!appContext) {
-        return;
-    }
-    auto actionWithoutParam = g_toastMessagePage.actionWithoutParam;
-    g_toastMessagePage.dismissed = nullptr;
-    appContext->popPage();
-    if (actionWithoutParam) {
-        actionWithoutParam();
-    }
+void InternalPage::close() {
+    getPageAppContext()->popPage();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -561,7 +176,7 @@ void SelectFromEnumPage::pushSelectFromEnumPage(
     void (*onSet)(uint16_t)
 ) {
 	g_selectFromEnumPage.init(appContext, enumDefinitionFunc, currentValue, disabledCallback, onSet);
-    appContext->pushPage(INTERNAL_PAGE_ID_SELECT_FROM_ENUM, &g_selectFromEnumPage);
+    appContext->pushPage(INTERNAL_PAGE_ID_SELECT_FROM_ENUM, PAGE_ANIMATION_FADE, &g_selectFromEnumPage);
 }
 
 SelectFromEnumPage::EnumDefinitionFunc SelectFromEnumPage::getActiveSelectEnumDefinitionFunc() {
@@ -821,7 +436,7 @@ void SelectFromEnumPage::getItemPosition(int itemIndex, int &xItem, int &yItem) 
 
 void showMenu(AppContext *appContext, const char *message, MenuType menuType, const char **menuItems, void(*callback)(int)) {
     if (menuType == MENU_TYPE_BUTTON) {
-		appContext->pushPage(INTERNAL_PAGE_ID_MENU_WITH_BUTTONS, MenuWithButtonsPage::create(appContext, message, menuItems, callback));
+		appContext->pushPage(INTERNAL_PAGE_ID_MENU_WITH_BUTTONS, PAGE_ANIMATION_FADE, MenuWithButtonsPage::create(appContext, message, menuItems, callback));
     }
 }
 
@@ -1026,9 +641,7 @@ QuestionPage *QuestionPage::create(AppContext *appContext, const Value &message,
     return page;
 }
 
-void QuestionPage::pageFree() {
-    m_message = Value();
-    m_buttons = Value();
+void QuestionPage::pageClosed() {
     dismiss();
 }
 
@@ -1048,12 +661,10 @@ void QuestionPage::init(AppContext *appContext, const Value &message, const Valu
     m_dismissed = dismissed;
 
     // the page keeps the message and the buttons while it is shown
-    m_message = message.getValue();
-    m_buttons = buttons.getValue();
 
     // the texts are copied into the page: the widget texts are offsets from the
     // widgets (AssetsPtr), they can't point far away (e.g. to the heap)
-    valueToTextBuffer(m_message, m_messageBuffer, sizeof(m_messageBuffer));
+    copyValueTextToBuffer(m_messageBuffer, sizeof(m_messageBuffer), message.getValue());
 
     m_containerRectangleWidget.type = WIDGET_TYPE_RECTANGLE;
     m_containerRectangleWidget.data = EEZ_DATA_ID_NONE;
@@ -1069,11 +680,12 @@ void QuestionPage::init(AppContext *appContext, const Value &message, const Valu
     TextWidget_autoSize(m_messageTextWidget);
 
     // at most MAX_MENU_ITEMS buttons are shown
-    auto buttonsArray = m_buttons.isArray() ? m_buttons.getArray() : nullptr;
+    Value buttonsValue = buttons.getValue();
+    auto buttonsArray = buttonsValue.isArray() ? buttonsValue.getArray() : nullptr;
     m_numButtonTextWidgets = buttonsArray ? MIN(buttonsArray->arraySize, (uint32_t)MAX_MENU_ITEMS) : 0;
 
     for (size_t i = 0; i < m_numButtonTextWidgets; i++) {
-        valueToTextBuffer(buttonsArray->values[i], m_buttonTextBuffers[i], sizeof(m_buttonTextBuffers[i]));
+        copyValueTextToBuffer(m_buttonTextBuffers[i], sizeof(m_buttonTextBuffers[i]), buttonsArray->values[i]);
 
         m_buttonTextWidgets[i].type = WIDGET_TYPE_TEXT;
         m_buttonTextWidgets[i].data = EEZ_DATA_ID_NONE;

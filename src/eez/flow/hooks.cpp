@@ -31,28 +31,30 @@ namespace flow {
 
 static void replacePage(int16_t pageId, uint32_t animType, uint32_t speed, uint32_t delay) {
 #if EEZ_OPTION_GUI
-	eez::gui::getAppContextFromId(APP_CONTEXT_ID_DEVICE)->replacePage(pageId);
+	eez::gui::getAppContextFromId(APP_CONTEXT_ID_DEVICE)->replacePage(pageId, (gui::PageAnimation)animType);
 #else
     EEZ_UNUSED(pageId);
     EEZ_UNUSED(animType);
+#endif
     EEZ_UNUSED(speed);
     EEZ_UNUSED(delay);
+}
+
+static void pushPage(int16_t pageId, int16_t animation) {
+#if EEZ_OPTION_GUI
+	eez::gui::getAppContextFromId(APP_CONTEXT_ID_DEVICE)->pushPage(pageId, (gui::PageAnimation)animation);
+#else
+    EEZ_UNUSED(pageId);
+    EEZ_UNUSED(animation);
 #endif
 }
 
-static void pushPage(int16_t pageId) {
+static void setPage(int16_t pageId, int16_t animation) {
 #if EEZ_OPTION_GUI
-	eez::gui::getAppContextFromId(APP_CONTEXT_ID_DEVICE)->pushPage(pageId);
+	eez::gui::getAppContextFromId(APP_CONTEXT_ID_DEVICE)->showPage(pageId, (gui::PageAnimation)animation);
 #else
     EEZ_UNUSED(pageId);
-#endif
-}
-
-static void setPage(int16_t pageId) {
-#if EEZ_OPTION_GUI
-	eez::gui::getAppContextFromId(APP_CONTEXT_ID_DEVICE)->showPage(pageId);
-#else
-    EEZ_UNUSED(pageId);
+    EEZ_UNUSED(animation);
 #endif
 }
 
@@ -100,8 +102,8 @@ static void onDebuggerInputAvailable() {
 }
 
 void (*replacePageHook)(int16_t pageId, uint32_t animType, uint32_t speed, uint32_t delay) = replacePage;
-void (*pushPageHook)(int16_t pageId) = pushPage;
-void (*setPageHook)(int16_t pageId) = setPage;
+void (*pushPageHook)(int16_t pageId, int16_t animation) = pushPage;
+void (*setPageHook)(int16_t pageId, int16_t animation) = setPage;
 void (*showKeyboardHook)(Value label, Value initialText, Value minChars, Value maxChars, bool isPassword, void(*onOk)(char *), void(*onCancel)()) = showKeyboard;
 void (*showKeypadHook)(Value label, Value initialValue, Value min, Value max, Unit unit, float precision, void(*onOk)(float), void(*onCancel)()) = showKeypad;
 void (*stopScriptHook)(FlowState *flowState) = stopScript;

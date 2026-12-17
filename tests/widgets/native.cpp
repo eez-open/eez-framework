@@ -15,6 +15,19 @@ namespace wt {
 
 Native g_native;
 
+class AppViewContext : public eez::gui::AppContext {
+public:
+    int getMainPageId() override {
+        return eez::gui::EEZ_PAGE_ID_NONE;
+    }
+};
+
+static AppViewContext g_appViewContext;
+
+eez::gui::AppContext &appViewContext() {
+    return g_appViewContext;
+}
+
 static float ytValue(uint32_t position, uint8_t valueIndex, float *max) {
     float value = NAN;
     if (valueIndex == 0 && position < g_native.yt.values.size()) {
@@ -194,6 +207,12 @@ void data_w_ddl_sel(DataOperationEnum operation, const WidgetCursor &, Value &va
     } else if (operation == DATA_OPERATION_SET) {
         g_native.ddlSel = value.getInt();
         g_native.ddlSetPageId = harness::appContext()->getActivePageId();
+    }
+}
+
+void data_w_app_view(DataOperationEnum operation, const WidgetCursor &, Value &value) {
+    if (operation == DATA_OPERATION_GET) {
+        value = Value(&wt::appViewContext(), VALUE_TYPE_POINTER);
     }
 }
 

@@ -13,6 +13,7 @@
 #include <eez/core/os.h>
 
 #include <eez/gui/event.h>
+#include <eez/gui/transition.h>
 
 namespace eez {
 namespace gui {
@@ -54,8 +55,8 @@ class Page;
 
 void sendMessageToGuiThread(uint8_t messageType, uint32_t messageParam = 0, uint32_t timeoutMillisec = 0xFFFFFFFF);
 void sendTouchEventToGuiThread(Event &touchEvent);
-bool pushPageInGuiThread(AppContext *appContext, int pageId, Page *page);
-bool showPageInGuiThread(AppContext *appContext, int pageId);
+bool pushPageInGuiThread(AppContext *appContext, int pageId, PageAnimation animation, Page *page);
+bool showPageInGuiThread(AppContext *appContext, int pageId, PageAnimation animation);
 
 // Called on another thread: queues func(param) for the GUI thread and returns true.
 // Called on the GUI thread: returns false and does nothing (the caller does the

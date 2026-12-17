@@ -440,10 +440,10 @@ TEST("gui/scrolling: the list keeps its position under a toast and after it") {
     scrollLists();
     app()->infoMessage("info");
     harness::frame(5);
-    REQUIRE(activePageId() == (int)INTERNAL_PAGE_ID_TOAST_MESSAGE);
+    REQUIRE(isToastShown());
     CHECK_EQ(listTop(), 3);
     harness::frame(70);
-    REQUIRE(activePageId() == (int)PAGE_ID_GUI_LISTS);
+    REQUIRE(!isToastShown());
     CHECK_EQ(listTop(), 3);
 }
 
@@ -489,7 +489,7 @@ TEST("gui/scrolling: the page shown again with showPage starts at the top") {
 
 TEST("gui/scrolling: the positions of the widgets of freed assets are forgotten") {
     scrollLists();
-    app()->forgetWidgetMemory(g_mainAssets);
+    app()->getWidgetMemory().forgetAssets(g_mainAssets);
     pushAndPop();
     CHECK_EQ(listTop(), 0);
     CHECK_EQ(gridTopLeft(), 0);

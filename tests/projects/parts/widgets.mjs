@@ -130,6 +130,7 @@ export const GLOBALS = [
     variable("w_probe", "any", null, { native: true }),
     variable("w_counter_arr", "array:integer", null, { native: true }),
     variable("w_ddl_sel", "integer", null, { native: true }),
+    variable("w_app_view", "any", null, { native: true }),
 ];
 
 export const ACTIONS = ["w_on_click", "w_on_click2"].map(name => nativeAction(name));
@@ -656,6 +657,11 @@ PAGES.push(addPage("w_select", [
             w("RectangleWidget", "spacer/row/b", 0, 0, 50, 50, "w_green_box"),
         ],
     }),
+]));
+
+// AppView: the app context of w_app_view, red where none of its pages draws
+PAGES.push(addPage("w_appview", [
+    w("AppViewWidget", "appview", 100, 100, 300, 200, "w_red_box", { data: "w_app_view" }),
 ]));
 
 // user widgets

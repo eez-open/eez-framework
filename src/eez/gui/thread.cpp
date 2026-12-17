@@ -41,6 +41,7 @@ EEZ_MESSAGE_QUEUE_DECLARE(gui, {
         struct {
             AppContext *appContext;
             int pageId;
+            PageAnimation animation;
             Page *page;
         } changePage;
 
@@ -124,9 +125,9 @@ void processGuiQueue(uint32_t timeout) {
     } else if (type == GUI_QUEUE_MESSAGE_TYPE_TOUCH_EVENT) {
         processTouchEvent(obj.touchEvent);
     } else if (type == GUI_QUEUE_MESSAGE_TYPE_SHOW_PAGE) {
-        obj.changePage.appContext->showPage(obj.changePage.pageId);
+        obj.changePage.appContext->showPage(obj.changePage.pageId, obj.changePage.animation);
     } else if (type == GUI_QUEUE_MESSAGE_TYPE_PUSH_PAGE) {
-        obj.changePage.appContext->pushPage(obj.changePage.pageId, obj.changePage.page);
+        obj.changePage.appContext->pushPage(obj.changePage.pageId, obj.changePage.animation, obj.changePage.page);
     } else if (type == GUI_QUEUE_MESSAGE_REFRESH_SCREEN) {
         refreshScreen();
     } else if (type == GUI_QUEUE_MESSAGE_DEBUGGER_CLIENT_CONNECTED) {
@@ -184,13 +185,14 @@ void sendTouchEventToGuiThread(Event &touchEvent) {
 #endif
 }
 
-bool pushPageInGuiThread(AppContext *appContext, int pageId, Page *page) {
+bool pushPageInGuiThread(AppContext *appContext, int pageId, PageAnimation animation, Page *page) {
 #if EEZ_OPTION_THREADS
     if (!isGuiThread()) {
         guiMessageQueueObject obj;
         obj.type = GUI_QUEUE_MESSAGE_TYPE_PUSH_PAGE;
         obj.changePage.appContext = appContext;
         obj.changePage.pageId = pageId;
+        obj.changePage.animation = animation;
         obj.changePage.page = page;
         EEZ_MESSAGE_QUEUE_PUT(gui, obj, WAIT_FOREVER);
         return true;
@@ -199,13 +201,14 @@ bool pushPageInGuiThread(AppContext *appContext, int pageId, Page *page) {
     return false;
 }
 
-bool showPageInGuiThread(AppContext *appContext, int pageId) {
+bool showPageInGuiThread(AppContext *appContext, int pageId, PageAnimation animation) {
 #if EEZ_OPTION_THREADS
     if (!isGuiThread()) {
         guiMessageQueueObject obj;
         obj.type = GUI_QUEUE_MESSAGE_TYPE_SHOW_PAGE;
         obj.changePage.appContext = appContext;
         obj.changePage.pageId = pageId;
+        obj.changePage.animation = animation;
         EEZ_MESSAGE_QUEUE_PUT(gui, obj, WAIT_FOREVER);
         return true;
     }

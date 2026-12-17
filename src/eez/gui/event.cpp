@@ -109,6 +109,12 @@ static int g_closedPageId;
 // the touch down sent again to the page below the closed page is not accidental
 static bool g_touchDownResent;
 
+// The touch down that came while the pages were sliding: it is sent again in the
+// next GUI tick, when the page that came in is drawn at its place and its
+// widgets can be found.
+static bool g_slidingTouchDownPending;
+static Event g_slidingTouchDownEvent;
+
 // touch events read on the GUI thread, in their order (postTouchEvent): at most
 // one per frame from touch::tick in the display update, the room for more is
 // for an application that calls touch::tick elsewhere on the GUI thread
@@ -119,7 +125,7 @@ static int g_numPostedTouchEvents;
 ////////////////////////////////////////////////////////////////////////////////
 
 static void processTouchEvent(EventType type, Event &touchEvent);
-static bool isAccidentalTouchDown(const Event &touchEvent);
+static bool isAccidentalTouchDown(const Event &touchEvent, AppContext *touchedAppContext);
 static void onPageTouch(const WidgetCursor &foundWidget, Event &touchEvent);
 static void onWidgetDefaultTouch(const WidgetCursor &widgetCursor, Event &touchEvent);
 static void onWidgetTouch(const WidgetCursor &widgetCursor, Event &touchEvent);
@@ -216,11 +222,16 @@ void processTouchEvent(Event &touchEvent) {
 }
 
 static bool isPageChangedRecently(AppContext *appContext, uint32_t timeMs) {
-    // also true if the page has changed after the touch has started
-    return appContext && int32_t(timeMs - appContext->getShowPageTime()) < CONF_GUI_IGNORE_TOUCH_AFTER_PAGE_CHANGE_MS;
+    if (!appContext) {
+        return false;
+    }
+    // a page swipe can slide the pages for long
+    return appContext->arePagesSliding() ||
+        // also true if the page has changed after the touch has started
+        int32_t(timeMs - appContext->getShowPageTime()) < CONF_GUI_IGNORE_TOUCH_AFTER_PAGE_CHANGE_MS;
 }
 
-static bool isAccidentalTouchDown(const Event &touchEvent) {
+static bool isAccidentalTouchDown(const Event &touchEvent, AppContext *touchedAppContext) {
     if (CONF_GUI_IGNORE_TOUCH_AFTER_PAGE_CHANGE_MS == 0) {
         return false;
     }
@@ -242,8 +253,7 @@ static bool isAccidentalTouchDown(const Event &touchEvent) {
         }
     }
 
-    return isPageChangedRecently(getRootAppContext(), touchEvent.time) ||
-        (g_foundWidgetAtDown.appContext && isPageChangedRecently(g_foundWidgetAtDown.appContext, touchEvent.time));
+    return isPageChangedRecently(getRootAppContext(), touchEvent.time) || isPageChangedRecently(touchedAppContext, touchEvent.time);
 }
 
 // A list (or a page swipe) can take over the touch from the widget pressed at
@@ -325,31 +335,50 @@ static void sendPendingTouchDown() {
     }
 }
 
+// no widget gets the rest of the touch
+static void ignoreTouch() {
+    g_touchIgnored = true;
+    g_foundWidgetAtDown = 0;
+    g_onTouchFunction = nullptr;
+    g_activeWidget = 0;
+    g_touchDownPending = false;
+    g_touchScrollCaptured = false;
+}
+
 static void processTouchEvent(EventType type, Event &touchEvent) {
     if (type != EVENT_TYPE_TOUCH_DOWN && g_touchIgnored) {
+        if (type == EVENT_TYPE_TOUCH_UP) {
+            g_slidingTouchDownPending = false;
+        }
         return;
     }
 
     if (type == EVENT_TYPE_TOUCH_DOWN) {
         g_pageSwipeCaptured = false;
 
-        // While the screens of an app context still move after a page swipe,
-        // its widgets are not where they are seen: a touch of them is ignored
-        // (and it closes no page touched outside).
-        bool pagesMoving = !pageSwipeBegin(touchEvent);
-        if (!pagesMoving) {
-            g_foundWidgetAtDown = findWidget(touchEvent.x, touchEvent.y);
-            g_pressRect = getFoundWidgetTouchRect();
-            g_pressInside = true;
+        AppContext *slidingAppContext = getSlidingAppContext(touchEvent.x, touchEvent.y);
+        if (slidingAppContext) {
+            // The widgets are not where they are seen. Nobody has to wait for
+            // the end of the slide: the pages are at their place at once, the
+            // touch is for the page that is seen there in the next frame.
+            ignoreTouch();
+            if (!isAccidentalTouchDown(touchEvent, slidingAppContext)) {
+                pageSwipeFinish(slidingAppContext);
+                slidingAppContext->finishPageTransition();
+                g_slidingTouchDownPending = true;
+                g_slidingTouchDownEvent = touchEvent;
+            }
+            return;
         }
 
-        g_touchIgnored = pagesMoving || isAccidentalTouchDown(touchEvent);
+        pageSwipeBegin(touchEvent);
+        g_foundWidgetAtDown = findWidget(touchEvent.x, touchEvent.y);
+        g_pressRect = getFoundWidgetTouchRect();
+        g_pressInside = true;
+
+        g_touchIgnored = isPageTouchedOutside() || isAccidentalTouchDown(touchEvent, g_foundWidgetAtDown.appContext);
         if (g_touchIgnored) {
-            g_foundWidgetAtDown = 0;
-            g_onTouchFunction = nullptr;
-            g_activeWidget = 0;
-            g_touchDownPending = false;
-            g_touchScrollCaptured = false;
+            ignoreTouch();
             return;
         }
 
@@ -433,6 +462,11 @@ static void processTouchEvent(EventType type, Event &touchEvent) {
 }
 
 void processPostponedTouchEvents() {
+    if (g_slidingTouchDownPending) {
+        g_slidingTouchDownPending = false;
+        processTouchEvent(EVENT_TYPE_TOUCH_DOWN, g_slidingTouchDownEvent);
+    }
+
     // before the touch up of a tap that closed the page, so the widget below
     // gets it
     if (g_closedPageTouchDownPending) {

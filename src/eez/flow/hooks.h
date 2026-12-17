@@ -26,11 +26,14 @@
 namespace eez {
 namespace flow {
 
+// The pages of ShowPage. The animation, how the page comes in, is a
+// gui::PageAnimation (in an LVGL project animType is of LVGL, speed and delay
+// are in ms).
 extern void (*replacePageHook)(int16_t pageId, uint32_t animType, uint32_t speed, uint32_t delay);
 // ShowPage with the mode "Push": the page goes on the page stack
-extern void (*pushPageHook)(int16_t pageId);
+extern void (*pushPageHook)(int16_t pageId, int16_t animation);
 // ShowPage with the mode "Set": the page stack is cleared, the page is the only one
-extern void (*setPageHook)(int16_t pageId);
+extern void (*setPageHook)(int16_t pageId, int16_t animation);
 extern void (*showKeyboardHook)(Value label, Value initialText, Value minChars, Value maxChars, bool isPassword, void(*onOk)(char *), void(*onCancel)());
 extern void (*showKeypadHook)(Value label, Value initialValue, Value min, Value max, Unit unit, float precision, void(*onOk)(float), void(*onCancel)());
 // an End component outside an action flow (e.g. in a page flow) or a flow error

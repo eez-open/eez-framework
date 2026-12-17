@@ -23,11 +23,11 @@ void executeShowPageComponent(FlowState *flowState, unsigned componentIndex) {
 	auto component = (ShowPageActionComponent *)flowState->flow->components[componentIndex];
 
 	if (component->mode == SHOW_PAGE_MODE_PUSH) {
-		pushPageHook(component->page);
+		pushPageHook(component->page, component->animation);
 	} else if (component->mode == SHOW_PAGE_MODE_SET) {
-		setPageHook(component->page);
+		setPageHook(component->page, component->animation);
 	} else {
-		replacePageHook(component->page, 0, 0, 0);
+		replacePageHook(component->page, component->animation, 0, 0);
 	}
 
 	propagateValueThroughSeqout(flowState, componentIndex);

@@ -69,12 +69,8 @@ static void stateManagment() {
 	getAppContextFromId(APP_CONTEXT_ID_DEVICE)->stateManagment();
 }
 
-static bool activePageHasBackdrop() {
-	if (getAppContextFromId(APP_CONTEXT_ID_DEVICE)->getActivePageId() == INTERNAL_PAGE_ID_TOAST_MESSAGE) {
-        ToastMessagePage *page = (ToastMessagePage *)getAppContextFromId(APP_CONTEXT_ID_DEVICE)->getActivePage();
-        return page->hasAction();
-	}
-	return true;
+static bool pageHasBackdrop(int pageId) {
+    return true;
 }
 
 static void executeActionThread() {
@@ -119,10 +115,6 @@ static void turnOffDisplayStart() {
 }
 
 static void turnOffDisplayTick() {
-}
-
-static void toastMessagePageOnEncoder(ToastMessagePage *toast, int counter) {
-	toast->appContext->popPage();
 }
 
 #if OPTION_TOUCH_CALIBRATION
@@ -181,7 +173,7 @@ Hooks g_hooks = {
     getPageFromId,
     setFocusCursor,
     stateManagment,
-    activePageHasBackdrop,
+    pageHasBackdrop,
     executeActionThread,
     isEventHandlingDisabled,
     nullptr,
@@ -193,7 +185,6 @@ Hooks g_hooks = {
     turnOnDisplayTick,
     turnOffDisplayStart,
     turnOffDisplayTick,
-    toastMessagePageOnEncoder,
 #if OPTION_TOUCH_CALIBRATION
     onEnterTouchCalibration,
     onTouchCalibrationOk,

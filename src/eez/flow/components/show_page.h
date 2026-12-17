@@ -25,6 +25,7 @@ enum ShowPageMode {
 struct ShowPageActionComponent : public Component {
     int16_t page;
     int16_t mode; // ShowPageMode
+    int16_t animation; // gui::PageAnimation
 };
 
 } // flow

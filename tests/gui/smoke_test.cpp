@@ -55,5 +55,5 @@ TEST("harness: a touch on the page and its release") {
 TEST("harness: an error toast is shown") {
     harness::appContext()->errorMessage("test error");
     harness::frame(2);
-    CHECK_EQ(harness::appContext()->getActivePageId(), (int)INTERNAL_PAGE_ID_TOAST_MESSAGE);
+    CHECK(harness::appContext()->getToasts().getShown() != nullptr);
 }

@@ -539,7 +539,9 @@ static ScrollLists g_foundWidgetScrollLists;
 static Rect g_foundWidgetTouchRect;
 Rect g_findClipRect;
 
-static AppContext *g_popPageAppContext;
+// a dialog, or a toast with a button, touched outside of it
+static InternalPage *g_internalPageToClose;
+static bool g_pageTouchedOutside;
 
 #ifndef MIN_TOUCH_DETECTION_SIZE
 #define MIN_TOUCH_DETECTION_SIZE 50
@@ -616,8 +618,7 @@ static void findWidgetStep() {
 
         if (g_clicked) {
             if (internalPage->closeIfTouchedOutside()) {
-                // clicked outside internal page, close internal page (if not toast)
-                g_popPageAppContext = widgetCursor.appContext;
+                g_internalPageToClose = internalPage;
             }
         }
 
@@ -694,16 +695,21 @@ WidgetCursor findWidget(int16_t x, int16_t y, bool clicked) {
     g_findWidgetAtX = x;
     g_findWidgetAtY = y;
 
-    g_popPageAppContext = nullptr;
+    g_internalPageToClose = nullptr;
 
     forEachWidget(findWidgetStep);
 
-    if (g_popPageAppContext) {
-        g_popPageAppContext->popPage();
-        g_popPageAppContext = nullptr;
+    g_pageTouchedOutside = g_internalPageToClose != nullptr;
+    if (g_internalPageToClose) {
+        g_internalPageToClose->close();
+        g_internalPageToClose = nullptr;
     }
 
     return g_foundWidget;
+}
+
+bool isPageTouchedOutside() {
+    return g_pageTouchedOutside;
 }
 
 static AppContext *g_findPageAppContext;

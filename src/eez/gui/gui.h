@@ -37,7 +37,6 @@ enum InternalActionsEnum {
     ACTION_ID_INTERNAL_SELECT_ENUM_ITEM,
     ACTION_ID_INTERNAL_DIALOG_CLOSE,
     ACTION_ID_INTERNAL_TOAST_ACTION,
-    ACTION_ID_INTERNAL_TOAST_ACTION_WITHOUT_PARAM,
     ACTION_ID_INTERNAL_MENU_WITH_BUTTONS,
     ACTION_ID_INTERNAL_QUESTION_PAGE_BUTTON
 };
@@ -127,14 +126,12 @@ extern const int EEZ_FONT_ID_SHADOW;
 } // namespace gui
 } // namespace eez
 
-#include <eez/gui/page_swipe.h>
 #include <eez/gui/app_context.h>
 #include <eez/gui/update.h>
 #include <eez/gui/font.h>
 #include <eez/gui/draw.h>
 #include <eez/gui/layout.h>
 #include <eez/gui/touch.h>
-#include <eez/gui/page.h>
 #include <eez/gui/hooks.h>
 
 #define DATA_OPERATION_FUNCTION(id, operation, widgetCursor, value) (id >= 0 ? g_dataOperationsFunctions[id](operation, widgetCursor, value) : g_hooks.externalData(id, operation, widgetCursor, value))

@@ -12,13 +12,12 @@
 
 #if EEZ_OPTION_GUI
 
-#include <math.h>
-#include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
-#include <eez/core/sound.h>
+#include <eez/core/hmi.h>
 #include <eez/core/os.h>
+#include <eez/core/sound.h>
 #include <eez/core/util.h>
 
 #if OPTION_KEYBOARD
@@ -32,56 +31,512 @@
 #include <eez/gui/gui.h>
 #include <eez/gui/thread.h>
 #include <eez/gui/touch_calibration.h>
-#include <eez/gui/widgets/button.h>
 
 #include <eez/flow/debugger.h>
 #include <eez/flow/private.h>
-
-#include <eez/core/hmi.h>
-
-#define CONF_GUI_TOAST_DURATION_MS 1000L
 
 namespace eez {
 namespace gui {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-AppContext::AppContext() {
-    m_updatePageIndex = -1;
+AppContext::AppContext() : m_shownStack(&m_mainStack) {
+    m_toasts.m_appContext = this;
 }
 
 void AppContext::stateManagment() {
-    // remove alert message after period of time
-    if (getActivePageId() == INTERNAL_PAGE_ID_TOAST_MESSAGE) {
-        ToastMessagePage *page = (ToastMessagePage *)getActivePage();
-        if (!page->hasAction() && eez::hmi::getInactivityPeriodMs() >= CONF_GUI_TOAST_DURATION_MS) {
-            popPage();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// change of the pages
+
+AppContext::PageChange AppContext::beginPageChange() {
+    endTransition();
+    keepPageContext();
+    return { m_shownStack, m_shownStack->getTopPageId() };
+}
+
+void AppContext::endPageChange(const PageChange &pageChange) {
+    Page *page = m_shownStack->isEmpty() ? nullptr : m_shownStack->top().page;
+    if (page) {
+        page->m_pageAppContext = this;
+        page->pageWillAppear();
+    }
+
+    m_showPageTime = millis();
+
+    if (m_shownStack != pageChange.shownStack) {
+        onShownStackChanged(*pageChange.shownStack, *m_shownStack);
+    }
+    onPageChanged(pageChange.activePageId, m_shownStack->getTopPageId());
+
+    refreshScreen();
+}
+
+void AppContext::onPageChanged(int previousPageId, int activePageId) {
+    display::turnOn();
+    hmi::noteActivity();
+
+#if OPTION_MOUSE
+    mouse::onPageChanged();
+#endif
+
+#if OPTION_KEYBOARD
+    keyboard::onPageChanged();
+#endif
+
+    if (activePageId != previousPageId) {
+        flow::onActivePageChanged(activePageId);
+    }
+}
+
+void AppContext::onShownStackChanged(PageStack &from, PageStack &to) {
+}
+
+void AppContext::keepPageContext() {
+    if (!m_shownStack->isEmpty()) {
+        m_shownStack->top().context = getPageContext();
+    }
+}
+
+void AppContext::addPage(int pageId, Page *page, PageAnimation animation) {
+    releasePageObject(pageId, page);
+
+    PageOnStack pageOnStack;
+    pageOnStack.pageId = pageId;
+    pageOnStack.page = page ? page : g_hooks.getPageFromId(pageId);
+    pageOnStack.instanceId = getNextPageInstanceId();
+    pageOnStack.animation = animation;
+    m_shownStack->push(pageOnStack);
+
+    flow::onPageOpened(pageId);
+}
+
+void AppContext::closePages(int index, const Page *keptObject) {
+    PageOnStack closedPages[CONF_GUI_PAGE_NAVIGATION_STACK_SIZE];
+    int numClosedPages = 0;
+    for (int i = index; i < m_shownStack->m_numPages; i++) {
+        closedPages[numClosedPages++] = m_shownStack->m_pages[i];
+        if (!keptObject || m_shownStack->m_pages[i].page != keptObject) {
+            m_closedPages.push(m_shownStack->m_pages[i]);
+        }
+    }
+    m_shownStack->m_numPages = index;
+
+    // the top page first
+    for (int i = numClosedPages - 1; i >= 0; i--) {
+        if (closedPages[i].page && closedPages[i].page != keptObject) {
+            closedPages[i].page->pageClosed();
+        }
+        flow::onPageClosed(closedPages[i].pageId);
+    }
+}
+
+void AppContext::closeHiddenPages(PageStack &stack, int index) {
+    while (stack.m_numPages > index) {
+        PageOnStack pageOnStack = stack.top();
+        stack.m_numPages--;
+        if (pageOnStack.page) {
+            pageOnStack.page->pageClosed();
+        }
+        flow::onPageClosed(pageOnStack.pageId);
+        freePage(pageOnStack);
+    }
+}
+
+void AppContext::freePage(const PageOnStack &pageOnStack) {
+    if (pageOnStack.page) {
+        pageOnStack.page->pageFree();
+    }
+    m_widgetMemory.forgetPage(pageOnStack.instanceId);
+}
+
+void AppContext::releasePageObject(int pageId, const Page *page) {
+    auto hasObject = [&](const PageOnStack &pageOnStack) {
+        return pageOnStack.page && (page ? pageOnStack.page == page : pageOnStack.pageId == pageId);
+    };
+
+    // a page that would still be drawn until the end of its animation
+    for (int i = m_closedPages.m_numPages - 1; i >= 0; i--) {
+        if (hasObject(m_closedPages.m_pages[i])) {
+            PageOnStack pageOnStack = m_closedPages.m_pages[i];
+            m_closedPages.remove(i);
+            if (pageOnStack.page == page) {
+                // the object is made ready for the new page already
+                pageOnStack.page = nullptr;
+            }
+            freePage(pageOnStack);
+        }
+    }
+
+    for (PageStack *stack = &m_mainStack; stack; stack = stack->m_next) {
+        if (stack != m_shownStack) {
+            for (int i = 0; i < stack->m_numPages; i++) {
+                if (hasObject(stack->m_pages[i])) {
+                    closeHiddenPages(*stack, i);
+                }
+            }
         }
     }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// the transition
 
-bool AppContext::isActivePageInternal() {
+void AppContext::startTransition(PageAnimation animation, bool incoming, bool held, PageStack &otherPages, int firstMovingPage) {
+    m_otherPages = &otherPages;
+    m_firstMovingPage = firstMovingPage;
+    if (!(held ? m_transition.startHeld(animation, incoming) : m_transition.start(animation, incoming))) {
+        endTransition();
+    }
+}
+
+void AppContext::endTransition() {
+    m_transition.stop();
+
+    PageStack *otherPages = m_otherPages;
+    m_otherPages = nullptr;
+    if (!otherPages) {
+        return;
+    }
+
+    if (otherPages == &m_closedPages) {
+        while (m_closedPages.m_numPages > 0) {
+            PageOnStack pageOnStack = m_closedPages.top();
+            m_closedPages.m_numPages--;
+            freePage(pageOnStack);
+        }
+    } else {
+        // the stack is hidden now
+        for (int i = 0; i < otherPages->m_numPages; i++) {
+            if (isPageClosedWhenHidden(*otherPages, i)) {
+                closeHiddenPages(*otherPages, i);
+            }
+        }
+    }
+}
+
+void AppContext::finishPageTransition() {
+    if (m_transition.isActive()) {
+        endTransition();
+        refreshScreen();
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// pages
+
+void AppContext::showPage(int pageId, PageAnimation animation) {
+    if (showPageInGuiThread(this, pageId, animation)) {
+        return;
+    }
+
+    if (isMainStackShown() && m_mainStack.getTopPageId() == pageId) {
+        return;
+    }
+
+    PageChange pageChange = beginPageChange();
+
+    if (isMainStackShown()) {
+        closePages(0);
+        addPage(pageId, nullptr, animation);
+        startTransition(animation, true, false, m_closedPages, 0);
+    } else {
+        closeHiddenPages(m_mainStack, 0);
+        setShownStack(m_mainStack);
+        addPage(pageId, nullptr, animation);
+        startTransition(animation, true, false, *pageChange.shownStack, 0);
+    }
+
+    endPageChange(pageChange);
+}
+
+void AppContext::pushPage(int pageId, PageAnimation animation, Page *page) {
+    if (pushPageInGuiThread(this, pageId, animation, page)) {
+        return;
+    }
+
+    if (page) {
+        releasePageObject(pageId, page);
+    }
+
+    int activePageId = m_shownStack->getTopPageId();
+    if (activePageId == EEZ_PAGE_ID_NONE || activePageId == EEZ_PAGE_ID_ASYNC_OPERATION_IN_PROGRESS) {
+        replacePage(pageId, animation, page);
+        return;
+    }
+
+    if (m_shownStack->isFull()) {
+        printf("pushPage: the page stack is full (%d pages), page %d is not shown\n", CONF_GUI_PAGE_NAVIGATION_STACK_SIZE, pageId);
+        if (page) {
+            bool isOnStack = false;
+            forEachPageOnStack([&](const PageStack &, const PageOnStack &pageOnStack) {
+                isOnStack = isOnStack || pageOnStack.page == page;
+            });
+            if (!isOnStack) {
+                // e.g. a question that waits to be closed is dismissed
+                page->pageClosed();
+                page->pageFree();
+            }
+        }
+        return;
+    }
+
+    PageChange pageChange = beginPageChange();
+    addPage(pageId, page, animation);
+    startTransition(animation, true, false, m_closedPages, m_shownStack->m_numPages - 1);
+    endPageChange(pageChange);
+}
+
+void AppContext::replacePage(int pageId, PageAnimation animation, Page *page) {
+    if (page) {
+        releasePageObject(pageId, page);
+    }
+
+    PageChange pageChange = beginPageChange();
+
+    // without an animation of its own it goes out as the replaced page would
+    PageAnimation pageAnimation = animation;
+    if (!m_shownStack->isEmpty()) {
+        if (animation == PAGE_ANIMATION_NONE) {
+            pageAnimation = m_shownStack->top().animation;
+        }
+        closePages(m_shownStack->m_numPages - 1, page);
+    }
+    addPage(pageId, page, pageAnimation);
+    startTransition(animation, true, false, m_closedPages, m_shownStack->m_numPages - 1);
+
+    endPageChange(pageChange);
+}
+
+void AppContext::popPage(PageAnimation animation) {
+    if (m_shownStack->m_numPages > 1) {
+        popPages(1, animation);
+    } else {
+        showMainStack(animation);
+    }
+}
+
+void AppContext::popPages(int numPages, PageAnimation animation) {
+    numPages = MIN(numPages, m_shownStack->m_numPages - 1);
+    if (numPages <= 0) {
+        return;
+    }
+
+    PageChange pageChange = beginPageChange();
+
+    int index = m_shownStack->m_numPages - numPages;
+    if (animation == PAGE_ANIMATION_OPPOSITE) {
+        animation = getOppositeAnimation(m_shownStack->m_pages[index].animation);
+    }
+    closePages(index);
+    setPageContext(m_shownStack->top().context);
+    startTransition(animation, false, false, m_closedPages, 0);
+
+    endPageChange(pageChange);
+}
+
+void AppContext::removePageFromStack(int pageId) {
+    if (m_otherPages && m_otherPages != &m_closedPages && m_otherPages->findPage(pageId) != -1) {
+        // the page is on the stack that goes out
+        finishPageTransition();
+    }
+
+    int index = m_shownStack->findPage(pageId);
+    if (index > 0) {
+        if (index == m_shownStack->m_numPages - 1) {
+            popPage();
+        } else {
+            // below another page
+            endTransition();
+            PageOnStack pageOnStack = m_shownStack->m_pages[index];
+            m_shownStack->remove(index);
+            if (pageOnStack.page) {
+                pageOnStack.page->pageClosed();
+            }
+            flow::onPageClosed(pageId);
+            freePage(pageOnStack);
+            refreshScreen();
+        }
+        return;
+    }
+
+    for (PageStack *stack = &m_mainStack; stack; stack = stack->m_next) {
+        index = stack->findPage(pageId);
+        if (stack != m_shownStack && index != -1) {
+            // the pages above it stay
+            PageOnStack pageOnStack = stack->m_pages[index];
+            stack->remove(index);
+            stack->push(pageOnStack);
+            closeHiddenPages(*stack, stack->m_numPages - 1);
+            return;
+        }
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// page stacks
+
+void AppContext::setShownStack(PageStack &stack) {
+    // a stack is one of the app context from the first time it is shown
+    PageStack *last = &m_mainStack;
+    while (last != &stack && last->m_next) {
+        last = last->m_next;
+    }
+    if (last != &stack) {
+        last->m_next = &stack;
+    }
+
+    m_shownStack = &stack;
+}
+
+void AppContext::changeShownStack(PageStack &stack, PageAnimation animation, bool incoming, bool held) {
+    if (&stack == m_shownStack) {
+        return;
+    }
+
+    PageChange pageChange = beginPageChange();
+
+    setShownStack(stack);
+    if (stack.isEmpty()) {
+        int rootPageId = stack.m_rootPageId != EEZ_PAGE_ID_NONE ? stack.m_rootPageId : getMainPageId();
+        setPageContext(stack.m_rootPageContext);
+        addPage(rootPageId, nullptr, PAGE_ANIMATION_NONE);
+    } else {
+        setPageContext(stack.top().context);
+    }
+    if (incoming) {
+        stack.m_animation = animation;
+    }
+    startTransition(animation, incoming, held, *pageChange.shownStack, 0);
+
+    endPageChange(pageChange);
+}
+
+void AppContext::showStack(PageStack &stack, PageAnimation animation) {
+    changeShownStack(stack, animation, true, false);
+}
+
+void AppContext::showMainStack(PageAnimation animation) {
+    if (animation == PAGE_ANIMATION_OPPOSITE) {
+        animation = getOppositeAnimation(m_shownStack->m_animation);
+    }
+    changeShownStack(m_mainStack, animation, false, false);
+}
+
+bool AppContext::showStackHeld(PageStack &stack, PageAnimation animation) {
+    changeShownStack(stack, animation, &stack != &m_mainStack, true);
+    return m_transition.isHeld();
+}
+
+void AppContext::cancelPageTransition() {
+    if (!m_otherPages || m_otherPages == &m_closedPages) {
+        return;
+    }
+
+    PageChange pageChange = { m_shownStack, m_shownStack->getTopPageId() };
+
+    PageStack &stack = *m_otherPages;
+    m_transition.stop();
+    m_otherPages = nullptr;
+    keepPageContext();
+    setShownStack(stack);
+    setPageContext(stack.top().context);
+
+    endPageChange(pageChange);
+}
+
+void AppContext::clearStack(PageStack &stack) {
+    if (&stack != m_shownStack) {
+        if (m_otherPages == &stack) {
+            finishPageTransition();
+        }
+        closeHiddenPages(stack, 0);
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// the active page
+
+const PageOnStack &AppContext::getActivePageOnStack() const {
+    static const PageOnStack NO_PAGE;
+    if (m_enumeratedPage) {
+        return *m_enumeratedPage;
+    }
+    return m_shownStack->isEmpty() ? NO_PAGE : m_shownStack->top();
+}
+
+bool AppContext::isActivePageInternal() const {
     return isPageInternal(getActivePageId());
+}
+
+int AppContext::getPreviousPageId() const {
+    const PageOnStack &activePage = getActivePageOnStack();
+    for (int i = 1; i < m_shownStack->m_numPages; i++) {
+        if (m_shownStack->m_pages[i].instanceId == activePage.instanceId) {
+            return m_shownStack->m_pages[i - 1].pageId;
+        }
+    }
+    return EEZ_PAGE_ID_NONE;
+}
+
+bool AppContext::isTopPageEnumerated() const {
+    return m_enumeratedPage && !m_shownStack->isEmpty() && m_enumeratedPage->instanceId == m_shownStack->top().instanceId;
+}
+
+bool AppContext::isPageOnStack(int pageId) const {
+    bool isOnStack = m_enumeratedPage && m_closedPages.findPage(pageId) != -1;
+    forEachPageOnStack([&](const PageStack &, const PageOnStack &pageOnStack) {
+        isOnStack = isOnStack || pageOnStack.pageId == pageId;
+    });
+    return isOnStack;
+}
+
+Page *AppContext::getPage(int pageId) const {
+    Page *page = nullptr;
+    forEachPageOnStack([&](const PageStack &, const PageOnStack &pageOnStack) {
+        if (!page && pageOnStack.pageId == pageId) {
+            page = pageOnStack.page;
+        }
+    });
+    if (!page && m_enumeratedPage) {
+        int index = m_closedPages.findPage(pageId);
+        if (index != -1) {
+            page = m_closedPages.getPage(index).page;
+        }
+    }
+    return page;
+}
+
+bool AppContext::isPageOnStack(Assets *assets, int pageIndex) const {
+    bool isOnStack = false;
+    forEachPageOnStack([&](const PageStack &, const PageOnStack &pageOnStack) {
+        int pageId = pageOnStack.pageId;
+        if (pageId > 0) {
+            isOnStack = isOnStack || (assets == g_mainAssets && pageId == pageIndex + 1);
+        } else if (pageId < 0) {
+            Assets *pageAssets = nullptr;
+            int externalPageId = g_hooks.resolveExternalPage(pageId, &pageAssets);
+            isOnStack = isOnStack || (pageAssets == assets && externalPageId == pageIndex + 1);
+        }
+    });
+    return isOnStack;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// touch and widgets
+
+bool AppContext::isPageClosedWhenHidden(const PageStack &stack, int index) {
+    Page *page = stack.getPage(index).page;
+    return page && page->closeWhenHidden();
+}
+
+PageStack *AppContext::getPageSwipeStack(SwipeDirection direction, const WidgetCursor &foundWidget, int x, int y) {
+    return nullptr;
 }
 
 bool AppContext::isTouchScrollEnabled(const WidgetCursor &widgetCursor) {
     return true;
-}
-
-bool AppContext::canPageSwipe(SwipeDirection direction, const WidgetCursor &foundWidget, int x, int y) {
-    return false;
-}
-
-bool AppContext::onPageSwipe(SwipeDirection direction, int x, int y) {
-    return false;
-}
-
-void AppContext::onPageSwipeFinished() {
-}
-
-void AppContext::onPageSwipeCanceled() {
 }
 
 bool AppContext::isWidgetActionEnabled(const WidgetCursor &widgetCursor) {
@@ -113,469 +568,6 @@ bool AppContext::isFocusWidget(const WidgetCursor &widgetCursor) {
     return false;
 }
 
-////////////////////////////////////////////////////////////////////////////////
-
-void AppContext::onBeforePushPage(int pageId) {
-}
-
-void AppContext::onBeforeShowPage(int pageId) {
-}
-
-void AppContext::onPageChanged(int previousPageId, int activePageId, bool activePageIsFromStack, bool previousPageIsStillOnStack) {
-    display::turnOn();
-    hmi::noteActivity();
-
-#if OPTION_MOUSE
-    mouse::onPageChanged();
-#endif
-
-#if OPTION_KEYBOARD
-    keyboard::onPageChanged();
-#endif
-
-    flow::onPageChanged(previousPageId, activePageId, activePageIsFromStack, previousPageIsStillOnStack);
-}
-
-void AppContext::doShowPage(int pageId, Page *page, int previousPageId, bool activePageIsFromStack, bool previousPageIsStillOnStack) {
-#if CONF_OPTION_FPGA
-    pageId = PAGE_ID_WELCOME_800X480;
-    page = nullptr;
-#endif
-
-    page = page ? page : g_hooks.getPageFromId(pageId);
-
-    m_numHiddenPages = 0;
-
-    m_pageNavigationStack[m_pageNavigationStackPointer].page = page;
-    m_pageNavigationStack[m_pageNavigationStackPointer].pageId = pageId;
-    m_pageNavigationStack[m_pageNavigationStackPointer].displayBufferIndex = -1;
-    m_pageNavigationStack[m_pageNavigationStackPointer].timelinePosition = 0;
-    // the values of the pages that left the stack, and of the page replaced by
-    // a new one (not the page uncovered by popPage)
-    forgetPageWidgetMemory(activePageIsFromStack ? m_pageNavigationStackPointer + 1 : m_pageNavigationStackPointer);
-
-    if (page) {
-        page->m_pageAppContext = this;
-        page->pageWillAppear();
-    }
-
-    m_showPageTime = millis();
-
-    onPageChanged(previousPageId, pageId, activePageIsFromStack, previousPageIsStillOnStack);
-
-    refreshScreen();
-}
-
-void AppContext::setPage(int pageId) {
-    int previousPageId = getActivePageId();
-
-    // delete stack
-    for (int i = 0; i <= m_pageNavigationStackPointer; ++i) {
-        if (m_pageNavigationStack[i].page) {
-            m_pageNavigationStack[i].page->pageFree();
-        }
-    }
-    m_pageNavigationStackPointer = 0;
-
-    //
-    doShowPage(pageId, nullptr, previousPageId, false, false);
-}
-
-void AppContext::replacePage(int pageId, Page *page) {
-    int previousPageId = getActivePageId();
-
-    // the page that stays on the stack is not freed
-    Page *activePage = getActivePage();
-    if (activePage && activePage != page) {
-    	activePage->pageFree();
-    }
-
-    doShowPage(pageId, page, previousPageId, false, false);
-}
-
-void AppContext::pushPage(int pageId, Page *page) {
-    if (pushPageInGuiThread(this, pageId, page)) {
-        return;
-    }
-
-    // the page goes above the active page, except above a toast and the async
-    // operation page, which it replaces; a toast goes above the async operation
-    // page, which waits for its operation below it
-    int activePageId = getActivePageId();
-    bool advance =
-        activePageId != EEZ_PAGE_ID_NONE &&
-        activePageId != INTERNAL_PAGE_ID_TOAST_MESSAGE &&
-        (activePageId != EEZ_PAGE_ID_ASYNC_OPERATION_IN_PROGRESS || pageId == INTERNAL_PAGE_ID_TOAST_MESSAGE);
-
-    if (advance && m_pageNavigationStackPointer + 1 >= CONF_GUI_PAGE_NAVIGATION_STACK_SIZE) {
-        // the page stack is full: the page is not shown
-        printf("pushPage: the page stack is full (%d pages), page %d is not shown\n", CONF_GUI_PAGE_NAVIGATION_STACK_SIZE, pageId);
-        if (page && !isPageObjectOnStack(page)) {
-            // e.g. a toast or a question that waits to be closed is dismissed
-            page->pageFree();
-        }
-        return;
-    }
-
-    onBeforePushPage(pageId);
-
-    int previousPageId = getActivePageId();
-
-    // advance stack pointer
-    if (advance) {
-        m_pageNavigationStackPointer++;
-    } else {
-        // the replaced page is freed, unless it is the pushed page itself (a toast
-        // replaced by a newer toast)
-        Page *replacedPage = getActivePage();
-        if (replacedPage && replacedPage != page && !isPageObjectOnStack(replacedPage, m_pageNavigationStackPointer)) {
-            replacedPage->pageFree();
-        }
-    }
-
-    doShowPage(pageId, page, previousPageId, false, true);
-}
-
-void AppContext::popPage() {
-    if (m_pageNavigationStackPointer > 0) {
-        int previousPageId = getActivePageId();
-
-        if (m_pageNavigationStack[m_pageNavigationStackPointer].page) {
-            m_pageNavigationStack[m_pageNavigationStackPointer].page->pageFree();
-            m_pageNavigationStack[m_pageNavigationStackPointer].page = nullptr;
-        }
-        --m_pageNavigationStackPointer;
-
-        doShowPage(m_pageNavigationStack[m_pageNavigationStackPointer].pageId, m_pageNavigationStack[m_pageNavigationStackPointer].page, previousPageId, true, false);
-    }
-}
-
-void AppContext::popPages(int numPages) {
-    if (numPages > m_pageNavigationStackPointer) {
-        numPages = m_pageNavigationStackPointer;
-    }
-    if (numPages <= 0) {
-        return;
-    }
-
-    int previousPageId = getActivePageId();
-
-    // the top page first, as popPage would free them
-    for (int i = 0; i < numPages; i++) {
-        if (m_pageNavigationStack[m_pageNavigationStackPointer].page) {
-            m_pageNavigationStack[m_pageNavigationStackPointer].page->pageFree();
-            m_pageNavigationStack[m_pageNavigationStackPointer].page = nullptr;
-        }
-        --m_pageNavigationStackPointer;
-    }
-
-    doShowPage(m_pageNavigationStack[m_pageNavigationStackPointer].pageId, m_pageNavigationStack[m_pageNavigationStackPointer].page, previousPageId, true, false);
-}
-
-bool AppContext::insertPageAtBottom(int pageId) {
-    if (m_pageNavigationStackPointer + 1 >= CONF_GUI_PAGE_NAVIGATION_STACK_SIZE) {
-        return false;
-    }
-
-    memmove(m_pageNavigationStack + 1, m_pageNavigationStack, (m_pageNavigationStackPointer + 1) * sizeof(PageOnStack));
-    ++m_pageNavigationStackPointer;
-
-    Page *page = g_hooks.getPageFromId(pageId);
-    if (page) {
-        page->m_pageAppContext = this;
-    }
-    m_pageNavigationStack[0].pageId = pageId;
-    m_pageNavigationStack[0].page = page;
-    m_pageNavigationStack[0].displayBufferIndex = -1;
-    m_pageNavigationStack[0].timelinePosition = 0;
-
-#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
-    for (int i = 0; i < m_widgetMemorySize; i++) {
-        if (m_widgetMemory[i].pageStackIndex >= 0) {
-            m_widgetMemory[i].pageStackIndex++;
-        }
-    }
-#endif
-
-    // the widget states are of the pages at their old places
-    refreshScreen();
-
-    return true;
-}
-
-void AppContext::savePages(int fromPageStackIndex, SavedPages &savedPages) {
-    savedPages.numPages = 0;
-    for (int i = fromPageStackIndex; i <= m_pageNavigationStackPointer; i++) {
-        savedPages.pageIds[savedPages.numPages++] = m_pageNavigationStack[i].pageId;
-    }
-
-#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
-    savedPages.widgetMemorySize = 0;
-    for (int i = 0; i < m_widgetMemorySize; i++) {
-        if (m_widgetMemory[i].pageStackIndex >= fromPageStackIndex) {
-            WidgetMemoryEntry &entry = savedPages.widgetMemory[savedPages.widgetMemorySize++];
-            entry = m_widgetMemory[i];
-            entry.pageStackIndex = (int16_t)(m_widgetMemory[i].pageStackIndex - fromPageStackIndex);
-        }
-    }
-#endif
-}
-
-void AppContext::pushSavedPages(const SavedPages &savedPages) {
-    for (int i = 0; i < savedPages.numPages; i++) {
-        int numPages = getNumPagesOnStack();
-        pushPage(savedPages.pageIds[i]);
-        if (getNumPagesOnStack() != numPages + 1) {
-            // no room for it
-            break;
-        }
-
-#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
-        for (int j = 0; j < savedPages.widgetMemorySize; j++) {
-            if (savedPages.widgetMemory[j].pageStackIndex == i) {
-                WidgetMemoryEntry entry = savedPages.widgetMemory[j];
-                entry.pageStackIndex = (int16_t)m_pageNavigationStackPointer;
-                addWidgetMemoryEntry(entry);
-            }
-        }
-#endif
-    }
-}
-
-void AppContext::removePageFromStack(int pageId) {
-    for (int i = m_pageNavigationStackPointer; i > 0; i--) {
-        if (m_pageNavigationStack[i].pageId == pageId) {
-            if (i == m_pageNavigationStackPointer) {
-                popPage();
-            } else {
-                if (m_pageNavigationStack[i].page) {
-                    m_pageNavigationStack[i].page->pageFree();
-                }
-
-                for (int j = i + 1; j <= m_pageNavigationStackPointer; j++) {
-                    memcpy(m_pageNavigationStack + j - 1, m_pageNavigationStack + j, sizeof(PageOnStack));
-                }
-                removePageWidgetMemory(i);
-
-                m_pageNavigationStack[m_pageNavigationStackPointer].page = nullptr;
-
-                --m_pageNavigationStackPointer;
-            }
-            refreshScreen();
-            break;
-        }
-    }
-}
-
-void AppContext::setTopPagesHidden(int numPages) {
-    if (numPages > m_pageNavigationStackPointer) {
-        numPages = m_pageNavigationStackPointer;
-    }
-    if (numPages < 0) {
-        numPages = 0;
-    }
-    if (m_numHiddenPages != numPages) {
-        m_numHiddenPages = numPages;
-        // the widget states are of the pages drawn until now
-        refreshScreen();
-    }
-}
-
-Page *AppContext::getPage(int pageId) {
-    for (int i = 0; i <= m_pageNavigationStackPointer; ++i) {
-        if (m_pageNavigationStack[i].pageId == pageId) {
-            return m_pageNavigationStack[i].page;
-        }
-    }
-    return nullptr;
-}
-
-bool AppContext::isPageOnStack(int pageId) {
-    for (int i = 0; i <= m_pageNavigationStackPointer; ++i) {
-        if (m_pageNavigationStack[i].pageId == pageId) {
-            return true;
-        }
-    }
-    return false;
-}
-
-bool AppContext::isPageOnStack(Assets *assets, int pageIndex) {
-    for (int i = 0; i <= m_pageNavigationStackPointer; ++i) {
-        int pageId = m_pageNavigationStack[i].pageId;
-        if (pageId > 0) {
-            if (assets == g_mainAssets && pageId == pageIndex + 1) {
-                return true;
-            }
-        } else if (pageId < 0) {
-            Assets *pageAssets = nullptr;
-            int externalPageId = g_hooks.resolveExternalPage(pageId, &pageAssets);
-            if (pageAssets == assets && externalPageId == pageIndex + 1) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-
-#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
-int AppContext::findWidgetMemory(int kind, int pageStackIndex, const WidgetCursor &widgetCursor, int16_t dataId) {
-    for (int i = 0; i < m_widgetMemorySize; i++) {
-        const WidgetMemoryEntry &entry = m_widgetMemory[i];
-        if (entry.kind == kind && entry.pageStackIndex == pageStackIndex && entry.dataId == dataId &&
-            entry.widget == widgetCursor.widget && entry.assets == widgetCursor.assets && entry.cursor == widgetCursor.cursor &&
-            memcmp(entry.iterators, widgetCursor.iterators, sizeof(entry.iterators)) == 0 && entry.userWidgetPath == widgetCursor.userWidgetPath) {
-            return i;
-        }
-    }
-    return -1;
-}
-
-void AppContext::removeWidgetMemoryEntry(int index) {
-    memmove(m_widgetMemory + index, m_widgetMemory + index + 1, (m_widgetMemorySize - index - 1) * sizeof(WidgetMemoryEntry));
-    m_widgetMemorySize--;
-}
-
-void AppContext::addWidgetMemoryEntry(const WidgetMemoryEntry &entry) {
-    if (m_widgetMemorySize == CONF_GUI_WIDGET_MEMORY_SIZE) {
-        removeWidgetMemoryEntry(0);
-    }
-    m_widgetMemory[m_widgetMemorySize++] = entry;
-}
-
-static bool isValidWidgetMemoryScope(int pageStackIndex, int pageNavigationStackPointer) {
-    return pageStackIndex == WIDGET_MEMORY_APP || (pageStackIndex >= 0 && pageStackIndex <= pageNavigationStackPointer);
-}
-#endif
-
-bool AppContext::getWidgetMemory(int kind, int pageStackIndex, const WidgetCursor &widgetCursor, int16_t dataId, WidgetMemoryValue &value) {
-#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
-    if (!isValidWidgetMemoryScope(pageStackIndex, m_pageNavigationStackPointer)) {
-        return false;
-    }
-    int i = findWidgetMemory(kind, pageStackIndex, widgetCursor, dataId);
-    if (i != -1) {
-        value = m_widgetMemory[i].value;
-        return true;
-    }
-#endif
-    return false;
-}
-
-void AppContext::setWidgetMemory(int kind, int pageStackIndex, const WidgetCursor &widgetCursor, int16_t dataId, WidgetMemoryValue value) {
-#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
-    if (!isValidWidgetMemoryScope(pageStackIndex, m_pageNavigationStackPointer)) {
-        return;
-    }
-
-    // the most recently set value is the last one
-    int i = findWidgetMemory(kind, pageStackIndex, widgetCursor, dataId);
-    if (i != -1) {
-        removeWidgetMemoryEntry(i);
-    }
-
-    WidgetMemoryEntry entry;
-    entry.kind = (uint8_t)kind;
-    entry.pageStackIndex = (int16_t)pageStackIndex;
-    entry.dataId = dataId;
-    entry.widget = widgetCursor.widget;
-    entry.assets = widgetCursor.assets;
-    entry.cursor = widgetCursor.cursor;
-    memcpy(entry.iterators, widgetCursor.iterators, sizeof(entry.iterators));
-    entry.userWidgetPath = widgetCursor.userWidgetPath;
-    entry.value = value;
-    addWidgetMemoryEntry(entry);
-#endif
-}
-
-void AppContext::removeWidgetMemory(int kind, int pageStackIndex, const WidgetCursor &widgetCursor, int16_t dataId) {
-#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
-    int i = findWidgetMemory(kind, pageStackIndex, widgetCursor, dataId);
-    if (i != -1) {
-        removeWidgetMemoryEntry(i);
-    }
-#endif
-}
-
-void AppContext::forgetWidgetMemory(const Assets *assets) {
-#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
-    for (int i = m_widgetMemorySize - 1; i >= 0; i--) {
-        if (m_widgetMemory[i].assets == assets) {
-            removeWidgetMemoryEntry(i);
-        }
-    }
-#endif
-}
-
-void AppContext::forgetPageWidgetMemory(int fromPageStackIndex) {
-#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
-    for (int i = m_widgetMemorySize - 1; i >= 0; i--) {
-        if (m_widgetMemory[i].pageStackIndex >= fromPageStackIndex) {
-            removeWidgetMemoryEntry(i);
-        }
-    }
-#endif
-}
-
-void AppContext::removePageWidgetMemory(int pageStackIndex) {
-#if CONF_GUI_WIDGET_MEMORY_SIZE > 0
-    for (int i = m_widgetMemorySize - 1; i >= 0; i--) {
-        if (m_widgetMemory[i].pageStackIndex == pageStackIndex) {
-            removeWidgetMemoryEntry(i);
-        } else if (m_widgetMemory[i].pageStackIndex > pageStackIndex) {
-            m_widgetMemory[i].pageStackIndex--;
-        }
-    }
-#endif
-}
-
-bool AppContext::getScrollPosition(int pageStackIndex, const WidgetCursor &widgetCursor, int &position) {
-    if (pageStackIndex < 0) {
-        return false;
-    }
-    WidgetMemoryValue value;
-    if (!getWidgetMemory(WIDGET_MEMORY_SCROLL_POSITION, pageStackIndex, widgetCursor, EEZ_DATA_ID_NONE, value)) {
-        return false;
-    }
-    position = value.intValue;
-    return true;
-}
-
-void AppContext::setScrollPosition(int pageStackIndex, const WidgetCursor &widgetCursor, int position) {
-    if (pageStackIndex < 0) {
-        return;
-    }
-    if (position == 0) {
-        removeWidgetMemory(WIDGET_MEMORY_SCROLL_POSITION, pageStackIndex, widgetCursor, EEZ_DATA_ID_NONE);
-        return;
-    }
-    WidgetMemoryValue value;
-    value.intValue = position;
-    setWidgetMemory(WIDGET_MEMORY_SCROLL_POSITION, pageStackIndex, widgetCursor, EEZ_DATA_ID_NONE, value);
-}
-
-bool AppContext::isPageObjectOnStack(const Page *page, int exceptIndex) {
-    for (int i = 0; i <= m_pageNavigationStackPointer; ++i) {
-        if (i != exceptIndex && m_pageNavigationStack[i].page == page) {
-            return true;
-        }
-    }
-    return false;
-}
-
-void AppContext::showPage(int pageId) {
-    if (showPageInGuiThread(this, pageId)) {
-        return;
-    }
-
-    onBeforeShowPage(pageId);
-
-    if (pageId != getActivePageId()) {
-        setPage(pageId);
-    }
-}
-
-////////////////////////////////////////////////////////////////////////////////
-
 bool AppContext::testExecuteActionOnTouchDown(int action) {
     return false;
 }
@@ -595,6 +587,10 @@ const char *AppContext::getFocusIcon(const WidgetCursor &widgetCursor, const Sty
 
 bool AppContext::canExecuteActionWhenTouchedOutsideOfActivePage(int pageId, int action) {
     return false;
+}
+
+int AppContext::getLongTouchActionHook(const WidgetCursor &widgetCursor) {
+    return EEZ_ACTION_ID_NONE;
 }
 
 void AppContext::onPageTouch(const WidgetCursor &foundWidget, Event &touchEvent) {
@@ -631,11 +627,12 @@ void AppContext::onPageTouch(const WidgetCursor &foundWidget, Event &touchEvent)
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// drawing
 
 // page with transparent background (or rounded corners) shows what is below it
 static bool isPageTransparent(int pageId) {
     if (isPageInternal(pageId)) {
-        return false;
+        return true;
     }
 
     Assets *assets = g_mainAssets;
@@ -666,157 +663,7 @@ static bool isPageTransparent(int pageId) {
     return transparent;
 }
 
-void AppContext::updatePage(int i, WidgetCursor &widgetCursor) {
-	if (g_findCallback == nullptr) {
-		m_pageNavigationStack[i].displayBufferIndex = display::beginBufferRendering();
-	}
-
-    m_updatePageIndex = i;
-
-    int x;
-    int y;
-    int width;
-    int height;
-    bool withShadow;
-    Rect *backdrop;
-
-    if (isPageInternal(m_pageNavigationStack[i].pageId)) {
-        auto internalPage = ((InternalPage *)m_pageNavigationStack[i].page);
-
-		x = internalPage->x;
-		y = internalPage->y;
-		width = internalPage->width;
-		height = internalPage->height;
-		withShadow = hasPageBackdrops();
-		backdrop = hasPageBackdrops() && g_hooks.activePageHasBackdrop() ? &rect : nullptr;
-
-        widgetCursor.w = width;
-        widgetCursor.h = height;
-
-		if (g_findCallback == nullptr) {
-			// what is below the page shows through its rounded corners (as
-			// for a transparent page, see drawBorderAndBackground): drawn
-			// under the whole page and the page drawn again when it changes
-			// and in a full redraw, the backgrounds of the widgets outside of
-			// the page are not used
-			auto savedHasPreviousState = widgetCursor.hasPreviousState;
-			auto savedRefreshed = widgetCursor.refreshed;
-			BackgroundStyle savedBackgroundStyleStack[BACKGROUND_STYLE_STACK_SIZE];
-			auto savedBackgroundStyleStackPointer = widgetCursor.backgroundStyleStackPointer;
-			memcpy(savedBackgroundStyleStack, widgetCursor.backgroundStyleStack, sizeof(savedBackgroundStyleStack));
-			widgetCursor.backgroundStyleStackPointer = 0;
-
-			bool backgroundChanged = display::setBufferBackgroundBelow(x, y, width, height, backdrop, withShadow);
-			if (backgroundChanged || widgetCursor.refreshed) {
-				display::drawBufferBackground(x, y, x + width - 1, y + height - 1);
-				widgetCursor.refreshed = true;
-				widgetCursor.hasPreviousState = false;
-			}
-			internalPage->updateInternalPage();
-
-			widgetCursor.hasPreviousState = savedHasPreviousState;
-			widgetCursor.refreshed = savedRefreshed;
-			memcpy(widgetCursor.backgroundStyleStack, savedBackgroundStyleStack, sizeof(savedBackgroundStyleStack));
-			widgetCursor.backgroundStyleStackPointer = savedBackgroundStyleStackPointer;
-		}
-
-		enumNoneWidget();
-    } else {
-        auto page = getPageAsset(m_pageNavigationStack[i].pageId, widgetCursor);
-
-        auto savedHasPreviousState = widgetCursor.hasPreviousState;
-        if (widgetCursor.flowState && widgetCursor.flowState->timelinePosition != m_pageNavigationStack[i].timelinePosition) {
-            widgetCursor.hasPreviousState = false;
-            m_pageNavigationStack[i].timelinePosition = widgetCursor.flowState->timelinePosition;
-        }
-
-        auto savedWidget = widgetCursor.widget;
-        widgetCursor.widget = page;
-
-        if ((page->flags & PAGE_SCALE_TO_FIT) && flow::g_debuggerMode == flow::DEBUGGER_MODE_RUN) {
-		    x = rect.x;
-		    y = rect.y;
-		    width = rect.w;
-		    height = rect.h;
-        } else {
-            x = widgetCursor.x + page->x;
-            y = widgetCursor.y + page->y;
-            width = page->width;
-            height = page->height;
-        }
-
-        bool transparent = isPageTransparent(m_pageNavigationStack[i].pageId);
-
-        if (!hasPageBackdrops()) {
-            withShadow = false;
-            backdrop = nullptr;
-        } else if (transparent) {
-            // never with shadow, but always with backdrop (also when the page is full size)
-            withShadow = false;
-            backdrop = &rect;
-        } else {
-            withShadow = page->x > 0;
-            backdrop = withShadow && g_hooks.activePageHasBackdrop() ? &rect : nullptr;
-        }
-
-        auto savedX = widgetCursor.x;
-        auto savedY = widgetCursor.y;
-
-        widgetCursor.x = x;
-        widgetCursor.y = y;
-
-        widgetCursor.w = width;
-        widgetCursor.h = height;
-
-        auto savedRefreshed = widgetCursor.refreshed;
-
-        BackgroundStyle savedBackgroundStyleStack[BACKGROUND_STYLE_STACK_SIZE];
-        auto savedBackgroundStyleStackPointer = widgetCursor.backgroundStyleStackPointer;
-
-        if (transparent && g_findCallback == nullptr) {
-            // what is below the page is its background (see drawBorderAndBackground),
-            // so the backgrounds outside of the page are not used
-            memcpy(savedBackgroundStyleStack, widgetCursor.backgroundStyleStack, sizeof(savedBackgroundStyleStack));
-            widgetCursor.backgroundStyleStackPointer = 0;
-
-            bool backgroundChanged = display::setBufferBackgroundBelow(x, y, width, height, backdrop, withShadow);
-            if (backgroundChanged || widgetCursor.refreshed) {
-                display::drawBufferBackground(x, y, x + width - 1, y + height - 1);
-                widgetCursor.refreshed = true;
-            }
-        }
-
-        enumWidget();
-
-        if (transparent && g_findCallback == nullptr) {
-            widgetCursor.refreshed = savedRefreshed;
-            memcpy(widgetCursor.backgroundStyleStack, savedBackgroundStyleStack, sizeof(savedBackgroundStyleStack));
-            widgetCursor.backgroundStyleStackPointer = savedBackgroundStyleStackPointer;
-        }
-
-        widgetCursor.x = savedX;
-        widgetCursor.y = savedY;
-
-        widgetCursor.widget = savedWidget;
-        widgetCursor.hasPreviousState = savedHasPreviousState;
-    }
-
-	if (g_findCallback == nullptr) {
-        pageRenderCustom(i, widgetCursor);
-		display::endBufferRendering(m_pageNavigationStack[i].displayBufferIndex, x, y, width, height, withShadow, 255, 0, 0, backdrop);
-	}
-
-    m_updatePageIndex = -1;
-}
-
-void AppContext::pageRenderCustom(int i, WidgetCursor &widgetCursor) {
-}
-
-bool isRect1FullyCoveredByRect2(int xRect1, int yRect1, int wRect1, int hRect1, int xRect2, int yRect2, int wRect2, int hRect2) {
-    return xRect2 <= xRect1 && yRect2 <= yRect1 && xRect2 + wRect2 >= xRect1 + wRect1 && yRect2 + hRect2 >= yRect1 + hRect1;
-}
-
-bool AppContext::getPageRect(int pageId, const Page *page, int &x, int &y, int &w, int &h) {
+bool AppContext::getPageRect(int pageId, const Page *page, int &x, int &y, int &w, int &h) const {
     if (isPageInternal(pageId)) {
         // placed in the bounding rect (getBoundingRect), it is already on the
         // display
@@ -848,338 +695,16 @@ bool AppContext::getPageRect(int pageId, const Page *page, int &x, int &y, int &
     return true;
 }
 
-bool AppContext::isPageOnStackFullSize(int pageStackIndex) {
-    int x, y, w, h;
-    if (!getPageRect(m_pageNavigationStack[pageStackIndex].pageId, m_pageNavigationStack[pageStackIndex].page, x, y, w, h)) {
-        return false;
-    }
-    return x == rect.x && y == rect.y && w == rect.w && h == rect.h;
-}
-
-bool AppContext::isPageFullyCovered(int pageNavigationStackIndex) {
-    int xPage, yPage, wPage, hPage;
-    if (!getPageRect(m_pageNavigationStack[pageNavigationStackIndex].pageId, m_pageNavigationStack[pageNavigationStackIndex].page, xPage, yPage, wPage, hPage)) {
-        // the page of external assets that are gone is not seen
-        return true;
-    }
-
-    int topShownPageIndex = getTopShownPageIndex();
-    for (int i = pageNavigationStackIndex + 1; i <= topShownPageIndex; i++) {
-        if (isPageTransparent(m_pageNavigationStack[i].pageId)) {
-            // page below is seen through
-            continue;
-        }
-
-        int xPageAbove, yPageAbove, wPageAbove, hPageAbove;
-        if (!getPageRect(m_pageNavigationStack[i].pageId, m_pageNavigationStack[i].page, xPageAbove, yPageAbove, wPageAbove, hPageAbove)) {
-            continue;
-        }
-
-        if (isRect1FullyCoveredByRect2(xPage, yPage, wPage, hPage, xPageAbove, yPageAbove, wPageAbove, hPageAbove)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-int AppContext::getLongTouchActionHook(const WidgetCursor &widgetCursor) {
-    return EEZ_ACTION_ID_NONE;
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// Toasts and dialogs asked for on another thread are made on the GUI thread
-// (the toast and dialog pages, the font used to measure the texts and the page
-// stack belong to the GUI thread).
-
-enum DeferredMessageKind {
-    DEFERRED_INFO,
-    DEFERRED_INFO_WITH_ACTION,
-    DEFERRED_INFO_WITH_ACTION_PARAM,
-    DEFERRED_ERROR,
-    DEFERRED_ERROR_WITH_ACTION,
-    DEFERRED_ERROR_WITH_ACTION_PARAM,
-    DEFERRED_YES_NO,
-    DEFERRED_QUESTION
-};
-
-struct DeferredMessage {
-    DeferredMessageKind kind;
-    AppContext *appContext;
-    // copies only this message references (copyForGuiThread)
-    Value message;
-    Value buttons;
-    bool autoDismiss = false;
-    void (*action)() = nullptr;
-    void (*actionWithParam)(int param) = nullptr;
-    void (*dismissed)(int param) = nullptr;
-    const char *actionLabel = nullptr;
-    int actionParam = 0;
-    int yesNoPageId = 0;
-    void (*yesCallback)() = nullptr;
-    void (*noCallback)() = nullptr;
-    void (*cancelCallback)() = nullptr;
-    void *userParam = nullptr;
-    void (*questionCallback)(void *userParam, unsigned buttonIndex) = nullptr;
-    void (*questionDismissed)(void *userParam) = nullptr;
-};
-
-// A copy of the value for the GUI thread: the reference counts of Values are not
-// thread safe, so strings and arrays are copied into new ones that only the
-// message references; other values (no reference) are copied as they are.
-static Value copyForGuiThread(const Value &value) {
-    Value v = value.getValue();
-    if (!(v.getOptions() & VALUE_OPTIONS_REF)) {
-        return v;
-    }
-
-    if (v.isArray()) {
-        auto array = v.getArray();
-        Value copy = Value::makeArrayRef(array->arraySize, array->arrayType, 0x3b5d81e2);
-        auto copyArray = copy.getArray();
-        if (!copyArray) {
-            return Value();
-        }
-        for (uint32_t i = 0; i < array->arraySize; i++) {
-            copyArray->values[i] = copyForGuiThread(array->values[i]);
-        }
-        return copy;
-    }
-
-    Value text = v.toString(0x6a0e2b41);
-    const char *str = text.getString();
-    return Value::makeStringRef(str ? str : "", -1, 0x47c90d16);
-}
-
-static bool deferMessage(DeferredMessage *message) {
-    return callInGuiThread(AppContext::showDeferredMessage, message);
-}
-
-void AppContext::showDeferredMessage(void *param) {
-    auto message = (DeferredMessage *)param;
-    auto appContext = message->appContext;
-
-    switch (message->kind) {
-    case DEFERRED_INFO:
-        appContext->pushToastMessage(ToastMessagePage::create(appContext, INFO_TOAST, message->message));
-        break;
-    case DEFERRED_INFO_WITH_ACTION:
-        appContext->pushToastMessage(ToastMessagePage::create(appContext, INFO_TOAST, message->message, message->action, message->actionLabel));
-        break;
-    case DEFERRED_INFO_WITH_ACTION_PARAM:
-        appContext->pushToastMessage(ToastMessagePage::create(appContext, INFO_TOAST, message->message, message->actionWithParam, message->actionLabel, message->actionParam, message->dismissed));
-        break;
-    case DEFERRED_ERROR:
-        appContext->pushToastMessage(ToastMessagePage::create(appContext, ERROR_TOAST, message->message, message->autoDismiss));
-        sound::playBeep();
-        break;
-    case DEFERRED_ERROR_WITH_ACTION:
-        appContext->pushToastMessage(ToastMessagePage::create(appContext, ERROR_TOAST, message->message, message->action, message->actionLabel));
-        sound::playBeep();
-        break;
-    case DEFERRED_ERROR_WITH_ACTION_PARAM:
-        appContext->pushToastMessage(ToastMessagePage::create(appContext, ERROR_TOAST, message->message, message->actionWithParam, message->actionLabel, message->actionParam, message->dismissed));
-        sound::playBeep();
-        break;
-    case DEFERRED_YES_NO:
-        appContext->yesNoDialog(message->yesNoPageId, message->message, message->yesCallback, message->noCallback, message->cancelCallback);
-        break;
-    case DEFERRED_QUESTION:
-        appContext->questionDialog(message->message, message->buttons, message->userParam, message->questionCallback, message->questionDismissed);
-        break;
-    }
-
-    ObjectAllocator<DeferredMessage>::deallocate(message);
-}
-
-// a DeferredMessage for a call on another thread, nullptr on the GUI thread
-static DeferredMessage *newDeferredMessage(AppContext *appContext, DeferredMessageKind kind, const Value &message) {
-    if (isGuiThread()) {
-        return nullptr;
-    }
-    auto deferredMessage = ObjectAllocator<DeferredMessage>::allocate(0x2c6f3a9d);
-    if (!deferredMessage) {
-        return nullptr;
-    }
-    deferredMessage->kind = kind;
-    deferredMessage->appContext = appContext;
-    deferredMessage->message = copyForGuiThread(message);
-    return deferredMessage;
-}
-
-// a string copied into a string Value, for a message from another thread (it can
-// be in a buffer of the caller)
-static Value stringForGuiThread(const char *message) {
-    return isGuiThread() ? Value(message) : Value::makeStringRef(message ? message : "", -1, 0x1f7c3e55);
-}
-
-void AppContext::yesNoDialog(int yesNoPageId, const char *message, void (*yes_callback)(), void (*no_callback)(), void (*cancel_callback)()) {
-    if (!isGuiThread()) {
-        // a copy of the message for the GUI thread
-        yesNoDialog(yesNoPageId, Value::makeStringRef(message ? message : "", -1, 0x5d2a7c13), yes_callback, no_callback, cancel_callback);
-        return;
-    }
-
-    set(WidgetCursor(), EEZ_DATA_ID_ALERT_MESSAGE, Value(message));
-
-    m_dialogYesCallback = yes_callback;
-    m_dialogNoCallback = no_callback;
-    m_dialogCancelCallback = cancel_callback;
-
-    pushPage(yesNoPageId);
-}
-
-void AppContext::yesNoDialog(int yesNoPageId, Value value, void(*yes_callback)(), void(*no_callback)(), void(*cancel_callback)()) {
-    auto deferredMessage = newDeferredMessage(this, DEFERRED_YES_NO, value);
-    if (deferredMessage) {
-        deferredMessage->yesNoPageId = yesNoPageId;
-        deferredMessage->yesCallback = yes_callback;
-        deferredMessage->noCallback = no_callback;
-        deferredMessage->cancelCallback = cancel_callback;
-        if (deferMessage(deferredMessage)) {
-            return;
-        }
-    }
-
-	set(WidgetCursor(), EEZ_DATA_ID_ALERT_MESSAGE, value);
-
-	m_dialogYesCallback = yes_callback;
-	m_dialogNoCallback = no_callback;
-	m_dialogCancelCallback = cancel_callback;
-
-	pushPage(yesNoPageId);
-}
-
-void AppContext::infoMessage(const char *message) {
-    auto deferredMessage = newDeferredMessage(this, DEFERRED_INFO, stringForGuiThread(message));
-    if (deferredMessage && deferMessage(deferredMessage)) {
-        return;
-    }
-    pushToastMessage(ToastMessagePage::create(this, INFO_TOAST, message));
-}
-
-void AppContext::infoMessage(Value value) {
-    auto deferredMessage = newDeferredMessage(this, DEFERRED_INFO, value);
-    if (deferredMessage && deferMessage(deferredMessage)) {
-        return;
-    }
-    pushToastMessage(ToastMessagePage::create(this, INFO_TOAST, value));
-}
-
-void AppContext::infoMessage(const char *message, void (*action)(), const char *actionLabel) {
-    auto deferredMessage = newDeferredMessage(this, DEFERRED_INFO_WITH_ACTION, stringForGuiThread(message));
-    if (deferredMessage) {
-        deferredMessage->action = action;
-        deferredMessage->actionLabel = actionLabel;
-        if (deferMessage(deferredMessage)) {
-            return;
-        }
-    }
-    pushToastMessage(ToastMessagePage::create(this, INFO_TOAST, message, action, actionLabel));
-}
-
-void AppContext::errorMessage(const char *message, bool autoDismiss) {
-    auto deferredMessage = newDeferredMessage(this, DEFERRED_ERROR, stringForGuiThread(message));
-    if (deferredMessage) {
-        deferredMessage->autoDismiss = autoDismiss;
-        if (deferMessage(deferredMessage)) {
-            return;
-        }
-    }
-    AppContext::pushToastMessage(ToastMessagePage::create(this, ERROR_TOAST, message, autoDismiss));
-    sound::playBeep();
-}
-
-void AppContext::errorMessage(Value value) {
-    auto deferredMessage = newDeferredMessage(this, DEFERRED_ERROR, value);
-    if (deferredMessage) {
-        // the Value overload of create has no auto dismiss (a Close button)
-        deferredMessage->autoDismiss = false;
-        if (deferMessage(deferredMessage)) {
-            return;
-        }
-    }
-    AppContext::pushToastMessage(ToastMessagePage::create(this, ERROR_TOAST, value));
-    sound::playBeep();
-}
-
-void AppContext::infoMessageWithAction(Value value, void (*action)(int param), const char *actionLabel, int actionParam, void (*dismissed)(int param)) {
-    auto deferredMessage = newDeferredMessage(this, DEFERRED_INFO_WITH_ACTION_PARAM, value);
-    if (deferredMessage) {
-        deferredMessage->actionWithParam = action;
-        deferredMessage->actionLabel = actionLabel;
-        deferredMessage->actionParam = actionParam;
-        deferredMessage->dismissed = dismissed;
-        if (deferMessage(deferredMessage)) {
-            return;
-        }
-    }
-    pushToastMessage(ToastMessagePage::create(this, INFO_TOAST, value, action, actionLabel, actionParam, dismissed));
-}
-
-void AppContext::errorMessageWithAction(Value value, void (*action)(int param), const char *actionLabel, int actionParam, void (*dismissed)(int param)) {
-    auto deferredMessage = newDeferredMessage(this, DEFERRED_ERROR_WITH_ACTION_PARAM, value);
-    if (deferredMessage) {
-        deferredMessage->actionWithParam = action;
-        deferredMessage->actionLabel = actionLabel;
-        deferredMessage->actionParam = actionParam;
-        deferredMessage->dismissed = dismissed;
-        if (deferMessage(deferredMessage)) {
-            return;
-        }
-    }
-    AppContext::pushToastMessage(ToastMessagePage::create(this, ERROR_TOAST, value, action, actionLabel, actionParam, dismissed));
-    sound::playBeep();
-}
-
-void AppContext::errorMessageWithAction(const char *message, void (*action)(), const char *actionLabel) {
-    auto deferredMessage = newDeferredMessage(this, DEFERRED_ERROR_WITH_ACTION, stringForGuiThread(message));
-    if (deferredMessage) {
-        deferredMessage->action = action;
-        deferredMessage->actionLabel = actionLabel;
-        if (deferMessage(deferredMessage)) {
-            return;
-        }
-    }
-    AppContext::pushToastMessage(ToastMessagePage::create(this, ERROR_TOAST, message, action, actionLabel));
-    sound::playBeep();
-}
-
-void AppContext::pushToastMessage(ToastMessagePage *toastMessage) {
-    pushPage(INTERNAL_PAGE_ID_TOAST_MESSAGE, toastMessage);
-}
-
-void AppContext::questionDialog(Value message, Value buttons, void *userParam, void (*callback)(void *userParam, unsigned buttonIndex), void (*dismissed)(void *userParam)) {
-    auto deferredMessage = newDeferredMessage(this, DEFERRED_QUESTION, message);
-    if (deferredMessage) {
-        deferredMessage->buttons = copyForGuiThread(buttons);
-        deferredMessage->userParam = userParam;
-        deferredMessage->questionCallback = callback;
-        deferredMessage->questionDismissed = dismissed;
-        if (deferMessage(deferredMessage)) {
-            return;
-        }
-    }
-
-    // the question page is one object: the question shown before is closed (it is
-    // dismissed)
-    removePageFromStack(INTERNAL_PAGE_ID_QUESTION);
-
-    pushPage(INTERNAL_PAGE_ID_QUESTION, QuestionPage::create(this, message, buttons, userParam, callback, dismissed));
-}
-
-void AppContext::getBoundingRect(Rect &rectBounding) {
+void AppContext::getBoundingRect(Rect &rectBounding) const {
     int x1 = rect.x + rect.w;
     int y1 = rect.y + rect.h;
     int x2 = rect.x;
     int y2 = rect.y;
 
-    for (int i = 0; i <= m_pageNavigationStackPointer; ++i) {
+    for (int i = 0; i < m_shownStack->getNumPages(); i++) {
+        const PageOnStack &pageOnStack = m_shownStack->getPage(i);
         int xPage, yPage, wPage, hPage;
-        if (
-            !isPageInternal(m_pageNavigationStack[i].pageId) &&
-            getPageRect(m_pageNavigationStack[i].pageId, m_pageNavigationStack[i].page, xPage, yPage, wPage, hPage)
-        ) {
+        if (!isPageInternal(pageOnStack.pageId) && getPageRect(pageOnStack.pageId, pageOnStack.page, xPage, yPage, wPage, hPage)) {
             if (xPage < x1) x1 = xPage;
             if (xPage + wPage > x2) x2 = xPage + wPage;
             if (yPage < y1) y1 = yPage;
@@ -1200,12 +725,267 @@ void AppContext::getBoundingRect(Rect &rectBounding) {
     rectBounding.h = y2 - y1;
 }
 
+void AppContext::pageRenderCustom(const PageOnStack &pageOnStack, WidgetCursor &widgetCursor) {
+}
+
+// the widgets of the pages that go out are not found
+static void skipWidget() {
+}
+
+void AppContext::enumPage(PageOnStack &pageOnStack, const PageTransition *transition, bool movesWithBackdrop, bool isLeaving) {
+    WidgetCursor &widgetCursor = g_widgetCursor;
+
+    m_enumeratedPage = &pageOnStack;
+
+    auto savedWidgetCursor = widgetCursor;
+    auto savedFindCallback = g_findCallback;
+    if (g_findCallback && isLeaving) {
+        g_findCallback = skipWidget;
+    }
+
+    int x, y, w, h;
+    getPageRect(pageOnStack.pageId, pageOnStack.page, x, y, w, h);
+    widgetCursor.x = x;
+    widgetCursor.y = y;
+    widgetCursor.w = w;
+    widgetCursor.h = h;
+
+    Layer layer;
+    layer.contentId = pageOnStack.instanceId;
+    layer.rect = { (int16_t)x, (int16_t)y, (int16_t)w, (int16_t)h };
+    layer.clip = rect;
+    layer.opaque = !isPageTransparent(pageOnStack.pageId);
+
+    if (hasPageBackdrops()) {
+        bool hasBackdrop = g_hooks.pageHasBackdrop(pageOnStack.pageId);
+        if (isPageInternal(pageOnStack.pageId)) {
+            // the button of a toast or of a dialog waits to be pressed
+            layer.hasShadow = true;
+            layer.hasBackdrop = hasBackdrop && !((InternalPage *)pageOnStack.page)->canClickPassThrough();
+        } else if (layer.opaque) {
+            layer.hasShadow = x > rect.x;
+            layer.hasBackdrop = layer.hasShadow && hasBackdrop;
+        } else {
+            // never with a shadow, always with a backdrop (also when the page is
+            // full size)
+            layer.hasBackdrop = true;
+        }
+        layer.backdrop = rect;
+    }
+
+    if (transition) {
+        layer.transform = transition->getTransform(rect, movesWithBackdrop ? rect : layer.rect);
+        if (movesWithBackdrop) {
+            layer.backdrop.x += (int16_t)layer.transform.x;
+            layer.backdrop.y += (int16_t)layer.transform.y;
+            layer.backdropOpacity = layer.transform.opacity;
+        } else {
+            // it stays while the page moves over it
+            layer.backdropOpacity = transition->getPresence();
+        }
+    }
+
+    int layerIndex = -1;
+    if (g_findCallback == nullptr) {
+        layerIndex = display::beginLayer(layer, widgetCursor.refreshed);
+    }
+    // (the backgrounds of the widgets outside of the page are not used)
+    widgetCursor.backgroundStyleStackPointer = 0;
+
+    if (isPageInternal(pageOnStack.pageId)) {
+        if (g_findCallback == nullptr) {
+            auto hasPreviousState = widgetCursor.hasPreviousState;
+            if (widgetCursor.refreshed) {
+                // the page draws everything
+                widgetCursor.hasPreviousState = false;
+            }
+            ((InternalPage *)pageOnStack.page)->updateInternalPage();
+            widgetCursor.hasPreviousState = hasPreviousState;
+        }
+        enumNoneWidget();
+    } else {
+        widgetCursor.widget = getPageAsset(pageOnStack.pageId, widgetCursor);
+        if (widgetCursor.flowState && widgetCursor.flowState->timelinePosition != pageOnStack.timelinePosition) {
+            widgetCursor.hasPreviousState = false;
+            pageOnStack.timelinePosition = widgetCursor.flowState->timelinePosition;
+        }
+        enumWidget();
+    }
+
+    if (g_findCallback == nullptr) {
+        pageRenderCustom(pageOnStack, widgetCursor);
+        display::endLayer(layerIndex);
+    }
+
+    g_findCallback = savedFindCallback;
+
+    // the next page follows in the widget states
+    auto currentState = widgetCursor.currentState;
+    widgetCursor = savedWidgetCursor;
+    widgetCursor.currentState = currentState;
+
+    m_enumeratedPage = nullptr;
+}
+
+void AppContext::enumPages() {
+    struct SeenPage {
+        PageOnStack *pageOnStack;
+        bool isMoving;
+        bool isOther; // of m_otherPages
+        int x, y, w, h;
+        bool isOpaque;
+    };
+    SeenPage pages[2 * CONF_GUI_PAGE_NAVIGATION_STACK_SIZE];
+    int numPages = 0;
+
+    auto addPages = [&](PageStack &stack, int from, int to, bool isMoving) {
+        for (int i = from; i < to; i++) {
+            SeenPage &page = pages[numPages];
+            page.pageOnStack = &stack.m_pages[i];
+            page.isMoving = isMoving;
+            page.isOther = &stack == m_otherPages;
+            page.isOpaque = !isPageTransparent(page.pageOnStack->pageId);
+            if (
+                page.pageOnStack->pageId != EEZ_PAGE_ID_NONE &&
+                // (a page of external assets that are gone is not seen)
+                getPageRect(page.pageOnStack->pageId, page.pageOnStack->page, page.x, page.y, page.w, page.h)
+            ) {
+                numPages++;
+            }
+        }
+    };
+
+    // in the order they are drawn
+    int numShownPages = m_shownStack->m_numPages;
+    int firstMovingPage = m_transition.isActive() && m_transition.isIncoming() ? m_firstMovingPage : numShownPages;
+    addPages(*m_shownStack, 0, firstMovingPage, false);
+    if (m_otherPages) {
+        addPages(*m_otherPages, 0, m_otherPages->m_numPages, !m_transition.isIncoming());
+    }
+    addPages(*m_shownStack, firstMovingPage, numShownPages, true);
+
+    // A page that moves alone leaves its backdrop at its place; a whole stack
+    // moves with its backdrops, and a page above another one that moves too.
+    bool movesWithBackdrop = m_otherPages && m_otherPages != &m_closedPages;
+
+    const PageOnStack *activePage = m_shownStack->isEmpty() ? nullptr : &m_shownStack->top();
+    int32_t activePageContext = getPageContext();
+
+    for (int i = 0; i < numPages; i++) {
+        SeenPage &page = pages[i];
+
+        bool isCovered = false;
+        for (int j = i + 1; j < numPages && !isCovered; j++) {
+            const SeenPage &above = pages[j];
+            isCovered =
+                above.isOpaque && above.isMoving == page.isMoving &&
+                above.x <= page.x && above.y <= page.y && above.x + above.w >= page.x + page.w && above.y + above.h >= page.y + page.h;
+        }
+        if (isCovered) {
+            continue;
+        }
+
+        if (page.pageOnStack != activePage) {
+            setPageContext(page.pageOnStack->context);
+        }
+        enumPage(*page.pageOnStack, page.isMoving ? &m_transition : nullptr, movesWithBackdrop, page.isOther);
+        movesWithBackdrop = movesWithBackdrop || page.isMoving;
+        if (page.pageOnStack != activePage) {
+            setPageContext(activePageContext);
+        }
+    }
+
+    if (numPages == 0) {
+        enumNoneWidget();
+    }
+
+    // The toast is above the pages. The widgets are found in the widget states of
+    // the last update, so also a toast that is gone since then is enumerated.
+    if (g_findCallback == nullptr) {
+        m_toasts.m_enumerated = m_toasts.m_phase != ToastStack::PHASE_HIDDEN;
+    }
+    if (m_toasts.m_enumerated) {
+        PageOnStack toastOnStack;
+        toastOnStack.pageId = INTERNAL_PAGE_ID_TOAST_MESSAGE;
+        toastOnStack.page = &m_toasts.m_page;
+        toastOnStack.instanceId = m_toasts.m_instanceId;
+        const PageTransition *transition = m_toasts.m_transition.isActive() ? &m_toasts.m_transition : nullptr;
+        enumPage(toastOnStack, transition, false, m_toasts.m_phase != ToastStack::PHASE_SHOWN);
+    }
+}
+
+void AppContext::tick() {
+    if (m_transition.tick()) {
+        endTransition();
+    }
+    m_toasts.tick();
+}
+
+bool AppContext::isAnimated() const {
+    return (m_transition.isActive() && !m_transition.isHeld()) || m_toasts.m_transition.isActive();
+}
+
+void AppContext::finishAnimations() {
+    finishPageTransition();
+    m_toasts.finishTransition();
+}
+
+void AppContext::onToastShown(const Toast &toast) {
+    display::turnOn();
+    hmi::noteActivity();
+    if (toast.buttonLabel) {
+        // a touch that comes too soon after it is not for the toast
+        m_showPageTime = millis();
+    }
+    if (toast.type == ERROR_TOAST) {
+        sound::playBeep();
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// all the app contexts
+
 AppContext *getRootAppContext() {
 #if defined(EEZ_PLATFORM_SIMULATOR) || defined(__EMSCRIPTEN__)
     return getAppContextFromId(APP_CONTEXT_ID_SIMULATOR_FRONT_PANEL);
 #else
     return getAppContextFromId(APP_CONTEXT_ID_DEVICE);
 #endif
+}
+
+template <typename Function> static void forEachAppContext(Function function) {
+    AppContext *rootAppContext = getRootAppContext();
+    function(*rootAppContext);
+    AppContext *deviceAppContext = getAppContextFromId(APP_CONTEXT_ID_DEVICE);
+    if (deviceAppContext != rootAppContext) {
+        function(*deviceAppContext);
+    }
+}
+
+void tickPages() {
+    pageSwipeTick();
+    forEachAppContext([](AppContext &appContext) { appContext.tick(); });
+}
+
+void finishPageAnimations() {
+    forEachAppContext([](AppContext &appContext) { appContext.finishAnimations(); });
+}
+
+bool arePagesAnimated() {
+    bool animated = false;
+    forEachAppContext([&](AppContext &appContext) { animated = animated || appContext.isAnimated(); });
+    return animated;
+}
+
+AppContext *getSlidingAppContext(int x, int y) {
+    AppContext *slidingAppContext = nullptr;
+    forEachAppContext([&](AppContext &appContext) {
+        const Rect &rect = appContext.rect;
+        if (appContext.arePagesSliding() && pointInsideRect(x, y, rect.x, rect.y, rect.w, rect.h)) {
+            slidingAppContext = &appContext;
+        }
+    });
+    return slidingAppContext;
 }
 
 } // namespace gui

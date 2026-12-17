@@ -25,14 +25,14 @@ namespace eez {
 namespace gui {
 
 // px/ms: a finger lifted while it moves faster than this is a flick, it sends
-// the screens to the end (or back, if it moves against the swipe)
+// the pages to the end (or back, if it moves against the swipe)
 static const float PAGE_SWIPE_MIN_FLING_VELOCITY = 0.3f;
 
 // the velocity is measured from the finger movement within this time before
 // lift off
 static const uint32_t PAGE_SWIPE_VELOCITY_WINDOW_MS = 100;
 
-// After the finger is lifted the screens move to the end (or back) along a
+// After the finger is lifted the pages move to the end (or back) along a
 // cubic Hermite curve that starts with the finger velocity and ends with zero
 // velocity, as a list after a flick (scrolling.cpp). Durations are in ms.
 static const float PAGE_SWIPE_MIN_SETTLE_DURATION = 120.0f;
@@ -41,17 +41,17 @@ static const float PAGE_SWIPE_MAX_SETTLE_DURATION = 300.0f;
 static const float PAGE_SWIPE_SETTLE_DURATION_PER_PX = 0.5f;
 
 // The finger is taken as lifted when no touch event comes for this long while
-// the screens follow it (a held finger sends its position all the time), so
-// the screens don't stay between the pages if the touch up is lost.
+// the pages follow it (a held finger sends its position all the time), so they
+// don't stay half of the way if the touch up is lost.
 static const uint32_t PAGE_SWIPE_TOUCH_TIMEOUT_MS = 1000;
 
 static const int PAGE_SWIPE_MAX_SAMPLES = 16;
 
 enum PageSwipePhase {
     PAGE_SWIPE_IDLE,
-    PAGE_SWIPE_STARTING, // took over the touch, the pages are changed in the next frame
-    PAGE_SWIPE_DRAGGING, // the screens follow the finger
-    PAGE_SWIPE_SETTLING  // the finger is lifted, the screens move to the end or back
+    PAGE_SWIPE_STARTING, // took over the touch, the stack is shown in the next frame
+    PAGE_SWIPE_DRAGGING, // the pages follow the finger
+    PAGE_SWIPE_SETTLING  // the finger is lifted, the pages move to the end or back
 };
 
 struct PageSwipeSample {
@@ -66,8 +66,8 @@ struct PageSwipe {
     // the touch: it can still become a swipe, where it started and how it
     // moved
     bool armed;
-    // the app context takes a swipe from where the touch started, in some
-    // direction (pageSwipeCanStart)
+    // a swipe can start where the touch started, in some direction
+    // (pageSwipeCanStart)
     bool canStart;
     int touchDownX;
     int touchDownY;
@@ -75,6 +75,7 @@ struct PageSwipe {
     int numSamples;
 
     AppContext *appContext;
+    PageStack *stack;       // shown by the swipe
     SwipeDirection direction;
     bool vertical;
     int sign;               // of the finger movement along the axis: 1 down or right
@@ -83,29 +84,19 @@ struct PageSwipe {
     uint32_t touchTime;     // of the last touch event
 
     // STARTING: the frame without the pressed widget is drawn, and the finger
-    // was lifted before the pages are changed (with this velocity)
+    // was lifted before the stack is shown (with this velocity)
     bool frameDrawn;
     bool released;
     float releaseVelocity;
 
-    // onPageSwipe hid pages (AppContext::setTopPagesHidden)
-    bool pagesHidden;
-
-    // animatePageSwipe: only the screens move, the pages were changed by its
-    // caller and no swipe function of the app context is called
-    bool animationOnly;
-
-    int extent;             // px the screens move from the start to the end
-    float offset;           // px the screens moved: 0 .. extent
-    uint32_t animationId;
+    int extent;             // px the pages move from the start to the end
+    float offset;           // px the pages moved: 0 .. extent
 
     uint32_t settleStartTime;
     float settleStart;
     float settleTarget;
     float settleDuration;
     float settleVelocity;   // initial velocity in px per settle duration
-    // the settle time starts when the first frame of the screens is drawn
-    bool settlePending;
 };
 
 static PageSwipe g_pageSwipe;
@@ -158,35 +149,24 @@ static float getVelocity(uint32_t liftOffTime) {
     return 1.0f * ps.sign * distance / dt;
 }
 
-bool pageSwipeBegin(const Event &touchEvent) {
+void pageSwipeBegin(const Event &touchEvent) {
     auto &ps = g_pageSwipe;
 
-    ps.armed = false;
-    ps.canStart = false;
-
     if (ps.phase == PAGE_SWIPE_STARTING) {
-        // the touch up was lost before anything was changed
+        // the touch up was lost before the stack was shown
         ps.phase = PAGE_SWIPE_IDLE;
     }
 
-    if (isPageSwipeActive()) {
-        // The screens of the app context still move, its widgets are not
-        // where they are seen: a touch of them is ignored. A touch outside of
-        // it (the app context around it, e.g. the front panel of a simulator
-        // around the display) is not, and it doesn't become a swipe.
-        const Rect &rect = ps.appContext->rect;
-        return
-            touchEvent.x < rect.x || touchEvent.x >= rect.x + rect.w ||
-            touchEvent.y < rect.y || touchEvent.y >= rect.y + rect.h;
-    }
-
-    ps.armed = true;
+    // a touch outside of the pages that still move (e.g. of the front panel of a
+    // simulator around the display) doesn't become another swipe
+    ps.armed = !isPageSwipeActive();
+    ps.canStart = false;
     ps.touchDownX = touchEvent.x;
     ps.touchDownY = touchEvent.y;
-    ps.numSamples = 0;
-    addSample(touchEvent);
-
-    return true;
+    if (ps.armed) {
+        ps.numSamples = 0;
+        addSample(touchEvent);
+    }
 }
 
 static AppContext *getSwipeAppContext(const WidgetCursor &foundWidget) {
@@ -207,7 +187,7 @@ bool pageSwipeCanStart(const WidgetCursor &foundWidget) {
     };
     AppContext *appContext = getSwipeAppContext(foundWidget);
     for (SwipeDirection direction : directions) {
-        if (appContext->canPageSwipe(direction, foundWidget, ps.touchDownX, ps.touchDownY)) {
+        if (appContext->getPageSwipeStack(direction, foundWidget, ps.touchDownX, ps.touchDownY)) {
             ps.canStart = true;
             break;
         }
@@ -253,22 +233,23 @@ bool pageSwipeShouldCapture(const WidgetCursor &foundWidget, const Event &touchE
         (sign > 0 ? SWIPE_DIRECTION_RIGHT : SWIPE_DIRECTION_LEFT);
 
     AppContext *appContext = getSwipeAppContext(foundWidget);
-    if (!appContext->canPageSwipe(direction, foundWidget, ps.touchDownX, ps.touchDownY)) {
+    PageStack *stack = appContext->getPageSwipeStack(direction, foundWidget, ps.touchDownX, ps.touchDownY);
+    if (!stack) {
         return false;
     }
 
     ps.appContext = appContext;
+    ps.stack = stack;
     ps.direction = direction;
     ps.vertical = vertical;
     ps.sign = sign;
-    // the screens start to move from here, not from the touch down position:
+    // the pages start to move from here, not from the touch down position:
     // they don't jump by the threshold
     ps.touchStart = vertical ? touchEvent.y : touchEvent.x;
     ps.touchPosition = ps.touchStart;
     ps.touchTime = touchEvent.time;
     ps.frameDrawn = false;
     ps.released = false;
-    ps.animationOnly = false;
     ps.phase = PAGE_SWIPE_STARTING;
 
     return true;
@@ -278,37 +259,16 @@ bool isPageSwipeActive() {
     return g_pageSwipe.phase != PAGE_SWIPE_IDLE;
 }
 
-#if EEZ_OPTION_GUI_ANIMATIONS
-
-// the animation of the swipe is still the animation in progress
-static bool isAnimationActive() {
-    return display::getActiveAnimationId() == g_pageSwipe.animationId;
-}
-
-static void setOffset(float offset, bool ending) {
+static void setOffset(float offset) {
     auto &ps = g_pageSwipe;
-    ps.offset = offset;
-    // In whole pixels, so both screens are drawn moved by the same number of
-    // pixels. Never at the end, where the animation would be finished: the
-    // swipe finishes it (finish).
-    float pixels = roundf(offset);
-    if (pixels > ps.extent - 1) {
-        pixels = ps.extent - 1.0f;
-    }
-    display::setAnimationPosition(pixels / ps.extent, ending);
+    ps.offset = clamp(offset, 0.0f, 1.0f * ps.extent);
+    ps.appContext->setPageTransitionPosition(ps.offset / ps.extent);
 }
 
-// the screens are where the finger is
+// the pages are where the finger is
 static void setDragOffset() {
     auto &ps = g_pageSwipe;
-    float offset = 1.0f * ps.sign * (ps.touchPosition - ps.touchStart);
-    if (offset < 0) {
-        offset = 0;
-    } else if (offset > ps.extent - 1) {
-        // the finger doesn't finish the swipe before it is lifted
-        offset = ps.extent - 1.0f;
-    }
-    setOffset(offset, false);
+    setOffset(1.0f * ps.sign * (ps.touchPosition - ps.touchStart));
 }
 
 // the finger is lifted with the velocity (px/ms in the direction of the swipe)
@@ -344,7 +304,7 @@ static void release(float velocity) {
     }
 
     // It continues with the finger velocity, but not faster than ease-out
-    // cubic: the screens would overshoot the target.
+    // cubic: the pages would overshoot the target.
     float settleVelocity = velocity * duration;
     if (distance * settleVelocity <= 0) {
         settleVelocity = 0;
@@ -357,91 +317,37 @@ static void release(float velocity) {
     ps.settleTarget = target;
     ps.settleDuration = duration;
     ps.settleVelocity = settleVelocity;
-    ps.settlePending = false;
     ps.phase = PAGE_SWIPE_SETTLING;
 }
 
-// The animation of the swipe (direction, vertical and sign are set): the screen
-// as it is on the display moves out the way the finger moves and the screen
-// with the pages as they are now comes in behind it. false: the app context
-// is too small for it.
-static bool startAnimation() {
-    auto &ps = g_pageSwipe;
-
-    Rect rect = { 0, 0, ps.appContext->rect.w, ps.appContext->rect.h };
-
-    ps.extent = ps.vertical ? rect.h : rect.w;
-    if (ps.extent < 2) {
-        return false;
-    }
-
-    // where the old screen goes to and where the new one comes from
-    Rect rectOut = rect;
-    Rect rectIn = rect;
-    if (ps.vertical) {
-        rectOut.y = (int16_t)(ps.sign * rect.h);
-        rectIn.y = (int16_t)(-ps.sign * rect.h);
-    } else {
-        rectOut.x = (int16_t)(ps.sign * rect.w);
-        rectIn.x = (int16_t)(-ps.sign * rect.w);
-    }
-
-    g_animRects[0] = { BUFFER_OLD, rect, rectOut, 0, OPACITY_SOLID, POSITION_TOP_LEFT };
-    g_animRects[1] = { BUFFER_NEW, rectIn, rect, 0, OPACITY_SOLID, POSITION_TOP_LEFT };
-    animateRects(ps.appContext, BUFFER_NEW, 2);
-    // the screens are where the swipe puts them (setOffset)
-    g_animationState.easingRects = remap;
-
-    ps.animationId = display::getActiveAnimationId();
-
-    return true;
+PageAnimation getSwipeAnimation(SwipeDirection direction) {
+    static const PageAnimation ANIMATIONS[] = {
+        PAGE_ANIMATION_SLIDE_LEFT,
+        PAGE_ANIMATION_SLIDE_RIGHT,
+        PAGE_ANIMATION_SLIDE_UP,
+        PAGE_ANIMATION_SLIDE_DOWN
+    };
+    return ANIMATIONS[direction];
 }
 
-#endif // EEZ_OPTION_GUI_ANIMATIONS
-
-// the screens are at the end
-static void finish() {
-    auto &ps = g_pageSwipe;
-
-    ps.phase = PAGE_SWIPE_IDLE;
-
-    if (ps.animationOnly) {
-        return;
-    }
-
-    ps.appContext->onPageSwipeFinished();
-    // the hidden pages that were not removed from the stack
-    ps.appContext->setTopPagesHidden(0);
-}
-
-// the pages are changed and the screens start to follow the finger
+// the stack is shown and starts to follow the finger
 static void start() {
     auto &ps = g_pageSwipe;
 
     ps.phase = PAGE_SWIPE_IDLE;
 
-    if (!ps.appContext->onPageSwipe(ps.direction, ps.touchDownX, ps.touchDownY)) {
+    ps.extent = ps.vertical ? ps.appContext->rect.h : ps.appContext->rect.w;
+
+    if (!ps.appContext->showStackHeld(*ps.stack, getSwipeAnimation(ps.direction))) {
         return;
     }
 
-    ps.pagesHidden = ps.appContext->getNumHiddenPages() > 0;
-
-#if EEZ_OPTION_GUI_ANIMATIONS
-    if (!startAnimation()) {
-        finish();
-        return;
-    }
-
-    // the screens are where the finger is
     ps.phase = PAGE_SWIPE_DRAGGING;
     setDragOffset();
 
     if (ps.released) {
         release(ps.releaseVelocity);
     }
-#else
-    finish();
-#endif
 }
 
 void pageSwipeOnTouch(const WidgetCursor &widgetCursor, Event &touchEvent) {
@@ -455,66 +361,53 @@ void pageSwipeOnTouch(const WidgetCursor &widgetCursor, Event &touchEvent) {
         addSample(touchEvent);
         ps.touchPosition = ps.vertical ? touchEvent.y : touchEvent.x;
         ps.touchTime = touchEvent.time;
+        if (ps.phase == PAGE_SWIPE_DRAGGING) {
+            setDragOffset();
+        }
     } else if (touchEvent.type == EVENT_TYPE_TOUCH_UP) {
         if (ps.phase == PAGE_SWIPE_STARTING) {
             ps.released = true;
             ps.releaseVelocity = getVelocity(touchEvent.time);
-            return;
-        }
-    } else {
-        return;
-    }
-
-#if EEZ_OPTION_GUI_ANIMATIONS
-    if (ps.phase == PAGE_SWIPE_DRAGGING && isAnimationActive()) {
-        if (touchEvent.type == EVENT_TYPE_TOUCH_MOVE) {
-            setDragOffset();
         } else {
             release(getVelocity(touchEvent.time));
         }
     }
-#endif
 }
 
-void animatePageSwipe(AppContext *appContext, SwipeDirection direction) {
+// the pages are where they go
+static void end() {
     auto &ps = g_pageSwipe;
 
-    // The pages were changed under a swipe in progress: it is over, as when a
-    // page is shown under it (pageSwipeTick). The touch in progress doesn't
-    // become a swipe: the pages are not the ones it started on.
-    if (ps.phase != PAGE_SWIPE_IDLE) {
-        ps.phase = PAGE_SWIPE_IDLE;
-        ps.appContext->setTopPagesHidden(0);
-    }
-    ps.armed = false;
+    ps.phase = PAGE_SWIPE_IDLE;
 
-#if EEZ_OPTION_GUI_ANIMATIONS
-    if (g_hooks.getDefaultAnimationDuration() <= 0) {
-        // the application has its animations off
+    if (!ps.appContext->isPageTransitionHeld()) {
+        // the pages were changed by something else (or the display is off): the
+        // stack is at its place
         return;
     }
 
-    ps.appContext = appContext;
-    ps.direction = direction;
-    ps.vertical = direction == SWIPE_DIRECTION_UP || direction == SWIPE_DIRECTION_DOWN;
-    ps.sign = direction == SWIPE_DIRECTION_DOWN || direction == SWIPE_DIRECTION_RIGHT ? 1 : -1;
-    ps.pagesHidden = false;
-    ps.animationOnly = true;
+    if (ps.settleTarget > 0) {
+        ps.appContext->finishPageTransition();
+    } else {
+        ps.appContext->cancelPageTransition();
+    }
+}
 
-    if (!startAnimation()) {
+void pageSwipeFinish(AppContext *appContext) {
+    auto &ps = g_pageSwipe;
+
+    if (ps.appContext != appContext) {
         return;
     }
 
-    setOffset(0, true);
+    if (ps.phase == PAGE_SWIPE_DRAGGING) {
+        // another touch starts: the touch up is lost
+        release(0);
+    }
 
-    // the whole way as after a flick: ease-out cubic
-    ps.settleStart = 0;
-    ps.settleTarget = 1.0f * ps.extent;
-    ps.settleDuration = PAGE_SWIPE_MAX_SETTLE_DURATION;
-    ps.settleVelocity = 3.0f * ps.extent;
-    ps.settlePending = true;
-    ps.phase = PAGE_SWIPE_SETTLING;
-#endif
+    if (ps.phase == PAGE_SWIPE_SETTLING) {
+        end();
+    }
 }
 
 void pageSwipeTick() {
@@ -526,8 +419,7 @@ void pageSwipeTick() {
 
     if (ps.phase == PAGE_SWIPE_STARTING) {
         if (!ps.frameDrawn) {
-            // the frame drawn now shows the widget found at touch down
-            // released: the screen that moves with the finger
+            // the frame drawn now shows the widget found at touch down released
             ps.frameDrawn = true;
             return;
         }
@@ -537,16 +429,8 @@ void pageSwipeTick() {
         }
     }
 
-#if EEZ_OPTION_GUI_ANIMATIONS
-    if (!isAnimationActive() || (ps.pagesHidden && ps.appContext->getNumHiddenPages() == 0)) {
-        // Another animation took its place (or the display is off), or a
-        // page was shown while pages were hidden: the swipe is over and the
-        // pages stay as they are, the pages still hidden are shown again.
-        ps.phase = PAGE_SWIPE_IDLE;
-        if (isAnimationActive()) {
-            display::cancelAnimation();
-        }
-        ps.appContext->setTopPagesHidden(0);
+    if (!ps.appContext->isPageTransitionHeld()) {
+        end();
         return;
     }
 
@@ -558,18 +442,6 @@ void pageSwipeTick() {
         release(0);
     }
 
-    if (ps.settlePending) {
-        // the screens start to move when their first frame, where they are at
-        // the start, is drawn: it can take long to draw the new pages for the
-        // first time
-        uint32_t time = display::getAnimationFirstFrameTime();
-        if (time == 0) {
-            return;
-        }
-        ps.settleStartTime = time;
-        ps.settlePending = false;
-    }
-
     float t = ps.settleDuration > 0 ? (float)(uint32_t)(millis() - ps.settleStartTime) / ps.settleDuration : 1.0f;
     if (t < 1.0f) {
         // cubic Hermite with start velocity settleVelocity and end velocity 0
@@ -577,31 +449,11 @@ void pageSwipeTick() {
         float t3 = t2 * t;
         float h10 = t3 - 2.0f * t2 + t;
         float h01 = 3.0f * t2 - 2.0f * t3;
-        setOffset(ps.settleStart + ps.settleVelocity * h10 + (ps.settleTarget - ps.settleStart) * h01, true);
+        setOffset(ps.settleStart + ps.settleVelocity * h10 + (ps.settleTarget - ps.settleStart) * h01);
         return;
     }
 
-    if (ps.settleTarget > 0) {
-        finish();
-        if (isAnimationActive()) {
-            // this display update finishes the animation
-            display::setAnimationPosition(1.0f, true);
-        } else {
-            // The pages changed in onPageSwipeFinished started an animation
-            // of their own: the screens are at its end already, this display
-            // update draws the pages as they are.
-            display::cancelAnimation();
-        }
-    } else {
-        ps.phase = PAGE_SWIPE_IDLE;
-
-        ps.appContext->setTopPagesHidden(0);
-        ps.appContext->onPageSwipeCanceled();
-        // also an animation of the pages changed back: this display update
-        // draws them as they are
-        display::cancelAnimation();
-    }
-#endif
+    end();
 }
 
 } // namespace gui

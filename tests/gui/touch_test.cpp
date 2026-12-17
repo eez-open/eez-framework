@@ -570,14 +570,14 @@ TEST("gui/event: release on the button of a toast closed during the touch doesn'
     app()->errorMessage("module error");
     harness::frame(2);
     harness::advance(400);
-    auto toast = (InternalPage *)app()->getActivePage();
+    auto toast = app()->getToasts().getShownPage();
     // the "Close" button is at the bottom of the toast
     int x = toast->x + toast->width / 2;
     int y = toast->y + toast->height - 15;
     press(x, y);
     REQUIRE(getFoundWidgetAtDown().widget != nullptr);
     // the toast is closed by code during the touch
-    app()->popPage();
+    app()->getToasts().close();
     harness::frame(2);
     releaseTouch();
     CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_A);
@@ -612,7 +612,7 @@ struct TestSetPage : public SetPage {
 TEST("gui/page: SetPage::onSetValue after a touch pops the page and sets the value of the page below") {
     static TestSetPage setPage;
     showPageA();
-    app()->pushPage(PAGE_ID_GUI_DIALOG, &setPage);
+    app()->pushPage(PAGE_ID_GUI_DIALOG, PAGE_ANIMATION_NONE, &setPage);
     app()->pushPage(PAGE_ID_GUI_POPUP);
     harness::frame(2);
     harness::advance(400);
@@ -629,7 +629,7 @@ TEST("gui/page: SetPage::onSetValue after a touch pops the page and sets the val
 TEST("gui/page: SetPage::onSetValue without a touch pops the page and sets the value") {
     // e.g. the keypad OK by the encoder after the touch was ignored as a double tap
     static TestSetPage setPage;
-    app()->pushPage(PAGE_ID_GUI_DIALOG, &setPage);
+    app()->pushPage(PAGE_ID_GUI_DIALOG, PAGE_ANIMATION_NONE, &setPage);
     app()->pushPage(PAGE_ID_GUI_POPUP);
     clearFoundWidgetAtDown();
     TestSetPage::callOnSetValue(2.5f);
@@ -639,7 +639,7 @@ TEST("gui/page: SetPage::onSetValue without a touch pops the page and sets the v
 
 TEST("gui/page: Page::discard without a touch pops the page") {
     TestPage page;
-    app()->pushPage(PAGE_ID_GUI_DIALOG, &page);
+    app()->pushPage(PAGE_ID_GUI_DIALOG, PAGE_ANIMATION_NONE, &page);
     clearFoundWidgetAtDown();
     page.discard();
     CHECK_EQ(activePageId(), (int)PAGE_ID_MAIN);
@@ -651,7 +651,7 @@ TEST("gui/page: Page::discard after an ignored double tap pops the page") {
     TestPage page;
     g_onAction = [&page](int actionId) {
         if (actionId == ACTION_ID_GUI_CLICK_A) {
-            app()->pushPage(PAGE_ID_GUI_PAGE_A, &page);
+            app()->pushPage(PAGE_ID_GUI_PAGE_A, PAGE_ANIMATION_NONE, &page);
         }
     };
     press(25, 25);

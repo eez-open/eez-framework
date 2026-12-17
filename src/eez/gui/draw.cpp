@@ -22,6 +22,7 @@
 #include <eez/core/util.h>
 
 #include <eez/gui/gui.h>
+#include <eez/gui/blend.h>
 
 namespace eez {
 namespace gui {
@@ -229,7 +230,7 @@ static void drawBackgroundsBelow(int x1, int y1, int x2, int y2) {
     }
     if (!hasOpaqueBackground) {
         // e.g. page with transparent background, what is below the page is the background
-        display::drawBufferBackground(x1, y1, x2, y2);
+        display::drawLayerBackground(x1, y1, x2, y2);
     }
 
     for (size_t i = startStackPointer; i < widgetCursor.backgroundStyleStackPointer; i++) {
@@ -1775,6 +1776,12 @@ static void drawShadowSW(const ShadowParams &params, int x1, int y1, int x2, int
             }
             a = (a + 128) >> 8;
 
+            if (dstRow[x] >> 24 != 255) {
+                // a layer that is transparent here
+                dstRow[x] = display::blendColor(sr | (sg << 8) | (sb << 16) | ((uint32_t)a << 24), dstRow[x]);
+                continue;
+            }
+
             uint8_t *p = (uint8_t *)(dstRow + x);
             p[0] = (uint8_t)(p[0] + (((sr - p[0]) * a) >> 8));
             p[1] = (uint8_t)(p[1] + (((sg - p[1]) * a) >> 8));
@@ -1796,7 +1803,9 @@ void drawShadowGlyph(ShadowGlpyh shadowGlyph, int x, int y, int xClip = INT_MAX,
 
 void drawShadow(int x1, int y1, int x2, int y2, bool underBox) {
 #if defined(EEZ_SW_SHADOW)
-    drawShadowSW(g_shadowParams, x1, y1, x2, y2, underBox);
+    ShadowParams params = g_shadowParams;
+    params.opacity = multiplyOpacity(params.opacity);
+    drawShadowSW(params, x1, y1, x2, y2, underBox);
 #else
 	display::setColor(64, 64, 64);
 

@@ -50,7 +50,17 @@ void logScpiCommand(FlowState *flowState, unsigned componentIndex, const char *c
 void logScpiQuery(FlowState *flowState, unsigned componentIndex, const char *query);
 void logScpiQueryResult(FlowState *flowState, unsigned componentIndex, const char *resultText, size_t resultTextLen);
 
-void onPageChanged(int previousPageId, int activePageId, bool activePageIsFromStack = false, bool previousPageIsStillOnStack = false);
+#if EEZ_OPTION_GUI
+// A page is put on a page stack (OPEN_PAGE event of its flow) or is gone from it
+// (CLOSE_PAGE event).
+void onPageOpened(int pageId);
+void onPageClosed(int pageId);
+// another page is the active one (a message for the debugger)
+void onActivePageChanged(int pageId);
+#else
+// one page is shown instead of another one
+void onPageChanged(int previousPageId, int activePageId);
+#endif
 
 void processDebuggerInput(char *buffer, uint32_t length);
 

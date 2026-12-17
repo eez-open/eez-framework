@@ -12,15 +12,6 @@
 #include <eez/flow/flow_defs_v3.h>
 #include <eez/flow/private.h>
 
-namespace eez {
-namespace gui {
-namespace display {
-// set by every drawing function, cleared at the start of the frame (display.cpp)
-extern bool g_dirty;
-}
-}
-}
-
 using namespace eez;
 using namespace eez::gui;
 
@@ -41,7 +32,8 @@ void show(int pageId) {
 }
 
 bool drawn() {
-    return display::g_dirty;
+    // set by every drawing function, cleared at the start of the frame
+    return display::isRenderBufferDirty();
 }
 
 int framesWithDrawing(int frames) {

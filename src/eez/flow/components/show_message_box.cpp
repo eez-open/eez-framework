@@ -195,8 +195,8 @@ void executeShowMessageBoxComponent(FlowState *flowState, unsigned componentInde
         }
     }
 
-    // the execution state is allocated before the message box is shown: a toast or
-    // a question shown before is dismissed when this one replaces it, which must
+    // the execution state is allocated before the message box is shown: a
+    // question shown before is dismissed when this one replaces it, which must
     // not free this flow state
     allocateComponentExecutionState<ShowMessagePageComponentExecutionState>(flowState, componentIndex);
 
@@ -204,12 +204,17 @@ void executeShowMessageBoxComponent(FlowState *flowState, unsigned componentInde
 
     auto appContext = getAppContextFromId(APP_CONTEXT_ID_DEVICE);
 
-	if (component->type == MESSAGE_BOX_TYPE_INFO) {
-		appContext->infoMessageWithAction(messageValue, messageClosed, "Close", id, messageClosed);
-	} else if (component->type == MESSAGE_BOX_TYPE_ERROR) {
-		appContext->errorMessageWithAction(messageValue, messageClosed, "Close", id, messageClosed);
-	} else if (component->type == MESSAGE_BOX_TYPE_QUESTION) {
+    if (component->type == MESSAGE_BOX_TYPE_QUESTION) {
         appContext->questionDialog(messageValue, buttonsValue, questionUserParam(id), questionCallback, questionDismissed);
+    } else if (component->type == MESSAGE_BOX_TYPE_INFO || component->type == MESSAGE_BOX_TYPE_ERROR) {
+        Toast toast;
+        toast.type = component->type == MESSAGE_BOX_TYPE_INFO ? INFO_TOAST : ERROR_TOAST;
+        toast.message = messageValue;
+        toast.buttonLabel = "Close";
+        toast.actionWithParam = messageClosed;
+        toast.dismissed = messageClosed;
+        toast.param = id;
+        appContext->showToast(toast);
     }
 }
 
