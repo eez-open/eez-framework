@@ -732,7 +732,7 @@ void AppContext::pageRenderCustom(const PageOnStack &pageOnStack, WidgetCursor &
 static void skipWidget() {
 }
 
-void AppContext::enumPage(PageOnStack &pageOnStack, const PageTransition *transition, bool movesWithBackdrop, bool isLeaving) {
+void AppContext::enumPage(PageOnStack &pageOnStack, const PageTransition *transition, PageMotion motion, bool isLeaving) {
     WidgetCursor &widgetCursor = g_widgetCursor;
 
     m_enumeratedPage = &pageOnStack;
@@ -774,8 +774,12 @@ void AppContext::enumPage(PageOnStack &pageOnStack, const PageTransition *transi
     }
 
     if (transition) {
-        layer.transform = transition->getTransform(rect, movesWithBackdrop ? rect : layer.rect);
-        if (movesWithBackdrop) {
+        if (motion == PAGE_MOTION_BESIDE) {
+            layer.transform = transition->getBesideTransform(rect);
+        } else {
+            layer.transform = transition->getTransform(rect, motion == PAGE_MOTION_WITH_BACKDROP ? rect : layer.rect);
+        }
+        if (motion != PAGE_MOTION_ALONE) {
             layer.backdrop.x += (int16_t)layer.transform.x;
             layer.backdrop.y += (int16_t)layer.transform.y;
             layer.backdropOpacity = layer.transform.opacity;
@@ -831,6 +835,8 @@ void AppContext::enumPages() {
     struct SeenPage {
         PageOnStack *pageOnStack;
         bool isMoving;
+        // what the moving pages cover at their place, it moves beside them
+        bool isBeside;
         bool isOther; // of m_otherPages
         int x, y, w, h;
         bool isOpaque;
@@ -843,6 +849,7 @@ void AppContext::enumPages() {
             SeenPage &page = pages[numPages];
             page.pageOnStack = &stack.m_pages[i];
             page.isMoving = isMoving;
+            page.isBeside = false;
             page.isOther = &stack == m_otherPages;
             page.isOpaque = !isPageTransparent(page.pageOnStack->pageId);
             if (
@@ -864,6 +871,20 @@ void AppContext::enumPages() {
     }
     addPages(*m_shownStack, firstMovingPage, numShownPages, true);
 
+    auto isCoveredBy = [](const SeenPage &page, const SeenPage &above) {
+        return above.isOpaque && above.x <= page.x && above.y <= page.y && above.x + above.w >= page.x + page.w && above.y + above.h >= page.y + page.h;
+    };
+
+    // A slide moves the pages that the moving pages cover at their place, the
+    // pages that are seen before and after it stay.
+    if (m_transition.isSliding()) {
+        for (int i = 0; i < numPages; i++) {
+            for (int j = 0; j < numPages && !pages[i].isBeside; j++) {
+                pages[i].isBeside = !pages[i].isMoving && pages[j].isMoving && isCoveredBy(pages[i], pages[j]);
+            }
+        }
+    }
+
     // A page that moves alone leaves its backdrop at its place; a whole stack
     // moves with its backdrops, and a page above another one that moves too.
     bool movesWithBackdrop = m_otherPages && m_otherPages != &m_closedPages;
@@ -877,9 +898,7 @@ void AppContext::enumPages() {
         bool isCovered = false;
         for (int j = i + 1; j < numPages && !isCovered; j++) {
             const SeenPage &above = pages[j];
-            isCovered =
-                above.isOpaque && above.isMoving == page.isMoving &&
-                above.x <= page.x && above.y <= page.y && above.x + above.w >= page.x + page.w && above.y + above.h >= page.y + page.h;
+            isCovered = above.isMoving == page.isMoving && above.isBeside == page.isBeside && isCoveredBy(page, above);
         }
         if (isCovered) {
             continue;
@@ -888,8 +907,12 @@ void AppContext::enumPages() {
         if (page.pageOnStack != activePage) {
             setPageContext(page.pageOnStack->context);
         }
-        enumPage(*page.pageOnStack, page.isMoving ? &m_transition : nullptr, movesWithBackdrop, page.isOther);
-        movesWithBackdrop = movesWithBackdrop || page.isMoving;
+        if (page.isBeside) {
+            enumPage(*page.pageOnStack, &m_transition, PAGE_MOTION_BESIDE, page.isOther);
+        } else {
+            enumPage(*page.pageOnStack, page.isMoving ? &m_transition : nullptr, movesWithBackdrop ? PAGE_MOTION_WITH_BACKDROP : PAGE_MOTION_ALONE, page.isOther);
+            movesWithBackdrop = movesWithBackdrop || page.isMoving;
+        }
         if (page.pageOnStack != activePage) {
             setPageContext(activePageContext);
         }
@@ -910,7 +933,7 @@ void AppContext::enumPages() {
         toastOnStack.page = &m_toasts.m_page;
         toastOnStack.instanceId = m_toasts.m_instanceId;
         const PageTransition *transition = m_toasts.m_transition.isActive() ? &m_toasts.m_transition : nullptr;
-        enumPage(toastOnStack, transition, false, m_toasts.m_phase != ToastStack::PHASE_SHOWN);
+        enumPage(toastOnStack, transition, PAGE_MOTION_ALONE, m_toasts.m_phase != ToastStack::PHASE_SHOWN);
     }
 }
 

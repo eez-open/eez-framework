@@ -86,7 +86,7 @@ TEST("gui/transition: the opposite animations") {
     CHECK_EQ((int)getOppositeAnimation(PAGE_ANIMATION_ZOOM), (int)PAGE_ANIMATION_ZOOM);
 }
 
-TEST("gui/transition: a pushed page slides in over the page below, which stays") {
+TEST("gui/transition: a pushed page slides in and pushes the page below out") {
     begin();
     app()->pushPage(PAGE_ID_GUI_PAGE_LIGHT, PAGE_ANIMATION_SLIDE_DOWN);
     // the page is changed at once
@@ -103,8 +103,9 @@ TEST("gui/transition: a pushed page slides in over the page below, which stays")
         CHECK(row > last);
         last = row;
         CHECK_EQ(shown(EMPTY_X, 479), BLACK);
-        // the button of the page below doesn't move
-        CHECK_EQ(shown(A_BTN1_X - 60, 70), row > 70 ? WHITE : ACCENT);
+        // the page below moves with it, its button A1 (20, 20, 200x60) too
+        CHECK_EQ(shown(A_BTN1_X - 60, row + 10), BLACK);
+        CHECK_EQ(shown(A_BTN1_X - 60, row + A_BTN1_Y), ACCENT);
     }
     settle();
     CHECK_EQ(firstOtherRow(EMPTY_X, WHITE), -1);
@@ -125,7 +126,7 @@ TEST("gui/transition: the animation starts fast and takes the default duration")
     CHECK_EQ(firstOtherColumn(400, WHITE), -1);
 }
 
-TEST("gui/transition: a popped page goes out the opposite way and uncovers the page below") {
+TEST("gui/transition: a popped page goes out the opposite way and the page below comes in after it") {
     begin();
     app()->pushPage(PAGE_ID_GUI_PAGE_LIGHT, PAGE_ANIMATION_SLIDE_LEFT);
     settle();
@@ -134,10 +135,12 @@ TEST("gui/transition: a popped page goes out the opposite way and uncovers the p
     harness::frame(1);
     CHECK_EQ(shown(0, 400), WHITE);
     harness::frame(5);
-    // out to the right: the page below is seen from the left
+    // out to the right: the page below comes in from the left, its button A2
+    // (300, 20, 200x60) is one display width before the popped page
     int column = firstOtherColumn(400, BLACK);
-    CHECK(column > 300 && column < 800);
-    CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ACCENT);
+    CHECK(column > 400 && column < 800);
+    CHECK_EQ(shown(column - 800 + 460, A_BTN2_Y), ACCENT);
+    CHECK_EQ(shown(column - 800 + 510, A_BTN2_Y), BLACK);
     settle();
     CHECK_EQ(firstOtherColumn(400, BLACK), -1);
 }
@@ -360,14 +363,19 @@ TEST("gui/transition: a replaced page goes out with the animation of the new one
     CHECK(app()->arePagesSliding());
 }
 
-TEST("gui/transition: showPage animates the new page over the old one") {
+TEST("gui/transition: showPage animates the new page and the old one") {
     begin();
     app()->showPage(PAGE_ID_GUI_PAGE_LIGHT, PAGE_ANIMATION_SLIDE_UP);
     CHECK_EQ(app()->getNumPagesOnStack(), 1);
-    harness::frame(4);
+    harness::frame(2);
     CHECK_EQ(shown(EMPTY_X, 0), BLACK);
-    CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ACCENT);
     CHECK_EQ(shown(EMPTY_X, 479), WHITE);
+    // the old page goes up as far as the new one has come, its "Off" button
+    // (20, 120, 200x60) too
+    int way = DISPLAY_HEIGHT - firstOtherRow(EMPTY_X, BLACK);
+    CHECK(way > 20 && way < 100);
+    CHECK_EQ(shown(A_DISABLED_X - 60, 110 - way), BLACK);
+    CHECK_EQ(shown(A_DISABLED_X - 60, A_DISABLED_Y - way), ACCENT);
     settle();
     CHECK_EQ(shown(EMPTY_X, 0), WHITE);
 }
@@ -375,20 +383,27 @@ TEST("gui/transition: showPage animates the new page over the old one") {
 ////////////////////////////////////////////////////////////////////////////////
 // page stacks
 
-TEST("gui/transition: a stack slides in over the main stack and out again") {
+TEST("gui/transition: a stack slides in in place of the main stack and out again") {
     begin();
     app()->showStack(sideStack(), PAGE_ANIMATION_SLIDE_DOWN);
     harness::frame(4);
     CHECK_EQ(shown(EMPTY_X, 0), WHITE);
     CHECK_EQ(shown(EMPTY_X, 479), BLACK);
+    // the main page goes down below it, with its button A1 (20, 20, 200x60)
+    int row = firstOtherRow(EMPTY_X, WHITE);
+    CHECK_EQ(shown(A_BTN1_X - 60, row + 10), BLACK);
+    CHECK_EQ(shown(A_BTN1_X - 60, row + A_BTN1_Y), ACCENT);
     settle();
     CHECK_EQ(shown(EMPTY_X, 479), WHITE);
 
-    // the opposite way
+    // the opposite way: the main page comes in from below
     app()->showMainStack();
     harness::frame(4);
     CHECK_EQ(shown(EMPTY_X, 0), WHITE);
     CHECK_EQ(shown(EMPTY_X, 479), BLACK);
+    row = firstOtherRow(EMPTY_X, WHITE);
+    CHECK_EQ(shown(A_BTN1_X - 60, row + 10), BLACK);
+    CHECK_EQ(shown(A_BTN1_X - 60, row + A_BTN1_Y), ACCENT);
     settle();
     CHECK_EQ(shown(EMPTY_X, 0), BLACK);
 }

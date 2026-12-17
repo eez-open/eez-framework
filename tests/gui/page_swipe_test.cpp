@@ -218,10 +218,11 @@ TEST("gui/page_swipe: the pressed button is released without its action and the 
     // the new page is not over the button yet
     CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ACCENT);
 
-    // and it covers a part of it
+    // and it pushes the button (20, 20, 200x60) down
     dragTo(A_BTN1_X, A_BTN1_Y, 0, 1, 40);
     CHECK_EQ(shown(A_BTN1_X - 60, 39), WHITE);
-    CHECK_EQ(shown(A_BTN1_X - 60, 40), ACCENT);
+    CHECK_EQ(shown(A_BTN1_X - 60, 50), BLACK);
+    CHECK_EQ(shown(A_BTN1_X - 60, 40 + A_BTN1_Y), ACCENT);
 
     hold();
     releaseTouch();
@@ -390,7 +391,7 @@ TEST("gui/page_swipe: no swipe after the long touch time") {
 ////////////////////////////////////////////////////////////////////////////////
 // the pages follow the finger
 
-TEST("gui/page_swipe: swipe down, the new page comes in from above and covers the old one, which stays") {
+TEST("gui/page_swipe: swipe down, the new page comes in from above and pushes the old one down") {
     showPageA();
     enableSwipe();
     startDrag(EMPTY_X, EMPTY_Y, 0, 1);
@@ -398,16 +399,16 @@ TEST("gui/page_swipe: swipe down, the new page comes in from above and covers th
     CHECK(isPageSwipeActive());
     CHECK_EQ(shown(EMPTY_X, 99), WHITE);
     CHECK_EQ(shown(EMPTY_X, 100), BLACK);
-    // button A1 (20, 20, 200x60) is covered, the "Off" button is at its place
-    CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), WHITE);
-    CHECK_EQ(shown(A_DISABLED_X - 60, A_DISABLED_Y), ACCENT);
+    // button A1 (20, 20, 200x60) is 100 px lower
+    CHECK_EQ(shown(A_BTN1_X - 60, 110), BLACK);
+    CHECK_EQ(shown(A_BTN1_X - 60, 100 + A_BTN1_Y), ACCENT);
 
     // and back up with the finger
     dragTo(EMPTY_X, EMPTY_Y, 0, 1, 30);
     CHECK_EQ(shown(EMPTY_X, 29), WHITE);
     CHECK_EQ(shown(EMPTY_X, 30), BLACK);
-    CHECK_EQ(shown(A_BTN1_X - 60, 29), WHITE);
-    CHECK_EQ(shown(A_BTN1_X - 60, 30), ACCENT);
+    CHECK_EQ(shown(A_BTN1_X - 60, 40), BLACK);
+    CHECK_EQ(shown(A_BTN1_X - 60, 30 + A_BTN1_Y), ACCENT);
 }
 
 TEST("gui/page_swipe: swipe up, the new page comes in from below") {
@@ -417,7 +418,10 @@ TEST("gui/page_swipe: swipe up, the new page comes in from below") {
     dragTo(EMPTY_X, 400, 0, -1, 100);
     CHECK_EQ(shown(EMPTY_X, 379), BLACK);
     CHECK_EQ(shown(EMPTY_X, 380), WHITE);
-    CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ACCENT);
+    // the old page is 100 px higher: its "Off" button (20, 120, 200x60) is
+    // where button A1 was
+    CHECK_EQ(shown(A_DISABLED_X - 60, 10), BLACK);
+    CHECK_EQ(shown(A_DISABLED_X - 60, A_DISABLED_Y - 100), ACCENT);
 }
 
 TEST("gui/page_swipe: swipe right, the new page comes in from the left") {
@@ -427,9 +431,9 @@ TEST("gui/page_swipe: swipe right, the new page comes in from the left") {
     dragTo(300, 400, 1, 0, 100);
     CHECK_EQ(shown(99, 400), WHITE);
     CHECK_EQ(shown(100, 400), BLACK);
-    // button A1 at x 20 .. 219
-    CHECK_EQ(shown(99, A_BTN1_Y - 20), WHITE);
-    CHECK_EQ(shown(110, A_BTN1_Y - 20), ACCENT);
+    // button A1 at x 20 .. 219 is 100 px further right
+    CHECK_EQ(shown(110, A_BTN1_Y), BLACK);
+    CHECK_EQ(shown(160, A_BTN1_Y), ACCENT);
 }
 
 TEST("gui/page_swipe: swipe left, the new page comes in from the right") {
@@ -439,10 +443,13 @@ TEST("gui/page_swipe: swipe left, the new page comes in from the right") {
     dragTo(EMPTY_X, 400, -1, 0, 100);
     CHECK_EQ(shown(699, 400), BLACK);
     CHECK_EQ(shown(700, 400), WHITE);
-    CHECK_EQ(shown(320, A_BTN2_Y), ACCENT);
+    // button A2 at x 300 .. 499 is 100 px further left
+    CHECK_EQ(shown(190, A_BTN2_Y), BLACK);
+    CHECK_EQ(shown(240, A_BTN2_Y), ACCENT);
+    CHECK_EQ(shown(410, A_BTN2_Y), BLACK);
 }
 
-TEST("gui/page_swipe: the swipe back to the main stack moves the page out and uncovers the main page") {
+TEST("gui/page_swipe: the swipe back to the main stack moves the page out and the main page in after it") {
     showPageA();
     enableSwipe();
     app()->showStack(g_sideStack);
@@ -450,13 +457,14 @@ TEST("gui/page_swipe: the swipe back to the main stack moves the page out and un
     harness::advance(400);
     CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), WHITE);
 
-    // up: the rows at the bottom are uncovered first
+    // up: the main page comes in from below, at 130 px
     startDrag(EMPTY_X, 400, 0, -1);
     CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_A);
     dragTo(EMPTY_X, 400, 0, -1, 350);
-    CHECK_EQ(shown(A_DISABLED_X - 60, 129), WHITE);
-    CHECK_EQ(shown(A_DISABLED_X - 60, 130), ACCENT);
-    CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), WHITE);
+    CHECK_EQ(shown(EMPTY_X, 129), WHITE);
+    CHECK_EQ(shown(EMPTY_X, 130), BLACK);
+    CHECK_EQ(shown(A_BTN1_X - 60, 140), BLACK);
+    CHECK_EQ(shown(A_BTN1_X - 60, 130 + A_BTN1_Y), ACCENT);
     CHECK_EQ(shown(EMPTY_X, 479), BLACK);
 
     hold();

@@ -27,7 +27,7 @@ namespace gui {
 // The pages are on page stacks. One stack is shown at a time, its top page is
 // the active page. Most applications need only the main stack; a stack of its
 // own is for pages that are opened and closed together and stay open while
-// another stack is shown, e.g. a menu that slides over the main page.
+// another stack is shown, e.g. a menu that slides in in place of the main page.
 //
 // The toasts are in a stack of their own, above all the pages.
 //
@@ -46,11 +46,12 @@ public:
     virtual void stateManagment();
 
     ////////////////////////////////////////
-    // Pages. The animation tells how the page comes in, it covers the page
-    // before it, which stays at its place until then. When the page is closed
-    // it goes out with the opposite animation, or with the one given here, and
-    // what is below it is uncovered. A page that is animated is live: the
-    // closed one also, it is freed (Page::pageFree) after the animation.
+    // Pages. The animation tells how the page comes in. A slide moves also what
+    // the page covers at its place: that goes out on the other side. When the
+    // page is closed it goes out with the opposite animation, or with the one
+    // given here, and what is below it comes in with it (a slide) or is
+    // uncovered. A page that is animated is live: the closed one also, it is
+    // freed (Page::pageFree) after the animation.
     //
     // Pages changed while another change is still animated: that animation
     // jumps to its end first.
@@ -81,11 +82,11 @@ public:
     PageStack &getShownStack() { return *m_shownStack; }
     bool isMainStackShown() const { return m_shownStack == &m_mainStack; }
 
-    // The stack comes in and covers the stack shown until now, whose pages stay
-    // open, except the ones that don't want to (isPageClosedWhenHidden). An
-    // empty stack starts with its root page (PageStack::setRootPage).
+    // The stack comes in in place of the stack shown until now, whose pages
+    // stay open, except the ones that don't want to (isPageClosedWhenHidden).
+    // An empty stack starts with its root page (PageStack::setRootPage).
     void showStack(PageStack &stack, PageAnimation animation = PAGE_ANIMATION_NONE);
-    // The shown stack goes out and uncovers the main stack. Without an
+    // The shown stack goes out and the main stack comes in. Without an
     // animation given here it goes back the way it came in.
     void showMainStack(PageAnimation animation = PAGE_ANIMATION_OPPOSITE);
     // All pages of a stack that is not shown are closed: it starts with its
@@ -282,7 +283,8 @@ private:
     // The transition: the pages of m_shownStack and of m_otherPages are seen.
     // Either pages of m_shownStack come in, the ones from m_firstMovingPage up,
     // over the pages below them and m_otherPages, or m_otherPages go out over
-    // the pages of m_shownStack.
+    // the pages of m_shownStack. A slide moves also the pages that the moving
+    // pages cover at their place (enumPages).
     PageTransition m_transition;
     // m_closedPages or the stack shown before, nullptr: none
     PageStack *m_otherPages = nullptr;
@@ -331,9 +333,17 @@ private:
     void startTransition(PageAnimation animation, bool incoming, bool held, PageStack &otherPages, int firstMovingPage);
     void endTransition();
 
-    // transition: of the page, nullptr: the page is at its place;
-    // movesWithBackdrop: otherwise the backdrop stays while the page moves
-    void enumPage(PageOnStack &pageOnStack, const PageTransition *transition, bool movesWithBackdrop, bool isLeaving);
+    // how a page is animated by a transition
+    enum PageMotion {
+        // its backdrop stays while it moves (a popup that comes in alone)
+        PAGE_MOTION_ALONE,
+        PAGE_MOTION_WITH_BACKDROP,
+        // what the moving pages cover at their place: one area beside them
+        PAGE_MOTION_BESIDE
+    };
+
+    // transition: of the page, nullptr: the page is at its place
+    void enumPage(PageOnStack &pageOnStack, const PageTransition *transition, PageMotion motion, bool isLeaving);
 
     void onToastShown(const Toast &toast);
 };

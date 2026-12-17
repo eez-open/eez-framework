@@ -74,6 +74,11 @@ public:
     // the rectangle it grows in, around the center.
     LayerTransform getTransform(const Rect &area, const Rect &box) const;
 
+    // A slide: where what it covers at its place is seen. That is one area
+    // beside it and moves with it: it goes out while it comes in, it comes in
+    // while it goes out.
+    LayerTransform getBesideTransform(const Rect &area) const;
+
 private:
     PageAnimation m_animation = PAGE_ANIMATION_NONE;
     bool m_incoming = false;

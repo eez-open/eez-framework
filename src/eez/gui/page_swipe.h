@@ -22,8 +22,9 @@ namespace gui {
 // If there is one, the touch belongs to the swipe from then on: the pressed
 // widget is released without its action and, one frame later (so the widget is
 // not drawn pressed anymore), the stack is shown with a slide in the direction
-// of the finger (AppContext::showStackHeld): it comes in over the shown pages,
-// or, when the main stack is shown again, the shown pages go out and uncover it.
+// of the finger (AppContext::showStackHeld): it comes in and pushes the shown
+// pages out, or, when the main stack is shown again, the shown pages go out and
+// the main stack comes in after them.
 // The slide is held at the position of the finger.
 //
 // When the finger is lifted, the swipe is finished if the finger was flicked in

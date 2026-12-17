@@ -125,6 +125,28 @@ float PageTransition::getPresence() const {
     return m_incoming ? position : 1 - position;
 }
 
+// way: the part of the area from its place, in the direction of the animation
+// (-1: one area before it, 1: one area after it)
+static LayerTransform getSlideTransform(PageAnimation animation, const Rect &area, float way) {
+    // in whole pixels
+    LayerTransform transform;
+    if (animation == PAGE_ANIMATION_SLIDE_DOWN) {
+        transform.y = roundf(way * area.h);
+    } else if (animation == PAGE_ANIMATION_SLIDE_UP) {
+        transform.y = roundf(-way * area.h);
+    } else if (animation == PAGE_ANIMATION_SLIDE_RIGHT) {
+        transform.x = roundf(way * area.w);
+    } else {
+        transform.x = roundf(-way * area.w);
+    }
+    return transform;
+}
+
+// a slide: the way to its place or from it
+static float getSlideWay(bool incoming, float presence) {
+    return incoming ? presence - 1 : 1 - presence;
+}
+
 LayerTransform PageTransition::getTransform(const Rect &area, const Rect &box) const {
     LayerTransform transform;
     if (!isActive()) {
@@ -134,18 +156,7 @@ LayerTransform PageTransition::getTransform(const Rect &area, const Rect &box) c
     float presence = getPresence();
 
     if (isSliding()) {
-        // the part of the way to its place or from it, in whole pixels
-        float way = m_incoming ? presence - 1 : 1 - presence;
-        if (m_animation == PAGE_ANIMATION_SLIDE_DOWN) {
-            transform.y = roundf(way * area.h);
-        } else if (m_animation == PAGE_ANIMATION_SLIDE_UP) {
-            transform.y = roundf(-way * area.h);
-        } else if (m_animation == PAGE_ANIMATION_SLIDE_RIGHT) {
-            transform.x = roundf(way * area.w);
-        } else {
-            transform.x = roundf(-way * area.w);
-        }
-        return transform;
+        return getSlideTransform(m_animation, area, getSlideWay(m_incoming, presence));
     }
 
     transform.opacity = presence;
@@ -155,6 +166,15 @@ LayerTransform PageTransition::getTransform(const Rect &area, const Rect &box) c
         transform.originY = box.y + box.h / 2.0f;
     }
     return transform;
+}
+
+LayerTransform PageTransition::getBesideTransform(const Rect &area) const {
+    if (!isSliding()) {
+        return LayerTransform();
+    }
+    // one area further on the way
+    float way = getSlideWay(m_incoming, getPresence());
+    return getSlideTransform(m_animation, area, m_incoming ? way + 1 : way - 1);
 }
 
 } // namespace gui
