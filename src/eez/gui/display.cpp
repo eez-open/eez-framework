@@ -1324,6 +1324,9 @@ struct TextGlyph {
     int x;
     // to the pen position of the next glyph
     int advance;
+    // the pen position after the glyph in 1/64 px, not rounded (x + advance is
+    // that rounded)
+    int64_t end;
     // the 8-bit coverage image, nullptr if there is none (a space, a missing
     // glyph): width * height bytes, left from the pen position, top above the
     // baseline
@@ -1357,8 +1360,9 @@ struct LetterSpacing {
 // The characters of the text at p in the vector font up to a font tag or the
 // end, shaped. Calls onChar for every character, before the glyph it is in,
 // and onGlyph for every glyph; i and the pen (1/64 px) are moved past the run.
+// The text starts at origin (0 .. 63, 1/64 px) from a whole pixel.
 template <typename OnChar, typename OnGlyph>
-static bool layoutVectorRun(const char *&p, int &i, int textLength, int64_t &pen, LetterSpacing &letterSpacing, gui::font::Font &font, bool ligatures, OnChar &onChar, OnGlyph &onGlyph) {
+static bool layoutVectorRun(const char *&p, int &i, int textLength, int64_t &pen, int origin, LetterSpacing &letterSpacing, gui::font::Font &font, bool ligatures, OnChar &onChar, OnGlyph &onGlyph) {
     const char *runStart = p;
     int runFirstChar = i;
 
@@ -1424,14 +1428,22 @@ static bool layoutVectorRun(const char *&p, int &i, int textLength, int64_t &pen
         glyph.charIndex = runFirstChar + (charInRun < numChars ? charInRun : numChars - 1);
         glyph.x = glyphX;
         glyph.advance = (int)((penNext + 32) >> 6) - glyphX;
+        glyph.end = penNext;
         glyph.font = font;
 
-        auto image = vector_font::getGlyphImage(font.getVectorFontData(), shapedGlyph.glyphIndex);
+        // The image is at the position of the glyph to a subpixel step, with
+        // the origin, the glyph (measuring, the cursor) at the rounded pen
+        // position: left is from that.
+        int64_t steps = ((origin + pen + shapedGlyph.xOffset) * vector_font::SUBPIXEL_STEPS + 32) >> 6;
+        int imageX = (int)(steps >> vector_font::SUBPIXEL_BITS);
+        int subpixel = (int)(steps & (vector_font::SUBPIXEL_STEPS - 1));
+
+        auto image = vector_font::getGlyphImage(font.getVectorFontData(), shapedGlyph.glyphIndex, subpixel);
         if (image) {
             glyph.pixels = image->pixels;
             glyph.width = image->width;
             glyph.height = image->height;
-            glyph.left = image->left + (int)((shapedGlyph.xOffset + 32) >> 6);
+            glyph.left = imageX - glyphX + image->left;
             glyph.top = image->top + (int)((shapedGlyph.yOffset + 32) >> 6);
         } else {
             glyph.pixels = nullptr;
@@ -1471,11 +1483,15 @@ static bool layoutVectorRun(const char *&p, int &i, int textLength, int64_t &pen
 // glyph of a bitmap font, with advance 0). A callback that returns true stops
 // the layout. Without ligatures every glyph of a vector font is one character
 // (editable text). The letter spacing of the default font is between all the
-// characters. Any thread can call it.
+// characters. The glyph images of a vector font are for a text that starts at
+// origin (0 .. 63, 1/64 px) from a whole pixel, the positions are from the
+// start. Any thread can call it.
 template <typename OnChar, typename OnGlyph>
-static void layoutText(const char *text, int textLength, gui::font::Font &defaultFont, int startFontIndex, bool ligatures, OnChar onChar, OnGlyph onGlyph) {
+static void layoutText(const char *text, int textLength, gui::font::Font &defaultFont, int startFontIndex, int origin, bool ligatures, OnChar onChar, OnGlyph onGlyph) {
 #if EEZ_OPTION_GUI_VECTOR_FONTS
     vector_font::Lock lock;
+#else
+    (void)origin;
 #endif
 
     gui::font::Font font = startFontIndex ? getFontByIndex(startFontIndex, defaultFont) : defaultFont;
@@ -1506,6 +1522,7 @@ static void layoutText(const char *text, int textLength, gui::font::Font &defaul
             glyph.charIndex = i;
             glyph.x = x;
             glyph.advance = getDigitGroupGapWidth(font);
+            glyph.end = (int64_t)(x + glyph.advance) * 64;
             glyph.pixels = nullptr;
             glyph.width = 0;
             glyph.height = 0;
@@ -1524,7 +1541,7 @@ static void layoutText(const char *text, int textLength, gui::font::Font &defaul
 
 #if EEZ_OPTION_GUI_VECTOR_FONTS
         if (font.isVector() && !isFontTag(encoding)) {
-            if (layoutVectorRun(text, i, textLength, pen, letterSpacing, font, ligatures, onChar, onGlyph)) {
+            if (layoutVectorRun(text, i, textLength, pen, origin, letterSpacing, font, ligatures, onChar, onGlyph)) {
                 return;
             }
             continue;
@@ -1572,12 +1589,13 @@ static void layoutText(const char *text, int textLength, gui::font::Font &defaul
             glyph.left = 0;
             glyph.top = 0;
         }
+        glyph.end = pen + (int64_t)glyph.advance * 64;
 
         if (onGlyph(glyph)) {
             return;
         }
 
-        pen += (int64_t)glyph.advance * 64;
+        pen = glyph.end;
         ++i;
     }
 
@@ -1653,7 +1671,7 @@ int8_t measureGlyph(int32_t encoding, gui::font::Font &font) {
 int measureStr(const char *text, int textLength, gui::font::Font &font, int max_width, int startFontIndex) {
     int width = 0;
 
-    layoutText(text, textLength, font, startFontIndex, true,
+    layoutText(text, textLength, font, startFontIndex, 0, true,
         [](int, int) { return false; },
         [&](const TextGlyph &glyph) {
             if (max_width > 0 && glyph.x + glyph.advance > max_width) {
@@ -1668,10 +1686,24 @@ int measureStr(const char *text, int textLength, gui::font::Font &font, int max_
     return width;
 }
 
+int measureStrExact(const char *text, int textLength, gui::font::Font &font, int startFontIndex) {
+    int64_t width = 0;
+
+    layoutText(text, textLength, font, startFontIndex, 0, true,
+        [](int, int) { return false; },
+        [&](const TextGlyph &glyph) {
+            width = glyph.end;
+            return false;
+        }
+    );
+
+    return (int)width;
+}
+
 int measureStrInkAbove(const char *text, int textLength, gui::font::Font &font) {
     int inkAbove = 0;
 
-    layoutText(text, textLength, font, 0, true,
+    layoutText(text, textLength, font, 0, 0, true,
         [](int, int) { return false; },
         [&](const TextGlyph &glyph) {
             if (glyph.pixels && glyph.top > inkAbove) {
@@ -1718,12 +1750,24 @@ static int getTagFontTop(const gui::font::Font &font, int digitsInkAbove, const 
 }
 
 void drawStr(const char *text, int textLength, int x, int y, int clip_x1, int clip_y1, int clip_x2, int clip_y2, gui::font::Font &font, int cursorPosition, int startFontIndex) {
+    drawStrExact(text, textLength, x * 64, y, clip_x1, clip_y1, clip_x2, clip_y2, font, cursorPosition, startFontIndex);
+}
+
+void drawStrExact(const char *text, int textLength, int x64, int y, int clip_x1, int clip_y1, int clip_x2, int clip_y2, gui::font::Font &font, int cursorPosition, int startFontIndex) {
     drawStrInit();
 
-    // measured before the layout, which holds the vector font lock
+    // the whole pixel at or before x64 and the fraction from it: the glyphs of
+    // a vector font are drawn at the fraction, the glyphs of a bitmap font and
+    // the cursor at the nearest whole pixel
+    int x = x64 >= 0 ? x64 / 64 : -((63 - x64) / 64);
+    int origin = x64 - x * 64;
+    int xRounded = origin >= 32 ? x + 1 : x;
+
+    // measured before the layout: a text shaped in the middle of it could drop
+    // the shaped glyphs of the run being laid out from the cache
     int digitsInkAbove = (startFontIndex != 0 || hasFontTag(text, textLength)) ? measureStrInkAbove("0123456789", -1, font) : 0;
 
-    int xCursor = x;
+    int xCursor = xRounded;
 
     // glyphs are clipped to the given clip rectangle and to the current clip rectangle
     int glyph_clip_x1 = clip_x1;
@@ -1735,10 +1779,10 @@ void drawStr(const char *text, int textLength, int x, int y, int clip_x1, int cl
     }
 
     // editable text (with a cursor) has no ligatures
-    layoutText(text, textLength, font, startFontIndex, cursorPosition == -1,
+    layoutText(text, textLength, font, startFontIndex, origin, cursorPosition == -1,
         [&](int charIndex, int charX) {
             if (charIndex == cursorPosition) {
-                xCursor = x + charX;
+                xCursor = xRounded + charX;
             }
             return false;
         },
@@ -1747,7 +1791,7 @@ void drawStr(const char *text, int textLength, int x, int y, int clip_x1, int cl
                 return false;
             }
 
-            int x_glyph = x + glyph.x + glyph.left;
+            int x_glyph = (glyph.font.isVector() ? x : xRounded) + glyph.x + glyph.left;
             int y_glyph = y + glyph.font.getAscent() - glyph.top;
             if (glyph.font.fontData != font.fontData) {
                 y_glyph += getTagFontTop(font, digitsInkAbove, glyph.font);
@@ -1805,7 +1849,7 @@ void drawStr(const char *text, int textLength, int x, int y, int clip_x1, int cl
 int getCharIndexAtPosition(int xPos, const char *text, int textLength, int x, int y, int clip_x1, int clip_y1, int clip_x2,int clip_y2, gui::font::Font &font) {
     int result = 0;
 
-    layoutText(text, textLength, font, 0, false,
+    layoutText(text, textLength, font, 0, 0, false,
         [&](int charIndex, int) {
             // the number of characters at the end
             result = charIndex;
@@ -1826,7 +1870,7 @@ int getCharIndexAtPosition(int xPos, const char *text, int textLength, int x, in
 int getCursorXPosition(int cursorPosition, const char *text, int textLength, int x, int y, int clip_x1, int clip_y1, int clip_x2,int clip_y2, gui::font::Font &font) {
     int result = x;
 
-    layoutText(text, textLength, font, 0, false,
+    layoutText(text, textLength, font, 0, 0, false,
         [&](int charIndex, int charX) {
             result = x + charX;
             return charIndex == cursorPosition;

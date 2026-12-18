@@ -64,8 +64,16 @@ struct Lock {
 // (no font file, a file that isn't a font).
 const ShapedGlyph *shape(const VectorFontData *font, const char *text, int textLength, bool ligatures, uint32_t &numGlyphs);
 
-// nullptr if the glyph has no image (a space) or the font can't be used
-const GlyphImage *getGlyphImage(const VectorFontData *font, uint32_t glyphIndex);
+// A glyph is drawn at its position to a 1/SUBPIXEL_STEPS px (as the browsers
+// do), so the spaces between the glyphs are the ones of the font wherever the
+// text starts: every glyph has an image for each of the steps.
+static const int SUBPIXEL_BITS = 2;
+static const int SUBPIXEL_STEPS = 1 << SUBPIXEL_BITS;
+
+// The image of the glyph moved right by subpixel / SUBPIXEL_STEPS px (subpixel
+// 0 .. SUBPIXEL_STEPS - 1). nullptr if the glyph has no image (a space) or the
+// font can't be used.
+const GlyphImage *getGlyphImage(const VectorFontData *font, uint32_t glyphIndex, int subpixel);
 
 // Frees everything that is cached (call it when the assets are replaced).
 void reset();

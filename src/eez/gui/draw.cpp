@@ -140,6 +140,19 @@ static int getContentX(const Style *style, int x1, int x2, int width) {
     return x < x1 ? x1 : x;
 }
 
+// Text of the exact width width64 (1/64 px, measureStrExact) placed by its
+// width rounded to whole pixels (width) is moved by this (1/64 px): aligned at
+// the right it ends exactly at the right, centered it is moved by a half of
+// the rounding. A right aligned value doesn't move with the fractions of the
+// widths of the texts it shows.
+static int getAlignFraction(const Style *style, int width, int width64) {
+    if (styleIsHorzAlignLeft(style)) {
+        return 0;
+    }
+    int rounding = width * 64 - width64;
+    return styleIsHorzAlignRight(style) ? rounding : rounding / 2;
+}
+
 // the y of the content of the given height in the box y1 .. y2, as getContentX
 static int getContentY(const Style *style, int y1, int y2, int height) {
     if (styleIsVertAlignTop(style)) {
@@ -617,13 +630,14 @@ void drawText(
     bool ellipsis = (style->flags & STYLE_FLAGS_ELLIPSIS) && cursorPosition == -1 && xScroll == 0;
 
     // text width is not needed for the left aligned text
-    int width = 0;
+    int width64 = 0;
     if (useSmallerFontIfDoesNotFit || ellipsis || !styleIsHorzAlignLeft(style)) {
-        width = display::measureStr(text, textLength, font, 0);
-        while (useSmallerFontIfDoesNotFit && width > x2 - x1 + 1 && g_hooks.styleGetSmallerFont(font)) {
-            width = display::measureStr(text, textLength, font, 0);
+        width64 = display::measureStrExact(text, textLength, font);
+        while (useSmallerFontIfDoesNotFit && ((width64 + 32) >> 6) > x2 - x1 + 1 && g_hooks.styleGetSmallerFont(font)) {
+            width64 = display::measureStrExact(text, textLength, font);
         }
     }
+    int width = (width64 + 32) >> 6;
     int height = font.getHeight();
 
     TextEllipsis textEllipsis;
@@ -646,7 +660,7 @@ void drawText(
         display::drawStr(text, textEllipsis.numChars, x_offset, y_offset, x1, y1, x2, y2, font, -1);
         display::drawStr(textEllipsis.ellipsis, -1, x_offset + textEllipsis.ellipsisX, y_offset, x1, y1, x2, y2, font, -1);
     } else {
-        display::drawStr(text, textLength, x_offset - xScroll, y_offset, x1, y1, x2, y2, font, cursorPosition);
+        display::drawStrExact(text, textLength, (x_offset - xScroll) * 64 + getAlignFraction(style, width, width64), y_offset, x1, y1, x2, y2, font, cursorPosition);
     }
 }
 
@@ -687,7 +701,8 @@ void drawIntegerUnitAndFraction(
 
     font::Font smallFont = unitAndFractionFont ? unitAndFractionFont : integerFont;
 
-    int integerWidth = display::measureStr(integer, integerLength, integerFont, 0);
+    int integerWidth64 = display::measureStrExact(integer, integerLength, integerFont);
+    int integerWidth = (integerWidth64 + 32) >> 6;
     int unitWidth = display::measureStr(unit, unitLength, smallFont, 0);
     int fractionWidth = display::measureStr(fraction, fractionLength, smallFont, 0);
     // unit is aligned with the first digit of the fraction, not with the decimal point
@@ -716,10 +731,20 @@ void drawIntegerUnitAndFraction(
     // fraction on the baseline of the integer part
     int y_fraction = y_integer + integerFont.getAscent() - smallFont.getAscent();
 
+    // the integer part ends exactly where the column starts, the left aligned
+    // one starts exactly at its x and the column is moved with it
+    int x_integer64 = x_integer * 64;
+    int x_column64 = x_column * 64;
+    if (styleIsHorzAlignLeft(style)) {
+        x_column64 = x_integer64 + integerWidth64;
+    } else {
+        x_integer64 = x_column64 - integerWidth64;
+    }
+
     display::setColor(color);
-    display::drawStr(integer, integerLength, x_integer, y_integer, x1, y1, x2, y2, integerFont, -1);
-    display::drawStr(unit, unitLength, x_column + unitOffset, y_unit, x1, y1, x2, y2, smallFont, -1);
-    display::drawStr(fraction, fractionLength, x_column, y_fraction, x1, y1, x2, y2, smallFont, -1);
+    display::drawStrExact(integer, integerLength, x_integer64, y_integer, x1, y1, x2, y2, integerFont, -1);
+    display::drawStrExact(unit, unitLength, x_column64 + unitOffset * 64, y_unit, x1, y1, x2, y2, smallFont, -1);
+    display::drawStrExact(fraction, fractionLength, x_column64, y_fraction, x1, y1, x2, y2, smallFont, -1);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -779,6 +804,9 @@ struct ValuePartsGeometry {
     int trailingIconBlockWidth = 0;
     // of the higher icon
     int iconsHeight = 0;
+    // the exact widths of the value and the unit (1/64 px, measureStrExact)
+    int valueWidth64 = 0;
+    int unitWidth64 = 0;
 };
 
 static bool hasUnit(const ValueParts &parts) {
@@ -859,7 +887,8 @@ static bool getValuePartsGeometry(const ValueParts &parts, const Style *style, V
 
     // the value and the unit on one baseline
     if (parts.value) {
-        g.valueWidth = display::measureStr(parts.value, parts.valueLength, g.valueFont, 0);
+        g.valueWidth64 = display::measureStrExact(parts.value, parts.valueLength, g.valueFont);
+        g.valueWidth = (g.valueWidth64 + 32) >> 6;
     }
     g.lineAscent = g.valueFont.getAscent();
     int lineDescent = g.valueFont.getHeight() - g.valueFont.getAscent();
@@ -869,7 +898,8 @@ static bool getValuePartsGeometry(const ValueParts &parts, const Style *style, V
             g.unitFont = g.valueFont;
         }
         g.unitGap = parts.unitStyle ? parts.unitStyle->paddingLeft : display::measureStr(" ", 1, g.valueFont, 0);
-        g.unitWidth = display::measureStr(parts.unit, parts.unitLength, g.unitFont, 0);
+        g.unitWidth64 = display::measureStrExact(parts.unit, parts.unitLength, g.unitFont);
+        g.unitWidth = (g.unitWidth64 + 32) >> 6;
         g.lineAscent = MAX(g.lineAscent, g.unitFont.getAscent());
         lineDescent = MAX(lineDescent, g.unitFont.getHeight() - g.unitFont.getAscent());
     }
@@ -988,6 +1018,7 @@ void drawValueParts(
 
     font::Font valueFont = g.valueFont;
     int valueWidth = g.valueWidth;
+    int valueWidth64 = g.valueWidth64;
     // a unit in the right padding needs room only for what doesn't fit in the
     // padding (as in getValuePartsGeometry)
     int unitRoom = g.unitGap + g.unitWidth;
@@ -996,7 +1027,8 @@ void drawValueParts(
     }
     if (useSmallerFontIfDoesNotFit && parts.value) {
         while (valueWidth + unitRoom > valueX2 - valueX1 + 1 && g_hooks.styleGetSmallerFont(valueFont)) {
-            valueWidth = display::measureStr(parts.value, parts.valueLength, valueFont, 0);
+            valueWidth64 = display::measureStrExact(parts.value, parts.valueLength, valueFont);
+            valueWidth = (valueWidth64 + 32) >> 6;
         }
     }
 
@@ -1012,6 +1044,8 @@ void drawValueParts(
         if ((style->flags & STYLE_FLAGS_ELLIPSIS) && parts.value && room > 0 && valueWidth > room) {
             valueEllipsis.cut(parts.value, parts.valueLength, valueFont, room);
             valueWidth = valueEllipsis.width;
+            // drawn at whole pixels
+            valueWidth64 = valueWidth * 64;
         }
         if ((parts.label && parts.labelLeft) || g.iconBlockWidth) {
             valueClipX1 = valueX1;
@@ -1034,6 +1068,20 @@ void drawValueParts(
         valueX = alignContentX(style, valueX1, valueX2, lineWidth);
     }
 
+    // the value and the unit at fractions of a pixel (1/64 px, see
+    // getAlignFraction): a value with the unit in the right padding ends
+    // exactly at the right and the unit is at a whole pixel after it, the line
+    // of the value and the unit is aligned as a text
+    int valueX64;
+    int unitX64;
+    if (isUnitInRightPadding(parts, style)) {
+        valueX64 = (valueX + valueWidth) * 64 - valueWidth64;
+        unitX64 = (valueX + valueWidth + g.unitGap) * 64;
+    } else {
+        valueX64 = valueX * 64 + getAlignFraction(style, lineWidth, valueWidth64 + g.unitGap * 64 + g.unitWidth64);
+        unitX64 = valueX64 + valueWidth64 + g.unitGap * 64;
+    }
+
     // (the label and the icons above are not drawn with it)
     BlinkOpacity blinkOpacityScope(parts.blinkOpacity);
 
@@ -1044,7 +1092,7 @@ void drawValueParts(
             display::drawStr(parts.value, valueEllipsis.numChars, valueX, valueY, valueClipX1, y1, valueClipX2, y2, valueFont, -1);
             display::drawStr(valueEllipsis.ellipsis, -1, valueX + valueEllipsis.ellipsisX, valueY, valueClipX1, y1, valueClipX2, y2, valueFont, -1);
         } else {
-            display::drawStr(parts.value, parts.valueLength, valueX, valueY, valueClipX1, y1, valueClipX2, y2, valueFont, -1);
+            display::drawStrExact(parts.value, parts.valueLength, valueX64, valueY, valueClipX1, y1, valueClipX2, y2, valueFont, -1);
         }
     }
 
@@ -1052,7 +1100,7 @@ void drawValueParts(
         uint16_t unitColor = parts.unitStyle && !active ? parts.unitStyle->color : color;
         if (unitColor != TRANSPARENT_COLOR_INDEX) {
             display::setColor(unitColor);
-            display::drawStr(parts.unit, parts.unitLength, valueX + valueWidth + g.unitGap, baseline - g.unitFont.getAscent(), x1, y1, x2, y2, g.unitFont, -1);
+            display::drawStrExact(parts.unit, parts.unitLength, unitX64, baseline - g.unitFont.getAscent(), x1, y1, x2, y2, g.unitFont, -1);
         }
     }
 }

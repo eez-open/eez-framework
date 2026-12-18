@@ -147,6 +147,31 @@ render::Image32 drawTextImage(const char *text, int styleId, int w, int h) {
     return render::captureBuffer((const uint32_t *)display::g_renderBuffer, 0, 0, w + 20, h + 20);
 }
 
+// the pixels of the columns x1 .. x2 where a and b differ
+int countDiffColumns(const render::Image32 &a, const render::Image32 &b, int x1, int x2) {
+    int count = 0;
+    for (int y = 0; y < a.h; y++) {
+        for (int x = x1; x <= x2; x++) {
+            if (a.at(x, y) != b.at(x, y)) {
+                count++;
+            }
+        }
+    }
+    return count;
+}
+
+// the luminance above the background of the columns x1 .. x2 (the ink of
+// light text on BG)
+long luminanceColumns(const render::Image32 &image, int x1, int x2) {
+    long sum = 0;
+    for (int y = 0; y < image.h; y++) {
+        for (int x = x1; x <= x2; x++) {
+            sum += luminance(image.at(x, y)) - luminance(BG);
+        }
+    }
+    return sum;
+}
+
 // The longest start of the text (whole characters) that fits into maxWidth
 // with the ellipsis after it, with the ellipsis (see TextEllipsis in draw.cpp).
 std::string cutWithEllipsis(const char *text, font::Font font, int maxWidth, const char *ellipsis) {
@@ -552,12 +577,20 @@ TEST("render/styles: text that doesn't fit ends with an ellipsis") {
     auto reference = drawTextImage(expected.c_str(), STYLE_ID_STYLES_ELLIPSIS, 160, 40);
     CHECK_EQ(render::countDiff(actual, reference), 0);
 
-    // the vector font has it
+    // the vector font has it; drawn after the cut text at the whole pixel of
+    // its width, while in the reference it goes on at the subpixel position of
+    // the text: the same text, the ellipsis within a pixel
     font::Font vector = styleGetFont(style(STYLE_ID_STYLES_ELLIPSIS_V));
     expected = cutWithEllipsis(text, vector, 160 - 8, "\xE2\x80\xA6");
     actual = drawTextImage(text, STYLE_ID_STYLES_ELLIPSIS_V, 160, 40);
     reference = drawTextImage(expected.c_str(), STYLE_ID_STYLES_ELLIPSIS_V, 160, 40);
-    CHECK_EQ(render::countDiff(actual, reference), 0);
+    std::string prefix = expected.substr(0, expected.size() - 3);
+    int ellipsisX = 10 + 4 + display::measureStr(prefix.c_str(), -1, vector, 0);
+    CHECK_EQ(countDiffColumns(actual, reference, 0, ellipsisX - 2), 0);
+    long ellipsisInk = luminanceColumns(actual, ellipsisX - 1, actual.w - 1);
+    long referenceInk = luminanceColumns(reference, ellipsisX - 1, reference.w - 1);
+    CHECK(ellipsisInk > 0);
+    CHECK(labs(ellipsisInk - referenceInk) * 20 < referenceInk);
 
     // text that fits is not changed
     actual = drawTextImage("Fits", STYLE_ID_STYLES_ELLIPSIS, 160, 40);

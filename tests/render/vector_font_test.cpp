@@ -17,6 +17,7 @@
 #include <eez/gui/gui.h>
 #include <eez/gui/display.h>
 #include <eez/gui/font.h>
+#include <eez/gui/vector_font.h>
 
 #include "document.h"
 #include "harness.h"
@@ -179,6 +180,172 @@ TEST("render/vector: editable text has no ligatures, the cursor can be between f
 
 ////////////////////////////////////////////////////////////////////////////////
 // drawing
+
+////////////////////////////////////////////////////////////////////////////////
+// subpixel positions
+
+namespace {
+
+// the glyph index of the first character of the text
+uint32_t glyphIndexOf(font::Font &font, const char *text) {
+    vector_font::Lock lock;
+    uint32_t numGlyphs;
+    auto glyphs = vector_font::shape(font.getVectorFontData(), text, (int)strlen(text), true, numGlyphs);
+    return glyphs && numGlyphs > 0 ? glyphs[0].glyphIndex : 0;
+}
+
+// the advance of the first glyph of the text, in 1/64 px
+int advanceOf(font::Font &font, const char *text) {
+    vector_font::Lock lock;
+    uint32_t numGlyphs;
+    auto glyphs = vector_font::shape(font.getVectorFontData(), text, (int)strlen(text), true, numGlyphs);
+    return glyphs && numGlyphs > 0 ? glyphs[0].advance : 0;
+}
+
+} // namespace
+
+TEST("render/vector: the image of a glyph moves right by a step for each subpixel") {
+    auto font = vroboto();
+    uint32_t index = glyphIndexOf(font, "l");
+    double centers[vector_font::SUBPIXEL_STEPS];
+    for (int subpixel = 0; subpixel < vector_font::SUBPIXEL_STEPS; subpixel++) {
+        vector_font::Lock lock;
+        auto image = vector_font::getGlyphImage(font.getVectorFontData(), index, subpixel);
+        REQUIRE(image != nullptr);
+        // the center of the ink, from the pen position
+        double sum = 0;
+        double weighted = 0;
+        for (int y = 0; y < image->height; y++) {
+            for (int x = 0; x < image->width; x++) {
+                int coverage = image->pixels[y * image->width + x];
+                sum += coverage;
+                weighted += coverage * (image->left + x + 0.5);
+            }
+        }
+        REQUIRE(sum > 0);
+        centers[subpixel] = weighted / sum;
+    }
+    // (the 8-bit coverage of the antialiased edges moves the center by a few
+    // hundredths of a pixel more or less than the step)
+    for (int subpixel = 1; subpixel < vector_font::SUBPIXEL_STEPS; subpixel++) {
+        double moved = centers[subpixel] - centers[0];
+        double expected = (double)subpixel / vector_font::SUBPIXEL_STEPS;
+        CHECK(moved > expected - 0.1 && moved < expected + 0.1);
+        CHECK(centers[subpixel] > centers[subpixel - 1]);
+    }
+}
+
+TEST("render/vector: a glyph at a fractional pen position is drawn from the image of the nearest step") {
+    auto font = vroboto();
+    // spaces before the glyph put it at a pen position between two pixels
+    int space = advanceOf(font, " ");
+    REQUIRE(space > 0);
+    int numSpaces = 1;
+    while (numSpaces < 8 && ((numSpaces * space * vector_font::SUBPIXEL_STEPS + 32) >> 6) % vector_font::SUBPIXEL_STEPS == 0) {
+        numSpaces++;
+    }
+    int steps = (numSpaces * space * vector_font::SUBPIXEL_STEPS + 32) >> 6;
+    int subpixel = steps % vector_font::SUBPIXEL_STEPS;
+    REQUIRE(subpixel != 0);
+
+    std::string text(numSpaces, ' ');
+    text += "l";
+
+    render::resetDrawState();
+    render::clearRect(0, 0, 399, 59, rgb(0, 0, 0));
+    display::setColorByValue(rgb(255, 255, 255));
+    display::drawStr(text.c_str(), -1, 100, 10, 0, 0, 399, 59, font, -1);
+
+    vector_font::Lock lock;
+    auto image = vector_font::getGlyphImage(font.getVectorFontData(), glyphIndexOf(font, "l"), subpixel);
+    REQUIRE(image != nullptr);
+    int x0 = 100 + steps / vector_font::SUBPIXEL_STEPS + image->left;
+    int y0 = 10 + font.getAscent() - image->top;
+    int differ = 0;
+    for (int y = 0; y < image->height; y++) {
+        for (int x = 0; x < image->width; x++) {
+            int coverage = image->pixels[y * image->width + x];
+            int drawn = (int)(px(x0 + x, y0 + y) & 0xFF);
+            if (abs(drawn - coverage) > 2) {
+                differ++;
+            }
+        }
+    }
+    CHECK_EQ(differ, 0);
+    // nothing else drawn
+    int ink = 0;
+    for (int y = 0; y < 60; y++) {
+        for (int x = 0; x < 400; x++) {
+            bool inImage = x >= x0 && x < x0 + image->width && y >= y0 && y < y0 + image->height;
+            if (!inImage && px(x, y) != rgb(0, 0, 0)) {
+                ink++;
+            }
+        }
+    }
+    CHECK_EQ(ink, 0);
+}
+
+TEST("render/vector: measureStrExact is the width measureStr rounds") {
+    auto font = vroboto();
+    const char *texts[] = { "", "l", " ", "   ", "17.940 V", "2.060 V", "Wave AV" };
+    bool fraction = false;
+    for (auto text : texts) {
+        int width64 = display::measureStrExact(text, -1, font);
+        CHECK_EQ((width64 + 32) >> 6, measure(font, text));
+        if (width64 % 64 != 0) {
+            fraction = true;
+        }
+    }
+    CHECK(fraction);
+}
+
+namespace {
+
+// the pixels of the rectangle, x1 .. x2 and y1 .. y2
+std::string capture(int x1, int y1, int x2, int y2) {
+    std::string pixels;
+    for (int y = y1; y <= y2; y++) {
+        for (int x = x1; x <= x2; x++) {
+            pixels += (char)(px(x, y) & 0xFF);
+        }
+    }
+    return pixels;
+}
+
+} // namespace
+
+TEST("render/vector: drawStrExact draws a glyph where the pen of drawStr gets to it") {
+    auto font = vroboto();
+    int space = advanceOf(font, " ");
+
+    render::resetDrawState();
+    render::clearRect(0, 0, 399, 59, rgb(0, 0, 0));
+    display::setColorByValue(rgb(255, 255, 255));
+    display::drawStr(" l", -1, 100, 10, 0, 0, 399, 59, font, -1);
+    std::string pen = capture(90, 0, 140, 59);
+
+    render::clearRect(0, 0, 399, 59, rgb(0, 0, 0));
+    display::drawStrExact("l", -1, 100 * 64 + space, 10, 0, 0, 399, 59, font, -1);
+    CHECK(pen == capture(90, 0, 140, 59));
+}
+
+TEST("render/vector: a text that ends at an exact x ends there whatever its width") {
+    // the right alignment: the unit at the end of two values of widths with
+    // different fractions of a pixel is drawn the same
+    auto font = vroboto();
+    const char *texts[] = { "17.940 V", "2.060 V" };
+    REQUIRE(display::measureStrExact(texts[0], -1, font) % 64 != display::measureStrExact(texts[1], -1, font) % 64);
+    std::string units[2];
+    for (int i = 0; i < 2; i++) {
+        render::resetDrawState();
+        render::clearRect(0, 0, 399, 59, rgb(0, 0, 0));
+        display::setColorByValue(rgb(255, 255, 255));
+        display::drawStrExact(texts[i], -1, 300 * 64 - display::measureStrExact(texts[i], -1, font), 10, 0, 0, 399, 59, font, -1);
+        // the V and a pixel past it, the space before it is wider than a pixel
+        units[i] = capture(300 - measure(font, "V"), 0, 301, 59);
+    }
+    CHECK(units[0] == units[1]);
+}
 
 TEST("render/vector: golden vector fonts") {
     render::setText(0, "Dynamic 0.123 A");

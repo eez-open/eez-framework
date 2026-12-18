@@ -273,10 +273,18 @@ void drawPolyline(const float *points, int numPoints, float lineWidth);
 // The text with the top of the line of the font at y. The glyphs of a font
 // chosen by a font tag are centered vertically on the digits of the font.
 void drawStr(const char *text, int textLength, int x, int y, int clip_x1, int clip_y1, int clip_x2, int clip_y2, gui::font::Font &font, int cursorPosition, int startFontIndex = 0);
+// drawStr at x64 in 1/64 px: the glyphs of a vector font are drawn at the
+// fraction of a pixel, the glyphs of a bitmap font and the cursor at the
+// nearest whole pixel. For a text aligned by its exact width (measureStrExact).
+void drawStrExact(const char *text, int textLength, int x64, int y, int clip_x1, int clip_y1, int clip_x2, int clip_y2, gui::font::Font &font, int cursorPosition, int startFontIndex = 0);
 int getCharIndexAtPosition(int xPos, const char *text, int textLength, int x, int y, int clip_x1, int clip_y1, int clip_x2,int clip_y2, gui::font::Font &font);
 int getCursorXPosition(int cursorPosition, const char *text, int textLength, int x, int y, int clip_x1, int clip_y1, int clip_x2,int clip_y2, gui::font::Font &font);
 int8_t measureGlyph(int32_t encoding, gui::font::Font &font);
 int measureStr(const char *text, int textLength, gui::font::Font &font, int max_width = 0, int startFontIndex = 0);
+// the width of the text in 1/64 px, to the pen position after the last glyph
+// (measureStr is it rounded to a whole pixel): the glyphs of a vector font are
+// at fractions of a pixel
+int measureStrExact(const char *text, int textLength, gui::font::Font &font, int startFontIndex = 0);
 // the height of the glyphs of the text above the baseline (of the highest one),
 // 0 if no glyph has pixels
 int measureStrInkAbove(const char *text, int textLength, gui::font::Font &font);

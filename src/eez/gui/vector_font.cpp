@@ -99,6 +99,7 @@ struct Font {
     std::vector<hb_feature_t> features;
     // with ligatures off
     std::vector<hb_feature_t> featuresNoLigatures;
+    // by glyphIndex * SUBPIXEL_STEPS + subpixel
     std::unordered_map<uint32_t, Glyph> glyphs;
 
     ~Font() {
@@ -117,8 +118,9 @@ struct Font {
     }
 };
 
-// the most glyph images of a font, then they are dropped
-static const size_t MAX_GLYPHS = 1024;
+// the most glyph images of a font (up to SUBPIXEL_STEPS of a glyph), then they
+// are dropped
+static const size_t MAX_GLYPHS = 1024 * SUBPIXEL_STEPS;
 
 // shaped texts
 struct ShapeKey {
@@ -298,13 +300,18 @@ const ShapedGlyph *shape(const VectorFontData *fontData, const char *text, int t
     return result.data();
 }
 
-const GlyphImage *getGlyphImage(const VectorFontData *fontData, uint32_t glyphIndex) {
+const GlyphImage *getGlyphImage(const VectorFontData *fontData, uint32_t glyphIndex, int subpixel) {
     auto font = getFont(fontData);
     if (!font) {
         return nullptr;
     }
 
-    auto it = font->glyphs.find(glyphIndex);
+    if (subpixel < 0 || subpixel >= SUBPIXEL_STEPS) {
+        subpixel = 0;
+    }
+    uint32_t key = glyphIndex * SUBPIXEL_STEPS + (uint32_t)subpixel;
+
+    auto it = font->glyphs.find(key);
     if (it != font->glyphs.end()) {
         return it->second.image.width > 0 ? &it->second.image : nullptr;
     }
@@ -313,12 +320,20 @@ const GlyphImage *getGlyphImage(const VectorFontData *fontData, uint32_t glyphIn
         font->glyphs.clear();
     }
 
-    auto &glyph = font->glyphs[glyphIndex];
+    auto &glyph = font->glyphs[key];
     glyph.image.width = 0;
     glyph.image.height = 0;
     glyph.image.left = 0;
     glyph.image.top = 0;
     glyph.image.pixels = nullptr;
+
+    // the outline moved right by the subpixel step (in 1/64 px) before it is
+    // rendered: left is still from the pen position, the step is in left and in
+    // the pixels
+    FT_Vector delta;
+    delta.x = subpixel * 64 / SUBPIXEL_STEPS;
+    delta.y = 0;
+    FT_Set_Transform(font->ftFace, nullptr, &delta);
 
     // not hinted: the same shapes at every size and on every target
     if (FT_Load_Glyph(font->ftFace, glyphIndex, FT_LOAD_NO_HINTING | FT_LOAD_RENDER) != 0) {
