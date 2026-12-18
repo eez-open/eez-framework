@@ -1684,8 +1684,44 @@ int measureStrInkAbove(const char *text, int textLength, gui::font::Font &font) 
     return inkAbove;
 }
 
+// true if a font tag of the text (textLength characters, -1: up to the NUL)
+// chooses a font
+static bool hasFontTag(const char *text, int textLength) {
+    for (int i = 0; textLength == -1 || i < textLength; ++i) {
+        utf8_int32_t encoding;
+        text = decodeUtf8(text, encoding);
+        if (!encoding) {
+            break;
+        }
+        if (encoding == FONT_START_CHAR || encoding == FONT_START_EXTERNAL_CHAR) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The top of a font chosen by a font tag (the font tags choose icon fonts),
+// from the top of the line of the text's font: centered on the digits of the
+// text's font, from their top to the baseline, so an icon is in the middle of
+// the numbers and capitals next to it whatever the metrics of the two fonts
+// are. Centered on the line if the text's font has no digits (digitsInkAbove 0).
+static int getTagFontTop(const gui::font::Font &font, int digitsInkAbove, const gui::font::Font &tagFont) {
+    int top = 0;
+    int bottom = font.getHeight();
+    if (digitsInkAbove > 0) {
+        top = font.getAscent() - digitsInkAbove;
+        bottom = font.getAscent();
+    }
+    // rounded down, also when the font of the tag is higher
+    int twice = top + bottom - tagFont.getHeight();
+    return twice >= 0 ? twice / 2 : -((1 - twice) / 2);
+}
+
 void drawStr(const char *text, int textLength, int x, int y, int clip_x1, int clip_y1, int clip_x2, int clip_y2, gui::font::Font &font, int cursorPosition, int startFontIndex) {
     drawStrInit();
+
+    // measured before the layout, which holds the vector font lock
+    int digitsInkAbove = (startFontIndex != 0 || hasFontTag(text, textLength)) ? measureStrInkAbove("0123456789", -1, font) : 0;
 
     int xCursor = x;
 
@@ -1713,6 +1749,9 @@ void drawStr(const char *text, int textLength, int x, int y, int clip_x1, int cl
 
             int x_glyph = x + glyph.x + glyph.left;
             int y_glyph = y + glyph.font.getAscent() - glyph.top;
+            if (glyph.font.fontData != font.fontData) {
+                y_glyph += getTagFontTop(font, digitsInkAbove, glyph.font);
+            }
 
             // draw glyph pixels
             int iStartByte = 0;

@@ -225,6 +225,50 @@ TEST("render/text: drawStr with font tags draws the icon in the icon font") {
     CHECK(!drawnBounds(rgb(0, 0, 0), 0, 0, 199, 99, bx1, by1, bx2, by2));
 }
 
+TEST("render/text: drawStr centers a font of a font tag on the digits of the text's font") {
+    auto font = roboto();
+    font::Font icons(getFontData(FONT_ID_ICONS_WAVEFORM_S));
+    // the line of the icon font centered on the digits (from their top to the
+    // baseline), rounded down
+    int digitsTop = font.getAscent() - display::measureStrInkAbove("0123456789", -1, font);
+    int twice = digitsTop + font.getAscent() - icons.getHeight();
+    int top = twice >= 0 ? twice / 2 : -((1 - twice) / 2);
+    CHECK(top != 0);
+
+    render::resetDrawState();
+    display::setColorByValue(rgb(255, 255, 255));
+
+    // the icon where the icon font draws it alone at the centered top
+    render::clearRect(0, 0, 199, 99);
+    display::drawStr(ICON, -1, 10, 40 + top, 0, 0, 799, 479, icons, -1);
+    int ex1, ey1, ex2, ey2;
+    REQUIRE(drawnBounds(rgb(0, 0, 0), 0, 0, 199, 99, ex1, ey1, ex2, ey2));
+
+    render::clearRect(0, 0, 199, 99);
+    display::drawStr(TAG_START ICON_FONT ICON TAG_END, -1, 10, 40, 0, 0, 799, 479, font, -1);
+    int bx1, by1, bx2, by2;
+    REQUIRE(drawnBounds(rgb(0, 0, 0), 0, 0, 199, 99, bx1, by1, bx2, by2));
+    CHECK_EQ(bx1, ex1);
+    CHECK_EQ(by1, ey1);
+    CHECK_EQ(bx2, ex2);
+    CHECK_EQ(by2, ey2);
+
+    // the text's own font stays on its line: 'A' on the baseline after the icon
+    render::clearRect(0, 0, 199, 99);
+    display::drawStr(TAG_START ICON_FONT ICON TAG_END "A", -1, 10, 40, 0, 0, 799, 479, font, -1);
+    REQUIRE(drawnBounds(rgb(0, 0, 0), 10 + 39, 0, 199, 99, bx1, by1, bx2, by2));
+    CHECK_EQ(by1, 40 + 21 - 14);
+    CHECK_EQ(by2, 40 + 21 - 1);
+
+    // a text that starts in the icon font (startFontIndex, the next line of
+    // a multiline text) is centered too
+    render::clearRect(0, 0, 199, 99);
+    display::drawStr(ICON, -1, 10, 40, 0, 0, 799, 479, font, -1, FONT_ID_ICONS_WAVEFORM_S);
+    REQUIRE(drawnBounds(rgb(0, 0, 0), 0, 0, 199, 99, bx1, by1, bx2, by2));
+    CHECK_EQ(by1, ey1);
+    CHECK_EQ(by2, ey2);
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // drawText (style alignment)
 

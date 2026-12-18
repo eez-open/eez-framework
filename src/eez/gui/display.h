@@ -270,6 +270,8 @@ void strokePath(const Path &path, float lineWidth);
 // line through the points (x and y of each point), as strokePath
 void drawPolyline(const float *points, int numPoints, float lineWidth);
 
+// The text with the top of the line of the font at y. The glyphs of a font
+// chosen by a font tag are centered vertically on the digits of the font.
 void drawStr(const char *text, int textLength, int x, int y, int clip_x1, int clip_y1, int clip_x2, int clip_y2, gui::font::Font &font, int cursorPosition, int startFontIndex = 0);
 int getCharIndexAtPosition(int xPos, const char *text, int textLength, int x, int y, int clip_x1, int clip_y1, int clip_x2,int clip_y2, gui::font::Font &font);
 int getCursorXPosition(int cursorPosition, const char *text, int textLength, int x, int y, int clip_x1, int clip_y1, int clip_x2,int clip_y2, gui::font::Font &font);
