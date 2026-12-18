@@ -228,6 +228,14 @@ bool pageSwipeShouldCapture(const WidgetCursor &foundWidget, const Event &touchE
         return false;
     }
 
+    // a finger that moved more than about 27 degrees off the axis (a tap or
+    // a press that slid aside) doesn't start a swipe
+    int along = vertical ? abs(dy) : abs(dx);
+    int across = vertical ? abs(dx) : abs(dy);
+    if (2 * across > along) {
+        return false;
+    }
+
     SwipeDirection direction = vertical ?
         (sign > 0 ? SWIPE_DIRECTION_DOWN : SWIPE_DIRECTION_UP) :
         (sign > 0 ? SWIPE_DIRECTION_RIGHT : SWIPE_DIRECTION_LEFT);

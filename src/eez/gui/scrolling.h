@@ -165,8 +165,8 @@ void scrollList(const WidgetCursor &widgetCursor, int lines);
 extern int (*g_editorScrollPositionHook)(const WidgetCursor &widgetCursor);
 
 // finger travel (px) before a list (or a page swipe, see page_swipe.h) takes
-// over the touch
-static const int TOUCH_SCROLL_DRAG_THRESHOLD = 12;
+// over the touch: farther than a finger moves in a tap
+static const int TOUCH_SCROLL_DRAG_THRESHOLD = 32;
 
 // Called on touch down with the scrollable lists under the finger (can be empty).
 // Returns true if the touch caught the list while it was still moving: the

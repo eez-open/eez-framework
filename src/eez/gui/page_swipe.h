@@ -16,9 +16,12 @@ namespace gui {
 ////////////////////////////////////////////////////////////////////////////////
 // Page swipe: another page stack shown by dragging the screen with a finger.
 //
-// When the finger has moved far enough from where it touched the screen and the
-// list under it (if any) can't scroll that way, the app context of the touched
-// widget is asked which stack the swipe shows (AppContext::getPageSwipeStack).
+// When the finger has moved far enough from where it touched the screen (the
+// drag threshold of the lists, TOUCH_SCROLL_DRAG_THRESHOLD, farther than a
+// finger moves in a tap) along one axis (at most about 27 degrees off it) and
+// the list under it (if any) can't scroll that way, the app context of the
+// touched widget is asked which stack the swipe shows
+// (AppContext::getPageSwipeStack).
 // If there is one, the touch belongs to the swipe from then on: the pressed
 // widget is released without its action and, one frame later (so the widget is
 // not drawn pressed anymore), the stack is shown with a slide in the direction
@@ -40,8 +43,8 @@ namespace gui {
 // can start there, and if it can, the touch down of the widget is postponed as
 // under a list that can still scroll (event.cpp,
 // CONF_GUI_TOUCH_SCROLL_TOUCH_DOWN_DELAY_MS). The widget gets it when that time
-// has passed, when the finger has passed the drag threshold in a direction
-// without a swipe, or when the finger is lifted (a tap).
+// has passed, when the finger has passed the drag threshold without a swipe,
+// or when the finger is lifted (a tap).
 
 // the direction in which the finger moves
 enum SwipeDirection {

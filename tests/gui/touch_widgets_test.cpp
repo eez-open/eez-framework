@@ -55,9 +55,10 @@ static void releaseOutside(int x, int y) {
     harness::advance(400);
 }
 
-// drags the finger from y1 to y2 in steps and lifts it; the container must
-// have taken over the touch. quick: the first move right after the touch down
-// (before the widget gets the postponed touch down)
+// Drags the container by y2 - y1 px and lifts the finger: the finger touches
+// the screen at y1, moves by the drag threshold (the container must take over
+// the touch there) and then by y2 - y1 in steps. quick: the first move right
+// after the touch down (before the widget gets the postponed touch down)
 static void dragContainer(int x, int y1, int y2, bool quick = false) {
     if (quick) {
         harness::touch(x, y1);
@@ -65,9 +66,11 @@ static void dragContainer(int x, int y1, int y2, bool quick = false) {
     } else {
         press(x, y1);
     }
+    int d = y2 > y1 ? TOUCH_SCROLL_DRAG_THRESHOLD : -TOUCH_SCROLL_DRAG_THRESHOLD;
+    moveTo(x, y1 + d);
     int steps = 6;
     for (int i = 1; i <= steps; i++) {
-        moveTo(x, y1 + (y2 - y1) * i / steps);
+        moveTo(x, y1 + d + (y2 - y1) * i / steps);
     }
     CHECK(isTouchScrollDragging());
     harness::frame(10);

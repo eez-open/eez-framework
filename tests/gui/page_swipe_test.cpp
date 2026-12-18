@@ -95,17 +95,20 @@ static void showLists() {
     harness::advance(400);
 }
 
-// The finger touches the screen at x, y and moves by 13 px (beyond the drag
+// px the finger moves to pass the drag threshold
+static const int D = TOUCH_SCROLL_DRAG_THRESHOLD;
+
+// The finger touches the screen at x, y and moves by D px (to the drag
 // threshold) in the direction (dx, dy: -1, 0 or 1): a swipe takes over the
 // touch there and the pages start to move from there, in the third frame.
 static void startDrag(int x, int y, int dx, int dy) {
     press(x, y);
-    moveTo(x + 13 * dx, y + 13 * dy);
+    moveTo(x + D * dx, y + D * dy);
 }
 
 // the finger moves on to `offset` px from where the swipe took over the touch
 static void dragTo(int x, int y, int dx, int dy, int offset) {
-    moveTo(x + (13 + offset) * dx, y + (13 + offset) * dy);
+    moveTo(x + (D + offset) * dx, y + (D + offset) * dy);
 }
 
 // the finger stays still for more than the velocity window (100 ms): no flick
@@ -115,6 +118,20 @@ static void hold() {
 
 static void settle() {
     harness::frame(40);
+}
+
+// the list of gui_lists dragged by 3 items (180 px) toward its end, at rest
+// after it
+static void scrollListBy3() {
+    press(200, 250);
+    moveTo(200, 250 - D);
+    for (int step = 1; step <= 6; step++) {
+        moveTo(200, 250 - D - 30 * step);
+    }
+    hold();
+    releaseTouch();
+    harness::frame(100);
+    harness::advance(400);
 }
 
 // first item fully visible at the top of the list of gui_lists
@@ -145,9 +162,9 @@ TEST("gui/page_swipe: the app context is asked for the direction of the finger o
     showPageA();
     enableSwipe(-2);
     press(EMPTY_X, EMPTY_Y);
-    moveTo(EMPTY_X + 5, EMPTY_Y + 11);
+    moveTo(EMPTY_X + 5, EMPTY_Y + D - 1);
     CHECK_EQ(g_swipe.canCount, 0);
-    moveTo(EMPTY_X + 5, EMPTY_Y + 12);
+    moveTo(EMPTY_X + 5, EMPTY_Y + D);
     CHECK_EQ(g_swipe.canCount, 1);
     CHECK_EQ(g_swipe.direction, (int)SWIPE_DIRECTION_DOWN);
     // where the finger touched the screen
@@ -171,10 +188,10 @@ TEST("gui/page_swipe: the direction is the one in which the finger moved more") 
         int dy;
         int direction;
     } cases[] = {
-        { -13, 4, SWIPE_DIRECTION_LEFT },
-        { 13, -4, SWIPE_DIRECTION_RIGHT },
-        { 4, -13, SWIPE_DIRECTION_UP },
-        { -4, 13, SWIPE_DIRECTION_DOWN },
+        { -D, 10, SWIPE_DIRECTION_LEFT },
+        { D, -10, SWIPE_DIRECTION_RIGHT },
+        { 10, -D, SWIPE_DIRECTION_UP },
+        { -10, D, SWIPE_DIRECTION_DOWN },
     };
     int n = 0;
     for (auto &c : cases) {
@@ -187,6 +204,51 @@ TEST("gui/page_swipe: the direction is the one in which the finger moved more") 
     }
 }
 
+TEST("gui/page_swipe: the app context is not asked when the finger moves more than about 27 degrees off the axis") {
+    showPageA();
+    enableSwipe();
+    static const struct {
+        int dx;
+        int dy;
+    } cases[] = {
+        { D, D / 2 + 1 },
+        { -(D / 2 + 1), -D },
+        { D, -D },
+    };
+    for (auto &c : cases) {
+        press(EMPTY_X, EMPTY_Y);
+        moveTo(EMPTY_X + c.dx, EMPTY_Y + c.dy);
+        // and not later in this touch
+        moveTo(EMPTY_X + c.dx, EMPTY_Y + c.dy + 200);
+        CHECK(!isPageSwipeActive());
+        releaseTouch();
+        harness::advance(400);
+    }
+    CHECK_EQ(g_swipe.canCount, 0);
+    CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_A);
+
+    // at most about 27 degrees off it
+    press(EMPTY_X, EMPTY_Y);
+    moveTo(EMPTY_X + D / 2, EMPTY_Y + D);
+    CHECK_EQ(g_swipe.canCount, 1);
+    CHECK(isPageSwipeActive());
+    releaseTouch();
+    settle();
+}
+
+TEST("gui/page_swipe: a tap in which the finger moves less than the drag threshold clicks the button") {
+    showPageA();
+    enableSwipe();
+    // still on the button
+    press(A_BTN1_X, A_BTN1_Y);
+    moveTo(A_BTN1_X + 10, A_BTN1_Y + D - 1);
+    CHECK_EQ(g_swipe.canCount, 0);
+    CHECK(!isPageSwipeActive());
+    releaseTouch();
+    CHECK_EQ(g_actions.clickA, 1);
+    CHECK_EQ(activePageId(), (int)PAGE_ID_GUI_PAGE_A);
+}
+
 TEST("gui/page_swipe: the pressed button is released without its action and the pages are changed one frame later") {
     showPageA();
     enableSwipe();
@@ -196,7 +258,7 @@ TEST("gui/page_swipe: the pressed button is released without its action and the 
     harness::frame(9);
     CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ERROR);
 
-    harness::touch(A_BTN1_X, A_BTN1_Y + 13);
+    harness::touch(A_BTN1_X, A_BTN1_Y + D);
     harness::frame(1);
     // the swipe took over the touch
     CHECK_EQ(g_swipe.canCount, 1);
@@ -288,7 +350,7 @@ TEST("gui/page_swipe: the button under the finger is never drawn pressed when th
         CHECK_EQ(shown(A_BTN1_X - 60, A_BTN1_Y), ACCENT);
     }
 
-    harness::touch(A_BTN1_X, A_BTN1_Y + 13);
+    harness::touch(A_BTN1_X, A_BTN1_Y + D);
     harness::frame(1);
     CHECK(isPageSwipeActive());
     for (int i = 0; i < 3; i++) {
@@ -346,7 +408,7 @@ TEST("gui/page_swipe: the button is pressed when the finger passes the drag thre
     CHECK(g_activeWidget.widget == nullptr);
 
     // to the right, 16 ms after the touch down
-    harness::touch(A_BTN1_X + 13, A_BTN1_Y);
+    harness::touch(A_BTN1_X + D, A_BTN1_Y);
     harness::frame(1);
     CHECK_EQ(g_swipe.canCount, 1);
     CHECK(!isPageSwipeActive());
@@ -585,9 +647,9 @@ TEST("gui/page_swipe: a flick finishes the swipe before half of the way") {
     showPageA();
     enableSwipe();
     press(EMPTY_X, 100);
-    harness::touch(EMPTY_X, 113);
+    harness::touch(EMPTY_X, 100 + D);
     harness::frame(1);
-    harness::touch(EMPTY_X, 173);
+    harness::touch(EMPTY_X, 100 + D + 60);
     harness::frame(1);
     harness::release();
     harness::frame(4);
@@ -604,9 +666,9 @@ TEST("gui/page_swipe: a flick back cancels the swipe after half of the way") {
     startDrag(EMPTY_X, 100, 0, 1);
     dragTo(EMPTY_X, 100, 0, 1, 300);
     hold();
-    harness::touch(EMPTY_X, 113 + 270);
+    harness::touch(EMPTY_X, 100 + D + 270);
     harness::frame(1);
-    harness::touch(EMPTY_X, 113 + 240);
+    harness::touch(EMPTY_X, 100 + D + 240);
     harness::frame(1);
     harness::release();
     settle();
@@ -679,7 +741,7 @@ TEST("gui/page_swipe: a touch where the finger was just lifted doesn't stop the 
     harness::release();
     harness::frame(2);
     CHECK(isPageSwipeActive());
-    harness::touch(EMPTY_X, 415);
+    harness::touch(EMPTY_X, 100 + D + 302);
     harness::frame(2);
     CHECK(isPageSwipeActive());
     settle();
@@ -805,7 +867,7 @@ TEST("gui/page_swipe: the list under the finger scrolls when it can scroll the w
     enableSwipe();
     // the finger moves up: the list scrolls toward its end
     press(200, 250);
-    moveTo(200, 230);
+    moveTo(200, 250 - D);
     CHECK_EQ(g_swipe.canCount, 0);
     CHECK(isTouchScrollDragging());
     moveTo(200, 70);
@@ -816,7 +878,7 @@ TEST("gui/page_swipe: the list under the finger scrolls when it can scroll the w
 
     // not at its start anymore: the finger that moves down scrolls it back
     press(200, 100);
-    moveTo(200, 120);
+    moveTo(200, 100 + D);
     CHECK_EQ(g_swipe.canCount, 0);
     CHECK(isTouchScrollDragging());
     hold();
@@ -830,7 +892,7 @@ TEST("gui/page_swipe: the swipe takes the touch from a list that is at its start
     enableSwipe();
     // the finger moves down: the list can't scroll toward its start
     press(200, 100);
-    moveTo(200, 113);
+    moveTo(200, 100 + D);
     CHECK_EQ(g_swipe.canCount, 1);
     CHECK_EQ(g_swipe.direction, (int)SWIPE_DIRECTION_DOWN);
     CHECK(isPageSwipeActive());
@@ -850,19 +912,12 @@ TEST("gui/page_swipe: the swipe takes the touch from a list that is at its end")
     enableSwipe();
     // 20 items, 5 in view: 5 drags by 3 items
     for (int i = 0; i < 5; i++) {
-        press(200, 250);
-        for (int step = 1; step <= 6; step++) {
-            moveTo(200, 250 - 30 * step);
-        }
-        hold();
-        releaseTouch();
-        harness::frame(100);
-        harness::advance(400);
+        scrollListBy3();
     }
     CHECK_EQ(g_swipe.canCount, 0);
 
     press(200, 250);
-    moveTo(200, 237);
+    moveTo(200, 250 - D);
     CHECK_EQ(g_swipe.canCount, 1);
     CHECK_EQ(g_swipe.direction, (int)SWIPE_DIRECTION_UP);
     CHECK(isPageSwipeActive());
@@ -874,7 +929,7 @@ TEST("gui/page_swipe: a finger that moves across the list is asked for a swipe")
     showLists();
     enableSwipe();
     press(200, 100);
-    moveTo(213, 100);
+    moveTo(200 + D, 100);
     CHECK_EQ(g_swipe.canCount, 1);
     CHECK_EQ(g_swipe.direction, (int)SWIPE_DIRECTION_RIGHT);
     CHECK(isPageSwipeActive());
@@ -886,7 +941,7 @@ TEST("gui/page_swipe: the list at its start is dragged when the app context does
     showLists();
     enableSwipe(-2);
     press(200, 100);
-    moveTo(200, 113);
+    moveTo(200, 100 + D);
     CHECK_EQ(g_swipe.canCount, 1);
     CHECK(!isPageSwipeActive());
     CHECK(isTouchScrollDragging());
@@ -965,14 +1020,7 @@ TEST("gui/page_swipe: a screenshot shows the pages under the finger") {
 TEST("gui/page_swipe: the page keeps its scroll position when the swipe is canceled and when its stack is shown again") {
     showLists();
     // the list to item 3
-    press(200, 250);
-    for (int step = 1; step <= 6; step++) {
-        moveTo(200, 250 - 30 * step);
-    }
-    hold();
-    releaseTouch();
-    harness::frame(100);
-    harness::advance(400);
+    scrollListBy3();
     REQUIRE(listTop() == 3);
 
     enableSwipe();

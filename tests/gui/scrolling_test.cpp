@@ -34,12 +34,19 @@ static int gridTopLeft() {
     return itemAt(465, 30);
 }
 
-// drags the finger from y1 to y2 in steps, holds it still (no fling) and lifts it
+// px the finger moves to pass the drag threshold
+static const int D = TOUCH_SCROLL_DRAG_THRESHOLD;
+
+// Drags the list by y2 - y1 px: the finger touches the screen at y1, moves by
+// the drag threshold (the list takes over the touch there) and then by y2 - y1
+// in steps, holds still (no fling) and is lifted.
 static void drag(int x, int y1, int y2, bool fling = false) {
     press(x, y1);
+    int d = y2 > y1 ? D : -D;
+    moveTo(x, y1 + d);
     int steps = 6;
     for (int i = 1; i <= steps; i++) {
-        moveTo(x, y1 + (y2 - y1) * i / steps);
+        moveTo(x, y1 + d + (y2 - y1) * i / steps);
     }
     if (!fling) {
         // still for more than the velocity window (100 ms)
@@ -105,14 +112,14 @@ TEST("gui/scrolling: dragging the list scrolls it and doesn't click the item") {
 TEST("gui/scrolling: the list follows the finger while it is dragged") {
     showLists();
     press(200, 250);
-    // beyond the drag threshold (12 px): the list takes over the touch, it
-    // moves with the finger from here
-    moveTo(200, 230);
+    // to the drag threshold: the list takes over the touch, it moves with the
+    // finger from here
+    moveTo(200, 250 - D);
     CHECK_EQ(listTop(), 0);
-    moveTo(200, 170);
+    moveTo(200, 250 - D - 60);
     // 60 px up: item 1 is at the top
     CHECK_EQ(itemAt(200, 5), 1);
-    moveTo(200, 140);
+    moveTo(200, 250 - D - 90);
     // 90 px up: item 1 is half visible at the top, item 2 below it
     CHECK_EQ(itemAt(200, 40), 2);
     harness::frame(10);
@@ -130,9 +137,8 @@ TEST("gui/scrolling: a finger move below the drag threshold is a tap") {
 
 TEST("gui/scrolling: the list settles on an item boundary") {
     showLists();
-    // 120 px, 100 px after the list took over the touch (the first step of
-    // 20 px): nearer to 2 items than to 1
-    drag(200, 250, 130);
+    // 100 px: nearer to 2 items than to 1
+    drag(200, 250, 150);
     settle();
     CHECK_EQ(listTop(), 2);
     CHECK_EQ(itemAt(200, 1), 2);
@@ -235,11 +241,14 @@ static int dotOther(int i, uint32_t color) {
 static const uint32_t PAGE_DOT = 0xFFFFFF;
 static const uint32_t PAGE_DOT_SELECTED = 0xC06020;
 
+// as drag, horizontally
 static void dragX(int y, int x1, int x2) {
     press(x1, y);
+    int d = x2 > x1 ? D : -D;
+    moveTo(x1 + d, y);
     int steps = 6;
     for (int i = 1; i <= steps; i++) {
-        moveTo(x1 + (x2 - x1) * i / steps, y);
+        moveTo(x1 + d + (x2 - x1) * i / steps, y);
     }
     harness::frame(10);
     releaseTouch();
@@ -293,9 +302,8 @@ TEST("gui/scrolling: a container that scrolls vertically shows its first rows") 
 
 TEST("gui/scrolling: dragging the container scrolls it by pixels") {
     showScroll();
-    // 120 px, 100 px after the container took over the touch (the first
-    // step of 20 px), not moved to a row boundary
-    drag(200, 250, 130);
+    // 100 px, not moved to a row boundary
+    drag(200, 250, 150);
     settle();
     // row 1 from y = -40 to 19, row 2 from 20
     CHECK_EQ(rowAt(200, 19), 1);
@@ -428,7 +436,7 @@ TEST("gui/scrolling: the list and the grid keep their position while another pag
 
 TEST("gui/scrolling: the scrolling container keeps its position while another page is on top of it") {
     showScroll();
-    drag(200, 250, 130);
+    drag(200, 250, 150);
     settle();
     REQUIRE(rowAt(200, 19) == 1);
     pushAndPop();
