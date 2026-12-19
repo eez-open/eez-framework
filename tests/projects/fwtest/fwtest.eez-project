@@ -32711,6 +32711,105 @@
           "justifyContent": "end",
           "alignItems": "center",
           "gap": 10
+        },
+        {
+          "type": "ContainerWidget",
+          "objID": "1e423425-6040-51a7-a542-7373d51555e5",
+          "left": 160,
+          "top": 20,
+          "width": 400,
+          "height": 50,
+          "style": {
+            "useStyle": "layout_box"
+          },
+          "layout": "horizontal",
+          "widgets": [
+            {
+              "type": "RectangleWidget",
+              "objID": "e29b0d95-7c55-55dd-a68a-954a6dc00f92",
+              "left": 0,
+              "top": 0,
+              "width": 600,
+              "height": 20,
+              "style": {
+                "useStyle": "layout_r"
+              },
+              "flexGrow": true
+            },
+            {
+              "type": "RectangleWidget",
+              "objID": "d0da4444-6d8d-5c46-b6f7-85384088d7f8",
+              "left": 0,
+              "top": 0,
+              "width": 40,
+              "height": 30,
+              "style": {
+                "useStyle": "layout_g"
+              }
+            },
+            {
+              "type": "RectangleWidget",
+              "objID": "e8db6f11-1d50-54f5-a20e-17de9e1d56f0",
+              "left": 0,
+              "top": 0,
+              "width": 10,
+              "height": 40,
+              "style": {
+                "useStyle": "layout_b"
+              },
+              "flexGrow": true
+            }
+          ],
+          "gap": 10
+        },
+        {
+          "type": "ContainerWidget",
+          "objID": "bfc80b5a-0951-5522-a779-4d85766654da",
+          "left": 160,
+          "top": 90,
+          "width": 120,
+          "height": 300,
+          "style": {
+            "useStyle": "layout_box"
+          },
+          "layout": "vertical",
+          "widgets": [
+            {
+              "type": "RectangleWidget",
+              "objID": "5dc10419-8935-55b7-828a-1b5da0909e8f",
+              "left": 0,
+              "top": 0,
+              "width": 40,
+              "height": 500,
+              "style": {
+                "useStyle": "layout_r"
+              },
+              "flexGrow": true
+            },
+            {
+              "type": "RectangleWidget",
+              "objID": "a7a65026-d0ef-5b27-8b93-040fe15e6eff",
+              "left": 0,
+              "top": 0,
+              "width": 60,
+              "height": 30,
+              "style": {
+                "useStyle": "layout_g"
+              }
+            },
+            {
+              "type": "RectangleWidget",
+              "objID": "52f1c760-7c5a-5315-8056-ad3f7fd3b072",
+              "left": 0,
+              "top": 0,
+              "width": 30,
+              "height": 40,
+              "style": {
+                "useStyle": "layout_b"
+              }
+            }
+          ],
+          "gap": 10
         }
       ],
       "connectionLines": [],

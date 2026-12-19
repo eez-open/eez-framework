@@ -27,8 +27,11 @@
 //   DisplayData: the text in the font of the style with the padding and the
 //   borders; a row or column: its visible children). A hidden child takes no
 //   space.
-// - The free space of the main axis is shared by the children with
-//   WIDGET_FLAG_GROW (the first ones get the remaining pixels). Without growing
+// - A child with WIDGET_FLAG_GROW starts at 0 on the main axis (as the CSS
+//   flex: 1): the free space of the main axis is shared by these children in
+//   equal parts (the first ones get the remaining pixels), their own size on
+//   the main axis is not used. In the content size of a row or column that
+//   fits its content they count with their size. Without growing
 //   children it is placed by justifyContent: start, center, end, or between
 //   the children (space between). The children are not shrunk when they
 //   don't fit.

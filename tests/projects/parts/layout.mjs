@@ -210,6 +210,18 @@ function rowsPage() {
 function columnsPage() {
     return page("layout_columns", [
         column("col", 20, 20, 120, 300, children("col"), { justifyContent: "end", alignItems: "center" }),
+        // growing children start at 0: their own sizes (600 and 10 wide, 500
+        // high) are not used
+        row("row_grow_zero", 160, 20, 400, 50, [
+            rgb("grow_zero_r", 600, 20, "r", { flexGrow: true }),
+            rgb("grow_zero_g", 40, 30, "g"),
+            rgb("grow_zero_b", 10, 40, "b", { flexGrow: true }),
+        ]),
+        column("col_grow_zero", 160, 90, 120, 300, [
+            rgb("col_grow_zero_r", 40, 500, "r", { flexGrow: true }),
+            rgb("col_grow_zero_g", 60, 30, "g"),
+            rgb("col_grow_zero_b", 30, 40, "b"),
+        ]),
     ], [], { style: "layout_page" });
 }
 

@@ -223,14 +223,22 @@ int layoutChildren(const WidgetCursor &widgetCursor, LayoutChild *children, uint
             }
         }
 
+        // a growing child starts at 0 on the main axis, it gets only its share
+        // of the free space (its own size there is not used)
+        if (child->flags & WIDGET_FLAG_GROW) {
+            if (row) {
+                w = 0;
+            } else {
+                h = 0;
+            }
+            numGrow++;
+        }
+
         layoutChild.w = (int16_t)w;
         layoutChild.h = (int16_t)h;
 
         total += row ? w : h;
         numVisible++;
-        if (child->flags & WIDGET_FLAG_GROW) {
-            numGrow++;
-        }
     }
 
     if (numVisible > 1) {

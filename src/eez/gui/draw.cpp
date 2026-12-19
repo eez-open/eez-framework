@@ -89,12 +89,14 @@ WidgetStateStyle getWidgetStateStyle(const Style *style, bool pressed, bool focu
     return result;
 }
 
-void swapColorsIfActive(bool active, uint16_t &color, uint16_t &backgroundColor) {
+bool swapColorsIfActive(bool active, uint16_t &color, uint16_t &backgroundColor) {
     if (active && !display::isColorTransparent(backgroundColor)) {
         auto temp = color;
         color = backgroundColor;
         backgroundColor = temp;
+        return true;
     }
+    return false;
 }
 
 uint16_t getStyleColor(const Style *style, bool active) {
@@ -835,8 +837,8 @@ static void getIconGeometry(const char *icon, const Style *iconStyle, font::Font
 }
 
 // the icon at x in the content box contentY1 .. contentY2
-static void drawIcon(const char *icon, const Style *iconStyle, font::Font &font, int x, int contentY1, int contentY2, int x1, int y1, int x2, int y2, uint16_t color, bool active) {
-    uint16_t iconColor = iconStyle && !active ? iconStyle->color : color;
+static void drawIcon(const char *icon, const Style *iconStyle, font::Font &font, int x, int contentY1, int contentY2, int x1, int y1, int x2, int y2, uint16_t color, bool swapped) {
+    uint16_t iconColor = iconStyle && !swapped ? iconStyle->color : color;
     if (iconColor == TRANSPARENT_COLOR_INDEX) {
         return;
     }
@@ -958,7 +960,9 @@ void drawValueParts(
 
     uint16_t color = overrideColor ? *overrideColor : style->color;
     uint16_t backgroundColor = overrideBackgroundColor ? *overrideBackgroundColor : style->backgroundColor;
-    swapColorsIfActive(active, color, backgroundColor);
+    // the label, the unit and the icons are in the swapped color only when the
+    // colors are swapped (not over a transparent background)
+    bool swapped = swapColorsIfActive(active, color, backgroundColor);
 
     drawBorderAndBackground(x1, y1, x2, y2, style, backgroundColor);
 
@@ -974,12 +978,12 @@ void drawValueParts(
     // the icons at the ends of the content box, the label and the value in
     // what is left
     if (g.iconBlockWidth) {
-        drawIcon(parts.icon, parts.iconStyle, g.iconFont, contentX1 + g.iconX, y1 + style->paddingTop, y2 - style->paddingBottom, x1, y1, x2, y2, color, active);
+        drawIcon(parts.icon, parts.iconStyle, g.iconFont, contentX1 + g.iconX, y1 + style->paddingTop, y2 - style->paddingBottom, x1, y1, x2, y2, color, swapped);
         contentX1 += g.iconBlockWidth;
     }
     if (g.trailingIconBlockWidth) {
         contentX2 -= g.trailingIconBlockWidth;
-        drawIcon(parts.trailingIcon, parts.trailingIconStyle, g.trailingIconFont, contentX2 + 1 + g.trailingIconX, y1 + style->paddingTop, y2 - style->paddingBottom, x1, y1, x2, y2, color, active);
+        drawIcon(parts.trailingIcon, parts.trailingIconStyle, g.trailingIconFont, contentX2 + 1 + g.trailingIconX, y1 + style->paddingTop, y2 - style->paddingBottom, x1, y1, x2, y2, color, swapped);
     }
 
     int blockY = getContentY(style, y1, y2, g.blockHeight);
@@ -988,11 +992,11 @@ void drawValueParts(
         blockY = y1;
     }
 
-    // while the widget is drawn active the label and the unit are in its
-    // (swapped) color too
+    // while the colors of the widget are swapped the label and the unit are in
+    // its (swapped) color too
     if (parts.label) {
         const Style *labelStyle = parts.labelStyle ? parts.labelStyle : style;
-        uint16_t labelColor = parts.labelStyle && !active ? parts.labelStyle->color : color;
+        uint16_t labelColor = parts.labelStyle && !swapped ? parts.labelStyle->color : color;
         // the label icon and the label are placed together
         int labelX = parts.labelLeft
             ? contentX1 + g.labelPaddingLeft
@@ -1000,7 +1004,7 @@ void drawValueParts(
         int labelY = blockY + g.labelTop + g.labelPaddingTop;
         if (g.labelIconBlockWidth) {
             // in the color of the label if its style doesn't set one
-            drawIcon(parts.labelIcon, parts.labelIconStyle, g.labelIconFont, labelX + g.labelIconX, labelY, labelY + g.labelFont.getHeight() - 1, x1, y1, x2, y2, labelColor, active);
+            drawIcon(parts.labelIcon, parts.labelIconStyle, g.labelIconFont, labelX + g.labelIconX, labelY, labelY + g.labelFont.getHeight() - 1, x1, y1, x2, y2, labelColor, swapped);
             labelX += g.labelIconBlockWidth;
         }
         if (labelColor != TRANSPARENT_COLOR_INDEX) {
@@ -1097,7 +1101,7 @@ void drawValueParts(
     }
 
     if (hasUnit(parts)) {
-        uint16_t unitColor = parts.unitStyle && !active ? parts.unitStyle->color : color;
+        uint16_t unitColor = parts.unitStyle && !swapped ? parts.unitStyle->color : color;
         if (unitColor != TRANSPARENT_COLOR_INDEX) {
             display::setColor(unitColor);
             display::drawStrExact(parts.unit, parts.unitLength, unitX64, baseline - g.unitFont.getAscent(), x1, y1, x2, y2, g.unitFont, -1);

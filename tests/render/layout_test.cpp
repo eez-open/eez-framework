@@ -187,6 +187,21 @@ TEST("render/layout: a growing child takes the free space") {
     CHECK_BOX(inRow(4, BLUE), 385, rowY(4) + 5, 30, 40);
 }
 
+TEST("render/layout: growing children start at 0 and share the free space in equal parts") {
+    g_isRTL = false;
+    render::showPage(PAGE_ID_LAYOUT_COLUMNS);
+    // the row 400 x 50 at (160, 20): 390 - 40 - 2 * 10 = 330 free, 165 for
+    // each growing child (their own widths 600 and 10)
+    CHECK_BOX(find(RED, 160, 20, 400, 50), 165, 25, 165, 20);
+    CHECK_BOX(find(GREEN, 160, 20, 400, 50), 340, 25, 40, 30);
+    CHECK_BOX(find(BLUE, 160, 20, 400, 50), 390, 25, 165, 40);
+    // the column 120 x 300 at (160, 90): 290 - 30 - 40 - 2 * 10 = 200 for red
+    // (its own height 500)
+    CHECK_BOX(find(RED, 160, 90, 120, 300), 165, 95, 40, 200);
+    CHECK_BOX(find(GREEN, 160, 90, 120, 300), 165, 305, 60, 30);
+    CHECK_BOX(find(BLUE, 160, 90, 120, 300), 165, 345, 30, 40);
+}
+
 TEST("render/layout: align items and align self place the children on the cross axis") {
     showRows();
     // center in the 40 px content height
@@ -441,6 +456,36 @@ TEST("render/layout: a rounded box with a color for each side of its border") {
     CHECK(red.w > 0 && red.y >= 280 + 100 - 16 && red.y + red.h == 380);
     Box purple = find(PURPLE, 460, 280, 200, 100);
     CHECK(purple.y == 280 && purple.y + purple.h <= 380 - 4);
+}
+
+TEST("render/layout: drawn active, the label and the unit change color only with swapped colors") {
+    showParts();
+    ValueParts parts;
+    parts.label = "LBL";
+    parts.labelStyle = getStyle(STYLE_ID_LAYOUT_PL);
+    parts.value = "12.345";
+    parts.unit = "mA";
+    parts.unitLength = 2;
+    parts.unitStyle = getStyle(STYLE_ID_LAYOUT_PU);
+
+    // an opaque background: the colors are swapped, the label and the unit are
+    // in the swapped color (blue on white)
+    render::resetDrawState();
+    render::clearRect(0, 0, 399, 119);
+    drawValueParts(parts, 20, 10, 360, 100, getStyle(STYLE_ID_LAYOUT_PV), true, nullptr, nullptr);
+    CHECK_EQ(find(GREEN, 20, 10, 360, 100).w, 0);
+    CHECK_EQ(find(YELLOW, 20, 10, 360, 100).w, 0);
+    CHECK(find(BLUE, 20, 10, 360, 100).w > 0);
+
+    // a transparent background: nothing is swapped, the label and the unit
+    // keep the colors of their styles (they were in the color of the value)
+    Style transparent = *getStyle(STYLE_ID_LAYOUT_PV);
+    transparent.backgroundColor = TRANSPARENT_COLOR_INDEX;
+    render::resetDrawState();
+    render::clearRect(0, 0, 399, 119);
+    drawValueParts(parts, 20, 10, 360, 100, &transparent, true, nullptr, nullptr);
+    CHECK(find(GREEN, 20, 10, 360, 100).w > 0);
+    CHECK(find(YELLOW, 20, 10, 360, 100).w > 0);
 }
 
 TEST("render/layout: the page with the value parts is drawn as a full redraw") {

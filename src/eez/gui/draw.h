@@ -57,8 +57,8 @@ inline unsigned getDisabledStateFlag(bool disabled) {
 // A widget drawn active (pressed without a style for the pressed state, see
 // WidgetStateStyle::active) has its color and background color swapped. Over a
 // transparent background the colors stay: such a style needs a style for the
-// pressed state for a pressed look.
-void swapColorsIfActive(bool active, uint16_t &color, uint16_t &backgroundColor);
+// pressed state for a pressed look. Returns true if the colors were swapped.
+bool swapColorsIfActive(bool active, uint16_t &color, uint16_t &backgroundColor);
 // the color and the background color of the style, swapped if active
 uint16_t getStyleColor(const Style *style, bool active);
 uint16_t getStyleBackgroundColor(const Style *style, bool active);
@@ -198,7 +198,9 @@ inline bool isValuePartsRow(bool hasLabelLeft, bool hasIcon, bool hasTrailingIco
 // the unit is in the right padding, so the values of a
 // column of widgets end at one x whatever their units (the unit and the value
 // move left if the unit doesn't fit; with a trailing icon the unit ends before
-// it). active: as in drawText.
+// it). active: as in drawText; with the colors swapped the label, the unit and
+// the icons are in the swapped color too, over a transparent background
+// (nothing swapped) they keep the colors of their styles.
 // useSmallerFontIfDoesNotFit: a smaller font of the value (on the same
 // baseline) if the value and the unit don't fit (a unit in the right padding
 // only needs the room it takes outside of the padding).
