@@ -44,12 +44,18 @@ bool GridWidgetState::updateState() {
 
     isVertical = widget->gridFlow != GRID_FLOW_COLUMN;
 
-    // the item size when the layout resized the grid, see getListItemSize
-    int itemW = getListItemSize(widget, true, itemWidget->width, 0, widgetCursor.w);
-    int itemH = getListItemSize(widget, false, itemWidget->height, 0, widgetCursor.h);
+    int x = widgetCursor.x;
+    int y = widgetCursor.y;
+    int w = widgetCursor.w;
+    int h = widgetCursor.h;
+    getScrollContentBox(widget, x, y, w, h);
 
-    int extent = isVertical ? widgetCursor.h : widgetCursor.w;
-    int cross = isVertical ? widgetCursor.w : widgetCursor.h;
+    // the item size when the layout resized the grid, see getListItemSize
+    int itemW = getListItemSize(widget, true, itemWidget->width, 0, w);
+    int itemH = getListItemSize(widget, false, itemWidget->height, 0, h);
+
+    int extent = isVertical ? h : w;
+    int cross = isVertical ? w : h;
     int itemCross = isVertical ? itemW : itemH;
 
     lineExtent = isVertical ? itemH : itemW;
@@ -70,6 +76,11 @@ bool GridWidgetState::updateState() {
     WIDGET_STATE_END()
 }
 
+void GridWidgetState::render() {
+    ScrollableWidgetState::render();
+    renderBackground();
+}
+
 void GridWidgetState::enumChildren() {
     WidgetCursor &widgetCursor = g_widgetCursor;
 
@@ -80,10 +91,16 @@ void GridWidgetState::enumChildren() {
 
     const Widget *childWidget = static_cast<const Widget *>(widget->itemWidget);
 
-    int itemW = getListItemSize(widget, true, childWidget->width, 0, context.savedW);
-    int itemH = getListItemSize(widget, false, childWidget->height, 0, context.savedH);
+    int x = context.savedX;
+    int y = context.savedY;
+    int w = context.savedW;
+    int h = context.savedH;
+    getScrollContentBox(widget, x, y, w, h);
 
-    int extent = isVertical ? context.savedH : context.savedW;
+    int itemW = getListItemSize(widget, true, childWidget->width, 0, w);
+    int itemH = getListItemSize(widget, false, childWidget->height, 0, h);
+
+    int extent = isVertical ? h : w;
     int crossPitch = isVertical ? itemW : itemH;
 
     widgetCursor.widget = childWidget;
@@ -115,8 +132,8 @@ void GridWidgetState::enumChildren() {
 
             select(widgetCursor, widget->data, index, oldValue);
 
-            widgetCursor.x = isVertical ? context.savedX + i * crossPitch : context.savedX + offset;
-            widgetCursor.y = isVertical ? context.savedY + offset : context.savedY + i * crossPitch;
+            widgetCursor.x = isVertical ? x + i * crossPitch : x + offset;
+            widgetCursor.y = isVertical ? y + offset : y + i * crossPitch;
             widgetCursor.w = itemW;
             widgetCursor.h = itemH;
 

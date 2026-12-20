@@ -28,8 +28,11 @@ struct GridWidget : public Widget {
     uint8_t gridFlow; // GRID_FLOW_ROW or GRID_FLOW_COLUMN
 };
 
+// The items are laid out in the content box of the grid (without the border
+// and the padding, see getScrollContentBox).
 struct GridWidgetState : public ScrollableWidgetState {
     bool updateState() override;
+    void render() override;
     void enumChildren() override;
 };
 

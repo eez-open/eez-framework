@@ -351,6 +351,14 @@
         "defaultValue": "[0, 1, 2, 3, 4, 5, 6, 7]"
       },
       {
+        "objID": "53bbd3af-16b0-56ab-9cb8-8eb38699d2b4",
+        "name": "gui_fit_items",
+        "tags": "gui",
+        "type": "array:integer",
+        "native": false,
+        "defaultValue": "[0, 1, 2]"
+      },
+      {
         "objID": "5103d751-f2ad-5dd6-acbf-67900f502d30",
         "name": "gui_enabled",
         "tags": "gui",
@@ -31976,6 +31984,277 @@
       "componentGroups": []
     },
     {
+      "objID": "15cf84e5-aa00-5300-90a4-d66f0f6b8eac",
+      "name": "gui_list_fit",
+      "tags": "gui",
+      "left": 0,
+      "top": 0,
+      "width": 800,
+      "height": 480,
+      "components": [
+        {
+          "type": "ListWidget",
+          "objID": "aacdb52c-a778-5cfb-8378-2ffee5fdd0f3",
+          "left": 0,
+          "top": 0,
+          "width": 200,
+          "height": 300,
+          "style": {
+            "useStyle": "gui_list"
+          },
+          "data": "gui_resize_items",
+          "listType": "vertical",
+          "gap": 0,
+          "itemWidget": {
+            "type": "TextWidget",
+            "objID": "55c5ec3c-f220-5a59-99f8-22c0efcc97df",
+            "left": 0,
+            "top": 0,
+            "width": 100,
+            "height": 40,
+            "style": {
+              "useStyle": "gui_item"
+            },
+            "data": "\"\" + $index",
+            "eventHandlers": [
+              {
+                "objID": "c726a550-46a1-5945-b79b-e907e9b3a0ce",
+                "eventName": "CLICKED",
+                "handlerType": "action",
+                "action": "gui_list_item"
+              }
+            ]
+          }
+        },
+        {
+          "type": "ListWidget",
+          "objID": "11efb19f-3ea1-5c06-9c69-e947bc3ac177",
+          "left": 220,
+          "top": 0,
+          "width": 100,
+          "height": 300,
+          "style": {
+            "useStyle": "gui_list"
+          },
+          "data": "gui_resize_items",
+          "listType": "vertical",
+          "gap": 0,
+          "fitItems": "all",
+          "itemWidget": {
+            "type": "TextWidget",
+            "objID": "250b32a4-f63e-5539-a1be-ab4ec8bb0575",
+            "left": 0,
+            "top": 0,
+            "width": 100,
+            "height": 60,
+            "style": {
+              "useStyle": "gui_item"
+            },
+            "data": "\"\" + $index",
+            "eventHandlers": [
+              {
+                "objID": "bdbe8a2d-d202-599a-bea4-3d87727da954",
+                "eventName": "CLICKED",
+                "handlerType": "action",
+                "action": "gui_list_item"
+              }
+            ]
+          }
+        },
+        {
+          "type": "ListWidget",
+          "objID": "9249303f-d319-5355-8d8e-d3971db9edde",
+          "left": 0,
+          "top": 320,
+          "width": 400,
+          "height": 100,
+          "style": {
+            "useStyle": "gui_list"
+          },
+          "data": "gui_fit_items",
+          "listType": "horizontal",
+          "gap": 10,
+          "fitItems": "all",
+          "itemWidget": {
+            "type": "TextWidget",
+            "objID": "c5b5bd0e-3b10-5029-923e-fd488d4390be",
+            "left": 0,
+            "top": 0,
+            "width": 20,
+            "height": 50,
+            "style": {
+              "useStyle": "gui_item"
+            },
+            "data": "\"\" + $index",
+            "eventHandlers": [
+              {
+                "objID": "49db99fe-bec3-557d-b227-c0da40a213a8",
+                "eventName": "CLICKED",
+                "handlerType": "action",
+                "action": "gui_list_item"
+              }
+            ]
+          }
+        },
+        {
+          "type": "ListWidget",
+          "objID": "52c80da0-727d-59aa-8a12-5b190eaf95b4",
+          "left": 420,
+          "top": 320,
+          "width": 300,
+          "height": 100,
+          "style": {
+            "useStyle": "gui_list"
+          },
+          "data": "gui_fit_items",
+          "listType": "horizontal",
+          "gap": 10,
+          "fitItems": "single",
+          "itemWidget": {
+            "type": "TextWidget",
+            "objID": "8f2707e2-5cd5-5308-abd5-74a1dee71c02",
+            "left": 0,
+            "top": 0,
+            "width": 50,
+            "height": 40,
+            "style": {
+              "useStyle": "gui_item"
+            },
+            "data": "\"\" + $index",
+            "eventHandlers": [
+              {
+                "objID": "03fcb746-735b-52ef-962c-c0cb9ce13d3e",
+                "eventName": "CLICKED",
+                "handlerType": "action",
+                "action": "gui_list_item"
+              }
+            ]
+          }
+        }
+      ],
+      "connectionLines": [],
+      "localVariables": [],
+      "userProperties": [],
+      "componentGroups": []
+    },
+    {
+      "objID": "0a2b0775-85c4-5e53-af6e-209165d36a7a",
+      "name": "gui_list_padding",
+      "tags": "gui",
+      "left": 0,
+      "top": 0,
+      "width": 800,
+      "height": 480,
+      "components": [
+        {
+          "type": "ListWidget",
+          "objID": "95269b06-82e5-5b39-bf89-9017af8e9f04",
+          "left": 0,
+          "top": 0,
+          "width": 200,
+          "height": 300,
+          "style": {
+            "useStyle": "gui_list_padded"
+          },
+          "data": "gui_resize_items",
+          "listType": "vertical",
+          "gap": 0,
+          "itemWidget": {
+            "type": "TextWidget",
+            "objID": "cb9c2d3c-5eda-5921-83e2-eead28ddf87b",
+            "left": 0,
+            "top": 0,
+            "width": 100,
+            "height": 40,
+            "style": {
+              "useStyle": "gui_item"
+            },
+            "data": "\"\" + $index",
+            "eventHandlers": [
+              {
+                "objID": "1c9d2720-745a-57df-8379-528a54c5ceb8",
+                "eventName": "CLICKED",
+                "handlerType": "action",
+                "action": "gui_list_item"
+              }
+            ]
+          }
+        },
+        {
+          "type": "GridWidget",
+          "objID": "70a90734-b613-5b08-9920-da992907a41c",
+          "left": 220,
+          "top": 0,
+          "width": 200,
+          "height": 200,
+          "style": {
+            "useStyle": "gui_list_padded"
+          },
+          "data": "gui_resize_items",
+          "gridFlow": "row",
+          "itemWidget": {
+            "type": "TextWidget",
+            "objID": "59fe62f5-1e18-5fed-965a-f24393891726",
+            "left": 0,
+            "top": 0,
+            "width": 40,
+            "height": 40,
+            "style": {
+              "useStyle": "gui_item"
+            },
+            "data": "\"\" + $index",
+            "eventHandlers": [
+              {
+                "objID": "b88126c4-8fe3-5f27-b34a-3678dd420ced",
+                "eventName": "CLICKED",
+                "handlerType": "action",
+                "action": "gui_list_item"
+              }
+            ]
+          }
+        },
+        {
+          "type": "ListWidget",
+          "objID": "1ea98c08-d947-5992-97f4-6b8b378966c5",
+          "left": 420,
+          "top": 320,
+          "width": 300,
+          "height": 100,
+          "style": {
+            "useStyle": "gui_list_padded"
+          },
+          "data": "gui_fit_items",
+          "listType": "horizontal",
+          "gap": 10,
+          "fitItems": "single",
+          "itemWidget": {
+            "type": "TextWidget",
+            "objID": "1b84344e-7b02-53ab-9443-ed30d1ca8258",
+            "left": 0,
+            "top": 0,
+            "width": 280,
+            "height": 76,
+            "style": {
+              "useStyle": "gui_item"
+            },
+            "data": "\"\" + $index",
+            "eventHandlers": [
+              {
+                "objID": "7dd8006e-189a-5778-b856-ae6f1c424bfb",
+                "eventName": "CLICKED",
+                "handlerType": "action",
+                "action": "gui_list_item"
+              }
+            ]
+          }
+        }
+      ],
+      "connectionLines": [],
+      "localVariables": [],
+      "userProperties": [],
+      "componentGroups": []
+    },
+    {
       "objID": "b457650c-dd43-5862-906b-403fa6d63936",
       "name": "layout_rows",
       "tags": "layout",
@@ -40050,6 +40329,18 @@
           "alwaysBuild": true,
           "borderSize": "1",
           "borderColor": "backdrop",
+          "childStyles": []
+        },
+        {
+          "objID": "046ef026-2592-5f23-8b9e-39d678ff259c",
+          "name": "gui_list_padded",
+          "tags": "gui",
+          "alwaysBuild": true,
+          "color": "text",
+          "backgroundColor": "accent",
+          "borderSize": "2",
+          "borderColor": "text",
+          "padding": "8 10 12 6",
           "childStyles": []
         },
         {

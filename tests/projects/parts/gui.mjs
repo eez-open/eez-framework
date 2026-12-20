@@ -30,6 +30,10 @@ export const STYLES = [
     // the scroll indicator of the focused list (gui/scrolling_test.cpp)
     style("gui_list_focused", { useStyle: "gui_list", state: "focused", color: "error" }),
     style("gui_item", { borderSize: "1", borderColor: "backdrop" }),
+    // a list or grid with a border and a padding (gui/list_padding_test.cpp):
+    // the content box is inset by 8 at the left, 10 at the top, 12 at the
+    // right and 14 at the bottom
+    style("gui_list_padded", { color: "text", backgroundColor: "accent", borderSize: "2", borderColor: "text", padding: "8 10 12 6" }),
     // page dots: 8x8 white, the current one accent
     style("gui_dot", { backgroundColor: "text", padding: "4" }),
     style("gui_dot_selected", { useStyle: "gui_dot", state: "selected", backgroundColor: "accent" }),
@@ -57,6 +61,7 @@ export const GLOBALS = [
     variable("gui_list_items", "array:integer", `[${range(20).join(", ")}]`),
     variable("gui_grid_items", "array:integer", `[${range(60).join(", ")}]`),
     variable("gui_resize_items", "array:integer", `[${range(8).join(", ")}]`),
+    variable("gui_fit_items", "array:integer", `[${range(3).join(", ")}]`),
     // native, implemented in tests/gui/gui_app.cpp
     variable("gui_enabled", "boolean", null, { native: true }),
     variable("gui_switch", "boolean", null, { native: true }),
@@ -320,7 +325,57 @@ const RESIZE = page("gui_resize", [
     widget("UserWidgetWidget", "gui/resize/bigger", 400, 0, 300, 480, "default", { userWidgetPageName: "gui_resize_view" }),
 ]);
 
+// The items of a List keep the size of the item widget across the List, with
+// fitItems "all" all of them fill the List, with "single" an item is as big as
+// the List: a
+// list of 8 items 100x40 narrower than the list (200x300), a list of 8 items
+// 100x60 that fit in 100x300 (smaller), a horizontal list of 3 items 20x50
+// with a gap of 10 that fit in 400x100 (bigger) and a horizontal list of 3
+// items 50x40 with a gap of 10, each as big as the list (300x100).
+const LIST_FIT = page("gui_list_fit", [
+    widget("ListWidget", "gui/list_fit/narrow", 0, 0, 200, 300, "gui_list", {
+        data: "gui_resize_items",
+        listType: "vertical", gap: 0, itemWidget: resizeItem("gui/list_fit/narrow_item", 100, 40),
+    }),
+    widget("ListWidget", "gui/list_fit/smaller", 220, 0, 100, 300, "gui_list", {
+        data: "gui_resize_items",
+        listType: "vertical", gap: 0, fitItems: "all",
+        itemWidget: resizeItem("gui/list_fit/smaller_item", 100, 60),
+    }),
+    widget("ListWidget", "gui/list_fit/bigger", 0, 320, 400, 100, "gui_list", {
+        data: "gui_fit_items",
+        listType: "horizontal", gap: 10, fitItems: "all",
+        itemWidget: resizeItem("gui/list_fit/bigger_item", 20, 50),
+    }),
+    widget("ListWidget", "gui/list_fit/single", 420, 320, 300, 100, "gui_list", {
+        data: "gui_fit_items",
+        listType: "horizontal", gap: 10, fitItems: "single",
+        itemWidget: resizeItem("gui/list_fit/single_item", 50, 40),
+    }),
+]);
+
+// The items of a List and a Grid are laid out in the content box (without the
+// border and the padding of gui_list_padded): a list of 8 items 100x40 at 0, 0,
+// 200x300 (list), a grid of 8 items 40x40 at 220, 0, 200x200 (grid) and a
+// horizontal list with fitItems "single" of 3 items and a gap of 10 at 420,
+// 320, 300x100 (single).
+const LIST_PADDING = page("gui_list_padding", [
+    widget("ListWidget", "gui/list_padding/list", 0, 0, 200, 300, "gui_list_padded", {
+        data: "gui_resize_items",
+        listType: "vertical", gap: 0, itemWidget: resizeItem("gui/list_padding/list_item", 100, 40),
+    }),
+    widget("GridWidget", "gui/list_padding/grid", 220, 0, 200, 200, "gui_list_padded", {
+        data: "gui_resize_items",
+        gridFlow: "row", itemWidget: resizeItem("gui/list_padding/grid_item", 40, 40),
+    }),
+    widget("ListWidget", "gui/list_padding/single", 420, 320, 300, 100, "gui_list_padded", {
+        data: "gui_fit_items",
+        listType: "horizontal", gap: 10, fitItems: "single",
+        itemWidget: resizeItem("gui/list_padding/single_item", 280, 76),
+    }),
+]);
+
 export const PAGES = [PAGE_A, PAGE_B, POPUP, POPUP2, DIALOG, TRANSPARENT, YES_NO, numericKeypad(), textKeypad(), LISTS,
-    SCROLL, SCROLL_WIDGETS, ROUNDED, LIGHT, SWITCH_ROWS, RESIZE, SCROLL_LIST];
+    SCROLL, SCROLL_WIDGETS, ROUNDED, LIGHT, SWITCH_ROWS, RESIZE, SCROLL_LIST, LIST_FIT, LIST_PADDING];
 
 export const USER_WIDGETS = [RESIZE_VIEW];

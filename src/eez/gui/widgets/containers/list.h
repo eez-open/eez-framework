@@ -30,7 +30,22 @@ struct ListWidget : public Widget {
     // a horizontal list shows page dots in this style instead of the scroll
     // indicator (0: the indicator), see ScrollableWidgetState::pageDotsStyle
     int16_t pageDotsStyle;
+    uint8_t fitItems; // LIST_WIDGET_FIT_ITEMS_...
+    uint8_t reserved;
+    uint16_t reserved2;
 };
+
+// The size of the items along the list (across it an item has the size of the
+// item widget, see getListItemSize, with SINGLE the size of the list):
+// - NONE: the size of the item widget (see getListItemSize), the items scroll
+// - ALL: the items share the extent of the list, each of them is made bigger
+//   or smaller so that all of them fill the list (they differ by at most 1 px),
+//   the list doesn't scroll
+// - SINGLE: an item is as big as the list, the list scrolls by one item (a
+//   pager)
+#define LIST_WIDGET_FIT_ITEMS_NONE 0
+#define LIST_WIDGET_FIT_ITEMS_ALL 1
+#define LIST_WIDGET_FIT_ITEMS_SINGLE 2
 
 struct ListWidgetState : public ScrollableWidgetState {
     bool updateState() override;

@@ -43,15 +43,25 @@ namespace gui {
 
 struct Widget;
 
+// A List, a Grid or a scrolling Container lays out its items in its content
+// box: the box of the widget without the border and the padding of its style
+// (as in CSS). The items are clipped to the padding box (without the border),
+// they scroll under the padding. x, y, w, h: the box of the widget, changed to
+// the content box (the padding box), w and h at least 0.
+void getScrollContentBox(const Widget *widget, int &x, int &y, int &w, int &h);
+void getScrollPaddingBox(const Widget *widget, int &x, int &y, int &w, int &h);
+
 // The size of a list item in one dimension (horizontal: the width, otherwise
-// the height) when the layout resized the list to `size` (the design size is
-// the size of the list widget). The item is scaled with the list, so the items
+// the height) when the layout resized the list so that its content box is
+// `size` (the design size is the content box of the list widget at its own
+// size, see getScrollContentBox). The item is scaled with the list, so the items
 // that fit in the design still fit (e.g. a module page shown smaller or bigger
 // than designed); `gap` is the gap between the items in that dimension (it is
 // kept, the pitch is scaled). A list that stretches in that dimension (pinned
 // to both edges, or growing in a row or column) shows more or fewer items
 // instead: its item keeps its size. An item as large as the list in the design
-// always follows the list.
+// always follows the list. A List doesn't use it along the list with
+// LIST_WIDGET_FIT_ITEMS_ALL and with _SINGLE not at all.
 int getListItemSize(const Widget *list, bool horizontal, int itemSize, int gap, int size);
 
 struct ScrollableWidgetState : public WidgetState {
@@ -92,10 +102,16 @@ struct ScrollableWidgetState : public WidgetState {
     bool renderedFocused = false;
     // render() was called in this frame
     bool rendered = false;
+    // renderBackground drew the widget over the items: they are drawn again
+    bool backgroundDrawn = false;
 
     void render() override;
 
 protected:
+    // The render of a List and a Grid: the border and the background of the
+    // whole widget, the items are drawn again over it (in beginEnumChildren).
+    void renderBackground();
+
     // Called from updateState after count, isVertical, pitch, lineExtent and
     // itemsPerLine are set. visibleLines is the number of lines that
     // completely fit inside the widget, hasPreviousState is false for a new
@@ -127,9 +143,9 @@ protected:
     };
 
     // Called at the start and at the end of enumChildren, items are enumerated
-    // in between. Items are clipped to the widget (item can be partially outside
-    // of the widget, e.g. the last item or, while touch scrolling, items moved
-    // by pixelOffset).
+    // in between. Items are clipped to the padding box of the widget (item can
+    // be partially outside of it, e.g. the last item or, while touch scrolling,
+    // items moved by pixelOffset).
     void beginEnumChildren(EnumChildrenContext &context);
     void endEnumChildren(EnumChildrenContext &context);
 };
@@ -141,7 +157,7 @@ bool isTouchScrollableList(const WidgetCursor &widgetCursor);
 
 // Scrolls the Lists, Grids and scrolling Containers that enclose the widget
 // (g_findEnclosingScrollLists) so that all of the widget is in view, as far as
-// each of them can scroll: in a Container the view is its content box (inside
+// each of them can scroll: the view is its content box (inside
 // of the border and the padding), a widget higher than the view shows its
 // start. Called in the callback of forEachWidget, at the widget (e.g. at the
 // widget that got the encoder focus). The lists move in the next frame and

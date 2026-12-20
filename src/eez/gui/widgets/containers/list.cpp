@@ -29,18 +29,40 @@ namespace gui {
 #define LIST_TYPE_VERTICAL 1
 #define LIST_TYPE_HORIZONTAL 2
 
-// The item size when the layout resized the list (w and h: the list size after
-// the layout), see getListItemSize.
-static int getItemWidth(const ListWidget *widget, int w) {
+// The items are laid out in the content box of the list (without the border
+// and the padding, see getScrollContentBox). An item has the size of the item
+// widget, scaled when the layout resized the list (extent, size: the content
+// box after the layout, see getListItemSize). Along the list it is as big as
+// the content box with LIST_WIDGET_FIT_ITEMS_SINGLE and as big as makes all
+// the items fill it with LIST_WIDGET_FIT_ITEMS_ALL, across it as big as the
+// content box with LIST_WIDGET_FIT_ITEMS_SINGLE.
+
+static int getItemExtent(const ListWidget *widget, bool isVertical, int extent) {
+    if (widget->fitItems == LIST_WIDGET_FIT_ITEMS_SINGLE) {
+        return extent;
+    }
     auto itemWidget = static_cast<const Widget *>(widget->itemWidget);
-    int gap = widget->listType == LIST_TYPE_HORIZONTAL ? widget->gap : 0;
-    return getListItemSize(widget, true, itemWidget->width, gap, w);
+    return getListItemSize(widget, !isVertical, isVertical ? itemWidget->height : itemWidget->width, widget->gap, extent);
 }
 
-static int getItemHeight(const ListWidget *widget, int h) {
+// the item size across the list
+static int getItemCrossSize(const ListWidget *widget, bool isVertical, int size) {
+    if (widget->fitItems == LIST_WIDGET_FIT_ITEMS_SINGLE) {
+        return size;
+    }
     auto itemWidget = static_cast<const Widget *>(widget->itemWidget);
-    int gap = widget->listType == LIST_TYPE_VERTICAL ? widget->gap : 0;
-    return getListItemSize(widget, false, itemWidget->height, gap, h);
+    return getListItemSize(widget, isVertical, isVertical ? itemWidget->width : itemWidget->height, 0, size);
+}
+
+// LIST_WIDGET_FIT_ITEMS_ALL: where item `index` of `count` items starts in a
+// content box `extent` long (index == count: the list end plus the gap). An item ends
+// one gap before the next one starts, so the items differ by at most 1 px.
+static int getFitItemOffset(int index, int count, int extent, int gap) {
+    return (int)((int64_t)index * (extent + gap) / count);
+}
+
+static bool isFitAllItems(const ListWidget *widget, int count) {
+    return widget->fitItems == LIST_WIDGET_FIT_ITEMS_ALL && count > 0;
 }
 
 bool ListWidgetState::updateState() {
@@ -54,13 +76,27 @@ bool ListWidgetState::updateState() {
 
     isVertical = widget->listType == LIST_TYPE_VERTICAL;
     pageDotsStyle = isVertical ? 0 : widget->pageDotsStyle;
-    lineExtent = isVertical ? getItemHeight(widget, widgetCursor.h) : getItemWidth(widget, widgetCursor.w);
-    pitch = lineExtent + widget->gap;
     itemsPerLine = 1;
 
+    int x = widgetCursor.x;
+    int y = widgetCursor.y;
+    int w = widgetCursor.w;
+    int h = widgetCursor.h;
+    getScrollContentBox(widget, x, y, w, h);
+    int extent = isVertical ? h : w;
+
     // number of items that completely fit inside the list
-    int extent = isVertical ? widgetCursor.h : widgetCursor.w;
-    int visibleLines = pitch > 0 ? (extent + widget->gap) / pitch : 0;
+    int visibleLines;
+    if (isFitAllItems(widget, count)) {
+        // all of them, nothing to scroll (the pitch is the average one)
+        pitch = (extent + widget->gap) / count;
+        lineExtent = pitch - widget->gap;
+        visibleLines = count;
+    } else {
+        lineExtent = getItemExtent(widget, isVertical, extent);
+        pitch = lineExtent + widget->gap;
+        visibleLines = pitch > 0 ? (extent + widget->gap) / pitch : 0;
+    }
 
     if (updateScrollState(widgetCursor, widget->data, visibleLines, hasPreviousState)) {
         hasPreviousState = false;
@@ -77,10 +113,15 @@ void ListWidgetState::enumChildren() {
     EnumChildrenContext context;
     beginEnumChildren(context);
 
-    int itemW = getItemWidth(widget, context.savedW);
-    int itemH = getItemHeight(widget, context.savedH);
+    int x = context.savedX;
+    int y = context.savedY;
+    int w = context.savedW;
+    int h = context.savedH;
+    getScrollContentBox(widget, x, y, w, h);
 
-    int extent = isVertical ? context.savedH : context.savedW;
+    int extent = isVertical ? h : w;
+    int crossSize = getItemCrossSize(widget, isVertical, isVertical ? w : h);
+    bool fitAllItems = isFitAllItems(widget, count);
 
     widgetCursor.widget = static_cast<const Widget *>(widget->itemWidget);
 
@@ -92,22 +133,28 @@ void ListWidgetState::enumChildren() {
 
     Value oldValue;
 
-    for (int index = startPosition; index >= 0 && index < count && offset < limit; ++index, offset += pitch) {
-        if (offset + lineExtent <= 0) {
-            // item is completely outside of the list
-            continue;
+    for (int index = fitAllItems ? 0 : startPosition; index >= 0 && index < count && (fitAllItems || offset < limit); ++index) {
+        int itemExtent = lineExtent;
+        if (fitAllItems) {
+            offset = getFitItemOffset(index, count, extent, widget->gap);
+            itemExtent = getFitItemOffset(index + 1, count, extent, widget->gap) - widget->gap - offset;
         }
 
-        select(widgetCursor, widget->data, index, oldValue);
+        // the item is completely outside of the list or has no size
+        if (offset + itemExtent > 0 && itemExtent > 0) {
+            select(widgetCursor, widget->data, index, oldValue);
 
-        widgetCursor.x = isVertical ? context.savedX : context.savedX + offset;
-        widgetCursor.y = isVertical ? context.savedY + offset : context.savedY;
-        widgetCursor.w = itemW;
-        widgetCursor.h = itemH;
+            widgetCursor.x = isVertical ? x : x + offset;
+            widgetCursor.y = isVertical ? y + offset : y;
+            widgetCursor.w = isVertical ? crossSize : itemExtent;
+            widgetCursor.h = isVertical ? itemExtent : crossSize;
 
-        widgetCursor.pushIterator(index);
-        enumWidget();
-        widgetCursor.popIterator();
+            widgetCursor.pushIterator(index);
+            enumWidget();
+            widgetCursor.popIterator();
+        }
+
+        offset += pitch;
     }
 
     deselect(widgetCursor, widget->data, oldValue);
@@ -116,29 +163,8 @@ void ListWidgetState::enumChildren() {
 }
 
 void ListWidgetState::render() {
-    WidgetCursor &widgetCursor = g_widgetCursor;
-
     ScrollableWidgetState::render();
-
-    auto widget = (const ListWidget *)widgetCursor.widget;
-    const Style *style = getStyle(widget->style);
-
-    // the background after the last item, the whole list without items
-    auto n = count - startPosition;
-
-    if (widget->listType == LIST_TYPE_VERTICAL) {
-        auto offset = n > 0 ? n * getItemHeight(widget, widgetCursor.h) + (n - 1) * widget->gap : 0;
-        auto height = widgetCursor.h;
-        if (offset < height) {
-            drawRectangle(widgetCursor.x, widgetCursor.y + offset, widgetCursor.w, MIN(widgetCursor.h, height - offset), style);
-        }
-    } else {
-        auto offset = n > 0 ? n * getItemWidth(widget, widgetCursor.w) + (n - 1) * widget->gap : 0;
-        auto width = widgetCursor.w;
-        if (offset < width) {
-            drawRectangle(widgetCursor.x + offset, widgetCursor.y, MIN(widgetCursor.w, width - offset), widgetCursor.h, style);
-        }
-    }
+    renderBackground();
 }
 
 } // namespace gui

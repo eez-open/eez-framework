@@ -41,8 +41,44 @@
 namespace eez {
 namespace gui {
 
+static void getInsets(const Widget *widget, bool withPadding, int &left, int &top, int &right, int &bottom) {
+    const Style *style = getStyle(widget->style);
+    left = style->borderSizeLeft;
+    top = style->borderSizeTop;
+    right = style->borderSizeRight;
+    bottom = style->borderSizeBottom;
+    if (withPadding) {
+        left += style->paddingLeft;
+        top += style->paddingTop;
+        right += style->paddingRight;
+        bottom += style->paddingBottom;
+    }
+}
+
+static void insetBox(const Widget *widget, bool withPadding, int &x, int &y, int &w, int &h) {
+    int left, top, right, bottom;
+    getInsets(widget, withPadding, left, top, right, bottom);
+    x += left;
+    y += top;
+    w = MAX(w - left - right, 0);
+    h = MAX(h - top - bottom, 0);
+}
+
+void getScrollContentBox(const Widget *widget, int &x, int &y, int &w, int &h) {
+    insetBox(widget, true, x, y, w, h);
+}
+
+void getScrollPaddingBox(const Widget *widget, int &x, int &y, int &w, int &h) {
+    insetBox(widget, false, x, y, w, h);
+}
+
 int getListItemSize(const Widget *list, bool horizontal, int itemSize, int gap, int size) {
-    int designSize = horizontal ? list->width : list->height;
+    int x = 0;
+    int y = 0;
+    int w = list->width;
+    int h = list->height;
+    getScrollContentBox(list, x, y, w, h);
+    int designSize = horizontal ? w : h;
     if (size == designSize || designSize <= 0) {
         return itemSize;
     }
@@ -332,8 +368,15 @@ void ScrollableWidgetState::beginEnumChildren(EnumChildrenContext &context) {
     context.drawScrollIndicator = false;
     context.savedDirty = false;
 
+    // the items are clipped to the padding box, the scroll indicator is in it
+    int clipX = savedX;
+    int clipY = savedY;
+    int clipW = savedW;
+    int clipH = savedH;
+    getScrollPaddingBox(widgetCursor.widget, clipX, clipY, clipW, clipH);
+
     if (!g_findCallback) {
-        context.savedClipRect = display::intersectClipRect(savedX, savedY, savedW, savedH);
+        context.savedClipRect = display::intersectClipRect(clipX, clipY, clipW, clipH);
 
         if (pixelOffset != 0) {
             context.scrolling = true;
@@ -344,12 +387,12 @@ void ScrollableWidgetState::beginEnumChildren(EnumChildrenContext &context) {
         if (pageDotsStyle) {
             // also when the list is scrolled only by its data
             if (touchScrollable) {
-                context.scrollIndicator = getPageDotsRect(getStyle(pageDotsStyle), savedX, savedY, savedW, savedH, maxPosition);
+                context.scrollIndicator = getPageDotsRect(getStyle(pageDotsStyle), clipX, clipY, clipW, clipH, maxPosition);
                 context.pageDot = getPageDot(scroll, pitch, maxPosition);
             }
         } else if (touchScrollable && widgetCursor.appContext->isTouchScrollEnabled(widgetCursor)) {
             context.scrollIndicator = getScrollIndicatorRect(isVertical, focused, style,
-                savedX, savedY, savedW, savedH, pitch, maxPosition, scroll);
+                clipX, clipY, clipW, clipH, pitch, maxPosition, scroll);
         }
         bool scrollIndicatorMoved = context.scrollIndicator != renderedScrollIndicator || context.pageDot != renderedPageDot ||
             focused != renderedFocused;
@@ -359,9 +402,14 @@ void ScrollableWidgetState::beginEnumChildren(EnumChildrenContext &context) {
 
         if (context.scrolling || renderedPixelOffset != 0 || scrollIndicatorMoved) {
             // items (or scroll indicator) moved since the previous frame, redraw everything
-            drawRectangle(savedX, savedY, savedW, savedH, style);
+            if (!backgroundDrawn) {
+                drawRectangle(savedX, savedY, savedW, savedH, style);
+            }
+            widgetCursor.refreshed = true;
+        } else if (backgroundDrawn) {
             widgetCursor.refreshed = true;
         }
+        backgroundDrawn = false;
 
         // Scroll indicator is drawn over the items, so it must be redrawn
         // whenever something under it could have been redrawn.
@@ -385,10 +433,10 @@ void ScrollableWidgetState::beginEnumChildren(EnumChildrenContext &context) {
 
         // parts of the items outside of the list are not visible, so they can't be touched
         context.savedFindClipRect = g_findClipRect;
-        int x1 = savedX;
-        int y1 = savedY;
-        int x2 = savedX + savedW;
-        int y2 = savedY + savedH;
+        int x1 = clipX;
+        int y1 = clipY;
+        int x2 = clipX + clipW;
+        int y2 = clipY + clipH;
         if (g_findClipRect.w > 0) {
             // list inside another clipped list
             x1 = MAX(x1, g_findClipRect.x);
@@ -454,6 +502,12 @@ void ScrollableWidgetState::endEnumChildren(EnumChildrenContext &context) {
 
 void ScrollableWidgetState::render() {
     rendered = true;
+}
+
+void ScrollableWidgetState::renderBackground() {
+    const WidgetCursor &widgetCursor = g_widgetCursor;
+    drawRectangle(widgetCursor.x, widgetCursor.y, widgetCursor.w, widgetCursor.h, getStyle(widgetCursor.widget->style));
+    backgroundDrawn = true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -876,13 +930,13 @@ void scrollIntoView(const WidgetCursor &widgetCursor) {
         }
 
         bool vertical = state->isVertical;
-        int viewStart = vertical ? list.y : list.x;
-        int viewEnd = viewStart + (vertical ? list.h : list.w);
-        if (list.widget->type == WIDGET_TYPE_CONTAINER) {
-            const Style *style = getStyle(list.widget->style);
-            viewStart += vertical ? style->borderSizeTop + style->paddingTop : style->borderSizeLeft + style->paddingLeft;
-            viewEnd -= vertical ? style->borderSizeBottom + style->paddingBottom : style->borderSizeRight + style->paddingRight;
-        }
+        int viewX = list.x;
+        int viewY = list.y;
+        int viewW = list.w;
+        int viewH = list.h;
+        getScrollContentBox(list.widget, viewX, viewY, viewW, viewH);
+        int viewStart = vertical ? viewY : viewX;
+        int viewEnd = viewStart + (vertical ? viewH : viewW);
 
         int start = vertical ? y : x;
         int end = start + (vertical ? widgetCursor.h : widgetCursor.w);
@@ -960,7 +1014,12 @@ static bool initTouchScrollList(const WidgetCursor &listWidgetCursor, TouchScrol
 
     c.list = listWidgetCursor;
     c.isVertical = state->isVertical;
-    c.extent = c.isVertical ? listWidgetCursor.h : listWidgetCursor.w;
+    int x = listWidgetCursor.x;
+    int y = listWidgetCursor.y;
+    int w = listWidgetCursor.w;
+    int h = listWidgetCursor.h;
+    getScrollContentBox(listWidgetCursor.widget, x, y, w, h);
+    c.extent = c.isVertical ? h : w;
     c.pitch = state->pitch;
     c.isPager = state->lineExtent == c.extent;
 
