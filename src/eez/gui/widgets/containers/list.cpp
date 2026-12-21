@@ -75,7 +75,6 @@ bool ListWidgetState::updateState() {
     }
 
     isVertical = widget->listType == LIST_TYPE_VERTICAL;
-    pageDotsStyle = isVertical ? 0 : widget->pageDotsStyle;
     itemsPerLine = 1;
 
     int x = widgetCursor.x;

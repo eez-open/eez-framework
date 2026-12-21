@@ -34,9 +34,6 @@ export const STYLES = [
     // the content box is inset by 8 at the left, 10 at the top, 12 at the
     // right and 14 at the bottom
     style("gui_list_padded", { color: "text", backgroundColor: "accent", borderSize: "2", borderColor: "text", padding: "8 10 12 6" }),
-    // page dots: 8x8 white, the current one accent
-    style("gui_dot", { backgroundColor: "text", padding: "4" }),
-    style("gui_dot_selected", { useStyle: "gui_dot", state: "selected", backgroundColor: "accent" }),
     // a group of switch rows (gui/switch_rows_test.cpp): accent dividers; the
     // track 64x32 (backdrop, accent when on, error when disabled), the label
     // white (backdrop disabled), "Off" error and "On" bookmark, the row
@@ -190,8 +187,8 @@ function textKeypad() {
 }
 
 // a vertical list (20 items of 60 px in 300 px), a grid (60 items, 4 in a
-// row, rows of 60 px in 300 px) and a horizontal list with page dots (20 items
-// of 100 px in 400 px)
+// row, rows of 60 px in 300 px) and a horizontal list (20 items of 100 px in
+// 400 px)
 const LISTS = page("gui_lists", [
     widget("ListWidget", "gui/lists/list", 0, 0, 400, 300, "gui_list", {
         data: "gui_list_items", listType: "vertical", gap: 0,
@@ -206,7 +203,7 @@ const LISTS = page("gui_lists", [
         }),
     }),
     widget("ListWidget", "gui/lists/hlist", 0, 320, 400, 80, "gui_list", {
-        data: "gui_list_items", listType: "horizontal", gap: 0, pageDotsStyle: { useStyle: "gui_dot" },
+        data: "gui_list_items", listType: "horizontal", gap: 0,
         itemWidget: widget("TextWidget", "gui/lists/hitem", 0, 0, 100, 80, "gui_item", { data: '"" + $index' }),
     }),
     button("gui/lists/btn", 500, 400, 200, 60, "L1", "gui_click_a"),

@@ -233,8 +233,6 @@ enum StylesEnum {
     STYLE_ID_GUI_LIST_FOCUSED,
     STYLE_ID_GUI_ITEM,
     STYLE_ID_GUI_LIST_PADDED,
-    STYLE_ID_GUI_DOT,
-    STYLE_ID_GUI_DOT_SELECTED,
     STYLE_ID_GUI_GROUP,
     STYLE_ID_GUI_SWITCH_ROW,
     STYLE_ID_GUI_SWITCH_ROW_PRESSED,
@@ -723,7 +721,7 @@ enum flow_itemFlowStructureFields {
     FLOW_STRUCTURE_FLOW_ITEM_NUM_FIELDS
 };
 
-extern const uint8_t assets[195179];
+extern const uint8_t assets[195153];
 
 } // namespace gui
 } // namespace eez

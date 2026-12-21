@@ -218,28 +218,17 @@ TEST("gui/scrolling: the list scroll stops when the page is changed") {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// page dots of the horizontal list (0, 320, 400x80, 20 items of 100 px): 17
-// positions, 8x8 dots 8 px apart in a row of 264 px at x = 68, 16 px above the
-// bottom
+// the scroll indicator of the horizontal list (0, 320, 400x80, 20 items of
+// 100 px): 3 px high, 2 px above the bottom (y 395 to 397), 79 px long (the
+// track of 396 px * 400 / (400 + 1600 px of scroll))
 
-static const int DOTS_X = 68;
-static const int DOTS_Y = 320 + 80 - 16;
+static const int INDICATOR_Y = 320 + 80 - 2 - 3;
 
-// the pixels of the dot that are not of the color (0xBBGGRR)
-static int dotOther(int i, uint32_t color) {
-    int n = 0;
-    for (int y = DOTS_Y; y < DOTS_Y + 8; y++) {
-        for (int x = DOTS_X + 16 * i; x < DOTS_X + 16 * i + 8; x++) {
-            if ((harness::pixel(x, y) & 0xFFFFFF) != color) {
-                n++;
-            }
-        }
-    }
-    return n;
+// the pixel at x is of the scroll indicator of the horizontal list (gui_list:
+// text #ffffff)
+static bool isHorizontalIndicatorPixel(int x, int y = INDICATOR_Y + 1) {
+    return (harness::pixel(x, y) & 0xFFFFFF) == 0xFFFFFFu;
 }
-
-static const uint32_t PAGE_DOT = 0xFFFFFF;
-static const uint32_t PAGE_DOT_SELECTED = 0xC06020;
 
 // as drag, horizontally
 static void dragX(int y, int x1, int x2) {
@@ -254,23 +243,26 @@ static void dragX(int y, int x1, int x2) {
     releaseTouch();
 }
 
-TEST("gui/scrolling: a horizontal list shows a page dot for every position, the current one selected") {
+TEST("gui/scrolling: a horizontal list shows the scroll indicator at its bottom") {
     showLists();
-    CHECK_EQ(dotOther(0, PAGE_DOT_SELECTED), 0);
-    for (int i = 1; i < 17; i++) {
-        CHECK_EQ(dotOther(i, PAGE_DOT), 0);
-    }
-    // no dot after the last one
-    CHECK(dotOther(17, PAGE_DOT) > 0);
+    // from x 2 to 80
+    CHECK(isHorizontalIndicatorPixel(2));
+    CHECK(isHorizontalIndicatorPixel(80));
+    CHECK(!isHorizontalIndicatorPixel(120));
+    CHECK(isHorizontalIndicatorPixel(40, INDICATOR_Y));
+    CHECK(isHorizontalIndicatorPixel(40, INDICATOR_Y + 2));
+    CHECK(!isHorizontalIndicatorPixel(40, INDICATOR_Y - 2));
 }
 
-TEST("gui/scrolling: the page dot follows the position of the horizontal list") {
+TEST("gui/scrolling: the scroll indicator follows the position of the horizontal list") {
     showLists();
     dragX(350, 300, 100);
     settle();
-    CHECK_EQ(dotOther(0, PAGE_DOT), 0);
-    CHECK_EQ(dotOther(2, PAGE_DOT_SELECTED), 0);
-    CHECK_EQ(dotOther(3, PAGE_DOT), 0);
+    // 200 px of 1600: from x 2 + 317 * 200 / 1600 = 41 to 119
+    CHECK(!isHorizontalIndicatorPixel(36));
+    CHECK(isHorizontalIndicatorPixel(46));
+    CHECK(isHorizontalIndicatorPixel(114));
+    CHECK(!isHorizontalIndicatorPixel(124));
 }
 
 ////////////////////////////////////////////////////////////////////////////////

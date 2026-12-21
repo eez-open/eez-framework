@@ -27,12 +27,10 @@ struct ListWidget : public Widget {
     AssetsPtr<Widget> itemWidget;
     uint8_t listType; // LIST_TYPE_VERTICAL or LIST_TYPE_HORIZONTAL
     uint8_t gap;
-    // a horizontal list shows page dots in this style instead of the scroll
-    // indicator (0: the indicator), see ScrollableWidgetState::pageDotsStyle
-    int16_t pageDotsStyle;
+    uint16_t reserved;
     uint8_t fitItems; // LIST_WIDGET_FIT_ITEMS_...
-    uint8_t reserved;
-    uint16_t reserved2;
+    uint8_t reserved2;
+    uint16_t reserved3;
 };
 
 // The size of the items along the list (across it an item has the size of the

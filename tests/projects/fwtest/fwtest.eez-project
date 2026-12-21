@@ -31348,9 +31348,6 @@
           "data": "gui_list_items",
           "listType": "horizontal",
           "gap": 0,
-          "pageDotsStyle": {
-            "useStyle": "gui_dot"
-          },
           "itemWidget": {
             "type": "TextWidget",
             "objID": "64185fd6-6dc4-50d8-ad9b-5190a62fd056",
@@ -40341,25 +40338,6 @@
           "borderSize": "2",
           "borderColor": "text",
           "padding": "8 10 12 6",
-          "childStyles": []
-        },
-        {
-          "objID": "80748231-d1cb-5ca6-b717-070a4e05d4c2",
-          "name": "gui_dot",
-          "tags": "gui",
-          "alwaysBuild": true,
-          "backgroundColor": "text",
-          "padding": "4",
-          "childStyles": []
-        },
-        {
-          "objID": "52cc37a5-bf60-5865-a22d-4d97ad6d5507",
-          "name": "gui_dot_selected",
-          "tags": "gui",
-          "alwaysBuild": true,
-          "useStyle": "gui_dot",
-          "state": "selected",
-          "backgroundColor": "accent",
           "childStyles": []
         },
         {

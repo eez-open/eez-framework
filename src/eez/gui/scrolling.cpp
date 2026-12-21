@@ -228,9 +228,9 @@ static const int SCROLL_INDICATOR_FOCUSED_THICKNESS = 6;
 static const int SCROLL_INDICATOR_MARGIN = 2;
 static const int SCROLL_INDICATOR_MIN_LENGTH = 16;
 
-// The color of the scroll indicator (of the page dot of the position) of the
-// focused list: the color of the focused state style of the list style.
-// false: the style has no focused state style, the list keeps its colors.
+// The color of the scroll indicator of the focused list: the color of the
+// focused state style of the list style. false: the style has no focused state
+// style, the list keeps its colors.
 static bool getFocusedListColor(const Style *style, uint16_t &color) {
     if (styleHasStateStyle(style, STYLE_STATE_FOCUSED)) {
         color = getStateStyle(style, STYLE_STATE_FLAG(STYLE_STATE_FOCUSED))->color;
@@ -283,61 +283,6 @@ static Rect getScrollIndicatorRect(bool isVertical, bool focused, const Style *s
     return rect;
 }
 
-// the size of a page dot: the border and the padding of the style
-static void getPageDotSize(const Style *style, int &w, int &h) {
-    w = style->borderSizeLeft + style->paddingLeft + style->paddingRight + style->borderSizeRight;
-    h = style->borderSizeTop + style->paddingTop + style->paddingBottom + style->borderSizeBottom;
-}
-
-// the row of the page dots (see ScrollableWidgetState::pageDotsStyle)
-static Rect getPageDotsRect(const Style *style, int x, int y, int w, int h, int maxPosition) {
-    Rect rect = {};
-
-    int dotW, dotH;
-    getPageDotSize(style, dotW, dotH);
-    if (maxPosition <= 0 || dotW <= 0 || dotH <= 0) {
-        return rect;
-    }
-
-    int numDots = maxPosition + 1;
-    rect.w = numDots * dotW + (numDots - 1) * dotW;
-    rect.h = dotH;
-    rect.x = x + (w - rect.w) / 2;
-    rect.y = y + h - 2 * dotH;
-    return rect;
-}
-
-// the dot of the scroll position (in pixels), the nearest position
-static int getPageDot(int scroll, int pitch, int maxPosition) {
-    int dot = pitch > 0 ? (scroll + pitch / 2) / pitch : 0;
-    return dot < 0 ? 0 : dot > maxPosition ? maxPosition : dot;
-}
-
-// focusColor: the color of the dot of the position of the focused list,
-// nullptr if the list doesn't have the focus (or no focus color)
-static void drawPageDots(const Style *style, const Rect &rect, int pageDot, const uint16_t *focusColor) {
-    int dotW, dotH;
-    getPageDotSize(style, dotW, dotH);
-
-    int i = 0;
-    for (int x = rect.x; x < rect.x + rect.w; x += 2 * dotW, i++) {
-        bool selected = i == pageDot;
-        auto stateStyle = getWidgetStateStyle(style, false, false, selected ? STYLE_STATE_FLAG(STYLE_STATE_SELECTED) : 0);
-        bool active = selected && !styleHasStateStyle(style, STYLE_STATE_SELECTED);
-
-        uint16_t backgroundColor = selected && focusColor
-            ? *focusColor
-            : getStyleBackgroundColor(stateStyle.style, active);
-
-        int x1 = x;
-        int y1 = rect.y;
-        int x2 = x + dotW - 1;
-        int y2 = rect.y + dotH - 1;
-        // over the items: the backgrounds below the list are not drawn first
-        drawBorderAndBackground(x1, y1, x2, y2, stateStyle.style, backgroundColor, true);
-    }
-}
-
 void ScrollableWidgetState::beginEnumChildren(EnumChildrenContext &context) {
     WidgetCursor &widgetCursor = g_widgetCursor;
 
@@ -364,7 +309,6 @@ void ScrollableWidgetState::beginEnumChildren(EnumChildrenContext &context) {
     context.renderPixelOffset = 0;
     context.scrolling = false;
     context.scrollIndicator = Rect();
-    context.pageDot = -1;
     context.drawScrollIndicator = false;
     context.savedDirty = false;
 
@@ -383,21 +327,13 @@ void ScrollableWidgetState::beginEnumChildren(EnumChildrenContext &context) {
             context.renderPixelOffset = pixelOffset;
         }
 
-        int scroll = startPosition / itemsPerLine * pitch + context.renderPixelOffset;
-        if (pageDotsStyle) {
-            // also when the list is scrolled only by its data
-            if (touchScrollable) {
-                context.scrollIndicator = getPageDotsRect(getStyle(pageDotsStyle), clipX, clipY, clipW, clipH, maxPosition);
-                context.pageDot = getPageDot(scroll, pitch, maxPosition);
-            }
-        } else if (touchScrollable && widgetCursor.appContext->isTouchScrollEnabled(widgetCursor)) {
+        if (touchScrollable && widgetCursor.appContext->isTouchScrollEnabled(widgetCursor)) {
+            int scroll = startPosition / itemsPerLine * pitch + context.renderPixelOffset;
             context.scrollIndicator = getScrollIndicatorRect(isVertical, focused, style,
                 clipX, clipY, clipW, clipH, pitch, maxPosition, scroll);
         }
-        bool scrollIndicatorMoved = context.scrollIndicator != renderedScrollIndicator || context.pageDot != renderedPageDot ||
-            focused != renderedFocused;
+        bool scrollIndicatorMoved = context.scrollIndicator != renderedScrollIndicator || focused != renderedFocused;
         renderedScrollIndicator = context.scrollIndicator;
-        renderedPageDot = context.pageDot;
         renderedFocused = focused;
 
         if (context.scrolling || renderedPixelOffset != 0 || scrollIndicatorMoved) {
@@ -479,12 +415,8 @@ void ScrollableWidgetState::endEnumChildren(EnumChildrenContext &context) {
         if (scrollIndicator.w > 0 && (context.drawScrollIndicator || display::isRenderBufferDirty())) {
             uint16_t focusColor = 0;
             bool hasFocusColor = renderedFocused && getFocusedListColor(style, focusColor);
-            if (pageDotsStyle) {
-                drawPageDots(getStyle(pageDotsStyle), scrollIndicator, context.pageDot, hasFocusColor ? &focusColor : nullptr);
-            } else {
-                display::setColor(hasFocusColor ? focusColor : style->color);
-                display::fillRect(scrollIndicator.x, scrollIndicator.y, scrollIndicator.x + scrollIndicator.w - 1, scrollIndicator.y + scrollIndicator.h - 1);
-            }
+            display::setColor(hasFocusColor ? focusColor : style->color);
+            display::fillRect(scrollIndicator.x, scrollIndicator.y, scrollIndicator.x + scrollIndicator.w - 1, scrollIndicator.y + scrollIndicator.h - 1);
         }
         if (context.savedDirty) {
             display::markRenderBufferDirty();
