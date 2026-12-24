@@ -182,6 +182,11 @@ static void getDataText(const Value &data, char *text, int count) {
     }
 }
 
+// a number, and a text that asks for it, is drawn in a smaller font if it doesn't fit
+static bool usesSmallerFont(const Value &data) {
+    return data.getType() == VALUE_TYPE_FLOAT || (data.isString() && (data.getOptions() & STRING_OPTIONS_SMALLER_FONT));
+}
+
 // a label, an icon or the unit in its own style: drawn by drawValueParts
 static bool usesValueParts(const TextWidget *widget) {
     return widget->label || widget->icon || widget->trailingIcon || widget->displayOption == DISPLAY_OPTION_VALUE_AND_UNIT;
@@ -682,7 +687,7 @@ void TextWidgetState::renderParts(const TextWidget *widget, const Style *style, 
         style,
         active,
         &color, &backgroundColor,
-        data.getType() == VALUE_TYPE_FLOAT // useSmallerFontIfDoesNotFit
+        usesSmallerFont(data)
     );
 }
 
@@ -783,11 +788,11 @@ void TextWidgetState::renderText(const TextWidget *widget, const Style *style, b
                 style,
                 active,
                 &overrideColor, &overrideBackgroundColor,
+                usesSmallerFont(data)
 #if OPTION_KEYPAD
-                widget->data == EEZ_DATA_ID_KEYPAD_EDIT_UNIT,
-#else
-                false,
+                || widget->data == EEZ_DATA_ID_KEYPAD_EDIT_UNIT
 #endif
+                , // useSmallerFontIfDoesNotFit
                 cursorPosition,
                 xScroll
             );
@@ -806,7 +811,7 @@ void TextWidgetState::renderText(const TextWidget *widget, const Style *style, b
         style,
         active,
         &overrideColor, &overrideBackgroundColor,
-        data.getType() == VALUE_TYPE_FLOAT
+        usesSmallerFont(data)
 #if OPTION_KEYPAD
         || widget->data == EEZ_DATA_ID_KEYPAD_EDIT_UNIT
 #endif

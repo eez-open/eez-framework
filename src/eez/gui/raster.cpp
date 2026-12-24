@@ -476,18 +476,23 @@ void LineCoverage::addSegment(float ax, float ay, float bx, float by, float half
     float length2 = dx * dx + dy * dy;
     float length = sqrtf(length2);
 
+    // the line through a and b per row, and how far from it the reach goes
+    bool isLevel = !(fabsf(dy) > 1E-6f * length);
+    float dxPerRow = isLevel ? 0 : dx / dy;
+    float halfSpan = isLevel ? 0 : reach * length / fabsf(dy);
+    float inverseLength = length > 0 ? 1.0f / length : 0;
+    float columnMin = (float)(colStart - 1);
+    float columnMax = (float)(colEnd + 1);
+
     for (int row = rowStart; row <= rowEnd; row++) {
         float py = row + 0.5f;
 
         int col1 = colStart;
         int col2 = colEnd;
-        if (fabsf(dy) > 1E-6f * length) {
+        if (!isLevel) {
             // only the pixels within the reach from the line through a and b
             // (limited to the columns before the conversion to int)
-            float xLine = ax + dx * (py - ay) / dy;
-            float halfSpan = reach * length / fabsf(dy);
-            float columnMin = (float)(colStart - 1);
-            float columnMax = (float)(colEnd + 1);
+            float xLine = ax + (py - ay) * dxPerRow;
             col1 = maxi(col1, (int)floorf(minf(maxf(xLine - halfSpan - 0.5f, columnMin), columnMax)));
             col2 = mini(col2, (int)ceilf(minf(maxf(xLine + halfSpan - 0.5f, columnMin), columnMax)));
         }
@@ -498,6 +503,22 @@ void LineCoverage::addSegment(float ax, float ay, float bx, float by, float half
 
         float *cells = this->row(row - first);
         m_strip->ranges[row - first].add(col1, col2);
+
+        // between the ends of the segment for all the columns: the distance from
+        // the line, it is linear in the column
+        float along = (py - ay) * dy;
+        float alongFirst = (col1 + 0.5f - ax) * dx + along;
+        float alongLast = (col2 + 0.5f - ax) * dx + along;
+        if (minf(alongFirst, alongLast) >= 0 && maxf(alongFirst, alongLast) <= length2 && length2 > 0) {
+            float step = dy * inverseLength;
+            float offset = (py - ay) * dx * inverseLength;
+            for (int col = col1; col <= col2; col++) {
+                float distance = fabsf((col + 0.5f - ax) * step - offset);
+                float coverage = minf(distance + halfWidth, 0.5f) - maxf(distance - halfWidth, -0.5f);
+                cells[col] = maxf(cells[col], minf(coverage, 1.0f));
+            }
+            continue;
+        }
 
         for (int col = col1; col <= col2; col++) {
             float px = col + 0.5f;

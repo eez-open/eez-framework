@@ -821,7 +821,7 @@ static const char *RESERVED_value_type_name(const Value &value) {
     return "internal";
 }
 
-static bool compare_YT_DATA_GET_VALUE_FUNCTION_POINTER_value(const Value &a, const Value &b) {
+static bool compare_RESERVED_33_value(const Value &a, const Value &b) {
     return a.type == b.type && a.getUInt32() == b.getUInt32();
 }
 
@@ -851,13 +851,13 @@ static const char *TIME_ZONE_value_type_name(const Value &value) {
     return "internal";
 }
 
-static void YT_DATA_GET_VALUE_FUNCTION_POINTER_value_to_text(const Value &value, char *text, int count) {
+static void RESERVED_33_value_to_text(const Value &value, char *text, int count) {
     EEZ_UNUSED(value);
     EEZ_UNUSED(count);
     text[0] = 0;
 }
 
-static const char *YT_DATA_GET_VALUE_FUNCTION_POINTER_value_type_name(const Value &value) {
+static const char *RESERVED_33_value_type_name(const Value &value) {
     EEZ_UNUSED(value);
     return "internal";
 }

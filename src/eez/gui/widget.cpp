@@ -54,14 +54,12 @@
 #include <eez/gui/widgets/text.h>
 #include <eez/gui/widgets/toggle_button.h>
 #include <eez/gui/widgets/up_down.h>
-#include <eez/gui/widgets/yt_graph.h>
 #include <eez/gui/widgets/line_chart.h>
 #include <eez/gui/widgets/qr_code.h>
-#include <eez/gui/widgets/yt_chart.h>
+#include <eez/gui/widgets/chart.h>
 #include <eez/gui/widgets/checkbox.h>
 #include <eez/gui/widgets/radio.h>
 #include <eez/gui/widgets/spacer.h>
-#include <eez/gui/widgets/scope_chart.h>
 
 namespace eez {
 namespace gui {
@@ -96,6 +94,7 @@ struct NoneWidgetState : public WidgetState {
 static Widget g_noneWidget = { WIDGET_TYPE_NONE };
 
 struct ReservedWidgetState : public WidgetState {};
+using Reserved16WidgetState = ReservedWidgetState;
 
 // widget placementNew functions
 #define WIDGET_TYPE(NAME_PASCAL_CASE, NAME, ID) \
@@ -368,6 +367,11 @@ void enumWidget() {
         bool isVisible = !widget->visible || widgetState->isVisible.toBool();
 
         if (isVisible) {
+            // The size of the last frame too: a row or column is laid out with
+            // the data of now, but the states of the children (e.g. of the items
+            // of a List) are the ones that fitted in the size of the last frame.
+            widgetCursor.w = widgetState->w;
+            widgetCursor.h = widgetState->h;
             applyContentSize(widgetState);
     		g_findCallback();
         }

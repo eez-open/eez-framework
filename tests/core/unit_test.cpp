@@ -53,7 +53,7 @@ TEST("core/unit: getUnitFromName") {
 }
 
 TEST("core/unit: every unit name maps back to its unit") {
-    for (int unit = UNIT_NONE + 1; unit <= UNIT_NANO_SECOND; unit++) {
+    for (int unit = UNIT_NONE + 1; unit <= UNIT_MILLI_WATT_HOUR; unit++) {
         if (getUnitFromName(getUnitName((Unit)unit)) != unit) {
             test::fail(__FILE__, __LINE__, test::format("unit %d (%s)", unit, getUnitName((Unit)unit)));
         }

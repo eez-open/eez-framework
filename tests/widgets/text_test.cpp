@@ -173,6 +173,27 @@ TEST("widgets/text: file ellipsis does not cut a UTF-8 character") {
     CHECK_EQ(diffBlocks(T_ELLIPSIS[0], T_ELLIPSIS[1], T_REF[0], T_REF[1], T_ELLIPSIS[2], T_ELLIPSIS[3]), 0);
 }
 
+TEST("widgets/text: a text that asks for it is drawn in a smaller font if it doesn't fit") {
+    g_hooks.styleGetSmallerFont = [](font::Font &font) {
+        if (font.fontData != getFontData(FONT_ID_ROBOTO_CONDENSED)) {
+            return false;
+        }
+        font = font::Font(getFontData(FONT_ID_VROBOTO));
+        return true;
+    };
+    auto diffWithRef = [](const char *text, uint16_t options) {
+        g_native.ell = g_native.ref = text;
+        g_native.ellOptions |= options;
+        harness::frame();
+        return diffBlocks(T_ELLIPSIS[0], T_ELLIPSIS[1], T_REF[0], T_REF[1], T_ELLIPSIS[2], T_ELLIPSIS[3]);
+    };
+    static const char *LONG_TEXT = "oooooooooooooooooooo"; // 20 x 10 px, the widget is 120 px
+    show(PAGE_ID_W_TEXT);
+    CHECK_EQ(diffWithRef(LONG_TEXT, 0), 0);
+    CHECK_EQ(diffWithRef("ooooo", STRING_OPTIONS_SMALLER_FONT), 0);
+    CHECK(diffWithRef(LONG_TEXT, STRING_OPTIONS_SMALLER_FONT) > 0);
+}
+
 TEST("widgets/text: overridden style is used on a full redraw") {
     g_overrideWidget = pageWidget(PAGE_ID_W_TEXT, 2);
     g_overrideStyle = STYLE_ID_W_TXT_ALT;

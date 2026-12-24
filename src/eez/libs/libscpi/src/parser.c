@@ -612,6 +612,7 @@ size_t SCPI_ResultError(scpi_t * context, scpi_error_t * error) {
 size_t SCPI_ResultArbitraryBlockHeader(scpi_t * context, size_t len) {
     char block_header[12];
     size_t header_len;
+    size_t result;
     block_header[0] = '#';
     SCPI_UInt32ToStrBase((uint32_t) len, block_header + 2, 10, 10);
 
@@ -619,7 +620,9 @@ size_t SCPI_ResultArbitraryBlockHeader(scpi_t * context, size_t len) {
     block_header[1] = (char) (header_len + '0');
 
     context->arbitrary_reminding = len;
-    return writeData(context, block_header, header_len + 2);
+    result = writeDelimiter(context);
+    result += writeData(context, block_header, header_len + 2);
+    return result;
 }
 
 /**

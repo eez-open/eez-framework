@@ -32,23 +32,23 @@ int dragStartX;
 int dragStartPosition;
 
 int getSize(const WidgetCursor &widgetCursor) {
-    return ytDataGetSize(widgetCursor, widgetCursor.widget->data);
+    return scrollGetSize(widgetCursor, widgetCursor.widget->data);
 }
 
 int getPosition(const WidgetCursor &widgetCursor) {
-    return ytDataGetPosition(widgetCursor, widgetCursor.widget->data);
+    return scrollGetPosition(widgetCursor, widgetCursor.widget->data);
 }
 
 int getPositionIncrement(const WidgetCursor &widgetCursor) {
-    return ytDataGetPositionIncrement(widgetCursor, widgetCursor.widget->data);
+    return scrollGetPositionIncrement(widgetCursor, widgetCursor.widget->data);
 }
 
 int getPageSize(const WidgetCursor &widgetCursor) {
-    return ytDataGetPageSize(widgetCursor, widgetCursor.widget->data);
+    return scrollGetPageSize(widgetCursor, widgetCursor.widget->data);
 }
 
 void setPosition(const WidgetCursor &widgetCursor, int position) {
-    ytDataSetPosition(widgetCursor, widgetCursor.widget->data, position < 0 ? 0 : position);
+    scrollSetPosition(widgetCursor, widgetCursor.widget->data, position < 0 ? 0 : position);
 }
 
 void getThumbGeometry(int size, int position, int pageSize, int xTrack, int wTrack, int minThumbWidth, int &xThumb, int &widthThumb) {

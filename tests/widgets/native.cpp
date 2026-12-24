@@ -8,7 +8,6 @@
 #include "wtest.h"
 
 #include <eez/gui/display.h>
-#include <eez/gui/widgets/yt_graph.h>
 #include <eez/flow/flow_defs_v3.h>
 
 namespace wt {
@@ -26,17 +25,6 @@ static AppViewContext g_appViewContext;
 
 eez::gui::AppContext &appViewContext() {
     return g_appViewContext;
-}
-
-static float ytValue(uint32_t position, uint8_t valueIndex, float *max) {
-    float value = NAN;
-    if (valueIndex == 0 && position < g_native.yt.values.size()) {
-        value = g_native.yt.values[position];
-    }
-    if (max) {
-        *max = value;
-    }
-    return value;
 }
 
 static void canvasDraw(const eez::gui::WidgetCursor &widgetCursor) {
@@ -61,7 +49,8 @@ void data_w_ell(DataOperationEnum operation, const WidgetCursor &, Value &value)
 
 void data_w_ref(DataOperationEnum operation, const WidgetCursor &, Value &value) {
     if (operation == DATA_OPERATION_GET) {
-        value = Value::makeStringRef(g_native.ref.c_str(), -1, 0x4ef4ef01);
+        value = g_native.refPointer ? Value(g_native.refPointer, VALUE_TYPE_POINTER) :
+            Value::makeStringRef(g_native.ref.c_str(), -1, 0x4ef4ef01);
     }
 }
 
@@ -84,80 +73,6 @@ void data_w_counter_b(DataOperationEnum operation, const WidgetCursor &, Value &
     if (operation == DATA_OPERATION_GET) {
         g_native.counterB++;
         value = Value(2, VALUE_TYPE_INT32);
-    }
-}
-
-void data_w_yt(DataOperationEnum operation, const WidgetCursor &, Value &value) {
-    auto &yt = g_native.yt;
-    switch (operation) {
-    case DATA_OPERATION_GET:
-        value = Value(0, VALUE_TYPE_INT32);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_REFRESH_COUNTER:
-        value = Value(yt.refreshCounter, VALUE_TYPE_UINT32);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_GRAPH_UPDATE_METHOD:
-        value = Value(yt.method, VALUE_TYPE_UINT8);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_POSITION:
-        value = Value(yt.position, VALUE_TYPE_UINT32);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_SIZE:
-        value = Value(yt.size, VALUE_TYPE_UINT32);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_GET_VALUE_FUNC:
-        value = Value(wt::ytValue);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_STYLE:
-        value = Value(STYLE_ID_W_TRACE, VALUE_TYPE_UINT16);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_COLOR:
-        if (yt.color >= 0 && value.getUInt8() == 0) {
-            uint32_t c = (uint32_t)yt.color;
-            value = Value(display::setRuntimeColor(0, c & 0xFF, (c >> 8) & 0xFF, (c >> 16) & 0xFF), VALUE_TYPE_UINT16);
-        }
-        break;
-    case DATA_OPERATION_YT_DATA_GET_MIN:
-        value = Value(yt.min, VALUE_TYPE_FLOAT);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_MAX:
-        value = Value(yt.max, VALUE_TYPE_FLOAT);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_VERT_DIVISIONS:
-        value = Value(yt.vertDivisions, VALUE_TYPE_INT32);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_HORZ_DIVISIONS:
-        value = Value(yt.horzDivisions, VALUE_TYPE_INT32);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_DIV:
-        value = Value(yt.div, VALUE_TYPE_FLOAT);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_OFFSET:
-        value = Value(yt.offset, VALUE_TYPE_FLOAT);
-        break;
-    case DATA_OPERATION_YT_DATA_VALUE_IS_VISIBLE:
-        value = Value(value.getUInt8() == 0 ? 1 : 0, VALUE_TYPE_INT32);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_SHOW_LABELS:
-        value = Value(0, VALUE_TYPE_INT32);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_SELECTED_VALUE_INDEX:
-        value = Value(-1, VALUE_TYPE_INT32);
-        break;
-    case DATA_OPERATION_YT_DATA_IS_CURSOR_VISIBLE:
-        value = Value(yt.cursorVisible ? 1 : 0, VALUE_TYPE_INT32);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_CURSOR_OFFSET:
-        value = Value(yt.cursorOffset, VALUE_TYPE_UINT32);
-        break;
-    case DATA_OPERATION_YT_DATA_GET_CURSOR_X_VALUE:
-        value = Value(yt.cursorText.c_str());
-        break;
-    case DATA_OPERATION_YT_DATA_TOUCH_DRAG:
-        yt.touchDrags++;
-        break;
-    default:
-        break;
     }
 }
 

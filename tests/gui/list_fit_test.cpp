@@ -128,3 +128,75 @@ TEST("gui/list_fit: a list with a single item fit scrolls by one item") {
     CHECK_EQ(box.w, 300);
     CHECK_EQ(itemAt(430, 330), 1);
 }
+
+// A List as big as its items (WIDGET_FLAG_FIT_HEIGHT, _WIDTH): gui_list_content has a
+// list 120 px wide of items 100x40 with gaps of 10, a border and a padding, then a text
+// 100x30 in a column, and a horizontal list of items 30x50, then a text 40x50 in a row at
+// 220, 0. gui_content_items is the number of the items of both.
+static void showListContent(int count) {
+    g_contentItems = count;
+    app()->showPage(PAGE_ID_GUI_LIST_CONTENT);
+    harness::frame(2);
+    harness::advance(400);
+}
+
+// the y of the text below the vertical list, -1 if it is not shown
+static int belowY() {
+    for (int y = 0; y < 400; y++) {
+        auto box = itemBoxAt(50, y);
+        if (itemAt(50, y) == -1 && box.h == 30) {
+            return box.y;
+        }
+    }
+    return -1;
+}
+
+TEST("gui/list_fit: a list that fits its content is as high as its items") {
+    showListContent(3);
+    // the border and the padding of the style (gui/list_padding)
+    int insets = 10 + 14;
+    CHECK_EQ(belowY(), insets + 3 * 40 + 2 * 10);
+    auto box = itemBoxAt(60, 20);
+    CHECK_EQ(box.w, 100);
+    CHECK_EQ(box.h, 40);
+
+    // it follows the number of the items while the page is shown
+    g_contentItems = 6;
+    harness::frame(2);
+    CHECK_EQ(belowY(), insets + 6 * 40 + 5 * 10);
+    box = itemBoxAt(60, 10 + 5 * 50 + 1);
+    CHECK_EQ(box.h, 40);
+    g_contentItems = 1;
+    harness::frame(2);
+    CHECK_EQ(belowY(), insets + 40);
+    g_contentItems = 0;
+    harness::frame(2);
+    CHECK_EQ(belowY(), insets);
+}
+
+TEST("gui/list_fit: a horizontal list that fits its content is as wide as its items") {
+    showListContent(3);
+    auto box = itemBoxAt(220 + 60 + 1, 10);
+    CHECK_EQ(box.x, 220 + 60);
+    CHECK_EQ(box.w, 30);
+    box = itemBoxAt(220 + 90 + 1, 10);
+    CHECK_EQ(box.x, 220 + 90);
+    CHECK_EQ(box.w, 40);
+    g_contentItems = 5;
+    harness::frame(2);
+    box = itemBoxAt(220 + 150 + 1, 10);
+    CHECK_EQ(box.x, 220 + 150);
+    CHECK_EQ(box.w, 40);
+}
+
+TEST("gui/list_fit: the items changed after the last frame, the widgets are found as they were drawn") {
+    for (int count : { 6, 1 }) {
+        showListContent(count);
+        g_contentItems = 7 - count;
+        // the item of the last frame in both lists, the second one is after the first in the states
+        CHECK_EQ(itemAt(60, 10 + (count - 1) * 50 + 5), count - 1);
+        CHECK_EQ(itemAt(220 + (count - 1) * 30 + 5, 10), count - 1);
+        harness::frame(2);
+        CHECK_EQ(itemAt(220 + (6 - count) * 30 + 5, 10), 6 - count);
+    }
+}

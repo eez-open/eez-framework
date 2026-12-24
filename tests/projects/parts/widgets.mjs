@@ -68,12 +68,8 @@ export const STYLES = [
     style("w_line1", { color: "w_red" }),
     style("w_line2", { color: "w_yellow" }),
     // YT graph (background, grid in border color) and its trace
-    style("w_ytg", { color: "w_white", backgroundColor: "w_black", borderColor: "w_gray" }),
     // with a focused state: the cursor of the focused graph blue, its x value
     // yellow
-    style("w_ytg_focus", { color: "w_white", backgroundColor: "w_black", borderColor: "w_gray" }),
-    style("w_ytg_focus_focused", { state: "focused", useStyle: "w_ytg_focus", color: "w_yellow", backgroundColor: "w_blue" }),
-    style("w_trace", { color: "w_red", backgroundColor: "w_black" }),
     // list graph
     style("w_lg", { backgroundColor: "w_black" }),
     style("w_lg_cursor", { backgroundColor: "w_gray" }),
@@ -124,7 +120,6 @@ export const GLOBALS = [
     variable("w_xscroll", "string", null, { native: true }),
     variable("w_counter_a", "any", null, { native: true }),
     variable("w_counter_b", "any", null, { native: true }),
-    variable("w_yt", "any", null, { native: true }),
     variable("w_canvas", "any", null, { native: true }),
     variable("w_rol", "integer", null, { native: true }),
     variable("w_probe", "any", null, { native: true }),
@@ -330,33 +325,6 @@ PAGES.push(addPage("w_bar", [
         data: "w_a", min: "0", max: "100",
         refreshRate: "0", orientation: "left-right", displayValue: true,
         ...styles({ textStyle: "w_bar_text", line1Style: "w_line1", line2Style: "w_line2" }),
-    }),
-]));
-
-// YTGraph (native data)
-PAGES.push(addPage("w_yt", [
-    w("YTGraphWidget", "yt", 10, 10, 400, 200, "w_ytg", {
-        data: "w_yt",
-        ...styles({ y1Style: "w_trace", y2Style: "w_trace" }),
-    }),
-]));
-
-// YTGraph with a focused state style
-PAGES.push(addPage("w_yt_focus", [
-    w("YTGraphWidget", "yt_focus", 10, 10, 400, 200, "w_ytg_focus", {
-        data: "w_yt",
-        ...styles({ y1Style: "w_trace", y2Style: "w_trace" }),
-    }),
-]));
-
-// YTGraph as the item of a list (widget cursor 0, not -1)
-PAGES.push(addPage("w_yt_list", [
-    w("ListWidget", "yt_list", 10, 10, 400, 200, "default", {
-        data: "w_strs", listType: "vertical", gap: 0,
-        itemWidget: w("YTGraphWidget", "yt_list/yt", 0, 0, 400, 200, "w_ytg", {
-            data: "w_yt",
-            ...styles({ y1Style: "w_trace", y2Style: "w_trace" }),
-        }),
     }),
 ]));
 

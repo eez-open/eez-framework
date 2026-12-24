@@ -122,37 +122,16 @@ eez::flow::FlowState *pageFlowState(int pageId);
 ////////////////////////////////////////////////////////////////////////////////
 // native variables and actions (native.cpp)
 
-struct YtData {
-    uint8_t method = 2; // YT_GRAPH_UPDATE_METHOD_STATIC
-    uint32_t position = 0;
-    uint32_t size = 0;
-    std::vector<float> values; // value of the value index 0 at the position
-    float min = 0;
-    float max = 100;
-    float div = 25;
-    float offset = 0;
-    int vertDivisions = 4;
-    int horzDivisions = 4;
-    uint32_t refreshCounter = 0;
-    int touchDrags = 0;
-    // DATA_OPERATION_YT_DATA_GET_COLOR of the value index 0, as the runtime
-    // color 0: 0x00BBGGRR, -1 none
-    int64_t color = -1;
-    // the cursor: its offset from the position and its x value
-    bool cursorVisible = false;
-    uint32_t cursorOffset = 0;
-    std::string cursorText = "";
-};
-
 struct Native {
     std::string ell = "";
     uint16_t ellOptions = 0;
     std::string ref = "";
+    // instead of ref if set
+    void *refPointer = nullptr;
     std::string xscrollText = "";
     int xscroll = 0;
     int counterA = 0;
     int counterB = 0;
-    YtData yt;
     int canvasRefresh = 0;
     int canvasDraws = 0;
     uint32_t canvasColor = 0;

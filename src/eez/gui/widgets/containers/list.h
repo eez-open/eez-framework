@@ -45,6 +45,11 @@ struct ListWidget : public Widget {
 #define LIST_WIDGET_FIT_ITEMS_ALL 1
 #define LIST_WIDGET_FIT_ITEMS_SINGLE 2
 
+// The size of all the items of the list widgetCursor.widget, in the size of the item
+// widget, with the gaps, the padding and the border. w and h stay as they are with
+// LIST_WIDGET_FIT_ITEMS_SINGLE: the items are as big as the list.
+void ListWidget_getContentSize(WidgetCursor &widgetCursor, int &w, int &h);
+
 struct ListWidgetState : public ScrollableWidgetState {
     bool updateState() override;
     void enumChildren() override;

@@ -196,6 +196,18 @@ void setEncoderMode(const WidgetCursor &widgetCursor, int16_t id, EncoderMode en
 	DATA_OPERATION_FUNCTION(id, DATA_OPERATION_SET_ENCODER_MODE, widgetCursor, value);
 }
 
+bool incrementByEncoder(const WidgetCursor &widgetCursor, int16_t id, int counter) {
+    Value value(counter, VALUE_TYPE_INT32);
+    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_ENCODER_INCREMENT, widgetCursor, value);
+    return value.isBoolean() && value.getBoolean();
+}
+
+bool openEditor(const WidgetCursor &widgetCursor, int16_t id) {
+    Value value;
+    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_EDIT, widgetCursor, value);
+    return value.isBoolean() && value.getBoolean();
+}
+
 Value get(const WidgetCursor &widgetCursor, int16_t id) {
     Value value;
     DATA_OPERATION_FUNCTION(id, DATA_OPERATION_GET, widgetCursor, value);
@@ -273,170 +285,36 @@ Value getBitmapImage(const WidgetCursor &widgetCursor, int16_t id) {
     return value;
 }
 
-uint32_t ytDataGetRefreshCounter(const WidgetCursor &widgetCursor, int16_t id) {
+uint32_t scrollGetSize(const WidgetCursor &widgetCursor, int16_t id) {
     Value value;
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_REFRESH_COUNTER, widgetCursor, value);
+    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_SCROLL_GET_SIZE, widgetCursor, value);
     return value.getUInt32();
 }
 
-uint32_t ytDataGetSize(const WidgetCursor &widgetCursor, int16_t id) {
+uint32_t scrollGetPosition(const WidgetCursor &widgetCursor, int16_t id) {
     Value value;
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_SIZE, widgetCursor, value);
-    return value.getUInt32();
-
-}
-
-uint32_t ytDataGetPosition(const WidgetCursor &widgetCursor, int16_t id) {
-    Value value;
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_POSITION, widgetCursor, value);
+    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_SCROLL_GET_POSITION, widgetCursor, value);
     return value.getUInt32();
 }
 
-void ytDataSetPosition(const WidgetCursor &widgetCursor, int16_t id, uint32_t newPosition) {
+void scrollSetPosition(const WidgetCursor &widgetCursor, int16_t id, uint32_t newPosition) {
 	Value value(newPosition, VALUE_TYPE_UINT32);
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_SET_POSITION, widgetCursor, value);
+    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_SCROLL_SET_POSITION, widgetCursor, value);
 }
 
-uint32_t ytDataGetPositionIncrement(const WidgetCursor &widgetCursor, int16_t id) {
+uint32_t scrollGetPositionIncrement(const WidgetCursor &widgetCursor, int16_t id) {
     Value value;
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_POSITION_INCREMENT, widgetCursor, value);
+    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_SCROLL_GET_POSITION_INCREMENT, widgetCursor, value);
     if (value.isInt32OrLess()) {
         return value.getInt();
     }
     return 1;
 }
 
-uint32_t ytDataGetPageSize(const WidgetCursor &widgetCursor, int16_t id) {
+uint32_t scrollGetPageSize(const WidgetCursor &widgetCursor, int16_t id) {
     Value value;
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_PAGE_SIZE, widgetCursor, value);
+    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_SCROLL_GET_PAGE_SIZE, widgetCursor, value);
     return value.getUInt32();
-}
-
-const Style *ytDataGetStyle(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex) {
-    Value value(valueIndex, VALUE_TYPE_UINT8);
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_STYLE, widgetCursor, value);
-    return getStyle(value.getUInt16());
-}
-
-uint16_t ytDataGetColor(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex, const Style *style) {
-    Value value(valueIndex, VALUE_TYPE_UINT8);
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_COLOR, widgetCursor, value);
-    return value.getType() == VALUE_TYPE_UINT16 ? value.getUInt16() : style->color;
-}
-
-Value ytDataGetMin(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex) {
-    Value value(valueIndex, VALUE_TYPE_UINT8);
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_MIN, widgetCursor, value);
-    return value;
-}
-
-Value ytDataGetMax(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex) {
-    Value value(valueIndex, VALUE_TYPE_UINT8);
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_MAX, widgetCursor, value);
-    return value;
-}
-
-int ytDataGetVertDivisions(const WidgetCursor &widgetCursor, int16_t id) {
-    Value value;
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_VERT_DIVISIONS, widgetCursor, value);
-    return value.getInt();
-}
-
-int ytDataGetHorzDivisions(const WidgetCursor &widgetCursor, int16_t id) {
-    Value value;
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_HORZ_DIVISIONS, widgetCursor, value);
-    return value.getInt();
-}
-
-float ytDataGetDiv(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex) {
-    Value value(valueIndex, VALUE_TYPE_UINT8);
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_DIV, widgetCursor, value);
-    return value.getFloat();
-}
-
-float ytDataGetOffset(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex) {
-    Value value(valueIndex, VALUE_TYPE_UINT8);
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_OFFSET, widgetCursor, value);
-    return value.getFloat();
-}
-
-bool ytDataDataValueIsVisible(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex) {
-    Value value(valueIndex, VALUE_TYPE_UINT8);
-    DATA_OPERATION_FUNCTION(id, (DataOperationEnum)(DATA_OPERATION_YT_DATA_VALUE_IS_VISIBLE), widgetCursor, value);
-    return value.getInt();
-}
-
-bool ytDataGetShowLabels(const WidgetCursor &widgetCursor, int16_t id) {
-    Value value;
-    DATA_OPERATION_FUNCTION(id, (DataOperationEnum)(DATA_OPERATION_YT_DATA_GET_SHOW_LABELS), widgetCursor, value);
-    return value.getInt();
-}
-
-int8_t ytDataGetSelectedValueIndex(const WidgetCursor &widgetCursor, int16_t id) {
-    Value value;
-    DATA_OPERATION_FUNCTION(id, (DataOperationEnum)(DATA_OPERATION_YT_DATA_GET_SELECTED_VALUE_INDEX), widgetCursor, value);
-    return (int8_t)value.getInt();
-}
-
-void ytDataGetLabel(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex, char *text, int count) {
-    text[0] = 0;
-    YtDataGetLabelParams params = {
-        valueIndex,
-        text,
-        count
-    };
-    Value value(&params, VALUE_TYPE_POINTER);
-    DATA_OPERATION_FUNCTION(id, (DataOperationEnum)(DATA_OPERATION_YT_DATA_GET_LABEL), widgetCursor, value);
-}
-
-Value::YtDataGetValueFunctionPointer ytDataGetGetValueFunc(const WidgetCursor &widgetCursor, int16_t id) {
-    Value value;
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_GET_VALUE_FUNC, widgetCursor, value);
-    return value.getYtDataGetValueFunctionPointer();
-}
-
-uint8_t ytDataGetGraphUpdateMethod(const WidgetCursor &widgetCursor, int16_t id) {
-    Value value;
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_GRAPH_UPDATE_METHOD, widgetCursor, value);
-    return value.getUInt8();
-}
-
-float ytDataGetPeriod(const WidgetCursor &widgetCursor, int16_t id) {
-    Value value;
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_PERIOD, widgetCursor, value);
-    return value.getFloat();
-}
-
-uint8_t *ytDataGetBookmarks(const WidgetCursor &widgetCursor, int16_t id) {
-	Value value;
-	DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_BOOKMARKS, widgetCursor, value);
-    if (value.getType() == VALUE_TYPE_POINTER) {
-        return (uint8_t *)value.getVoidPointer();
-    }
-    return nullptr;
-}
-
-bool ytDataIsCursorVisible(const WidgetCursor &widgetCursor, int16_t id) {
-    Value value;
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_IS_CURSOR_VISIBLE, widgetCursor, value);
-    return value.getInt() == 1;
-}
-
-uint32_t ytDataGetCursorOffset(const WidgetCursor &widgetCursor, int16_t id) {
-    Value value;
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_CURSOR_OFFSET, widgetCursor, value);
-    return value.getUInt32();
-}
-
-Value ytDataGetCursorXValue(const WidgetCursor &widgetCursor, int16_t id) {
-    Value value;
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_GET_CURSOR_X_VALUE, widgetCursor, value);
-    return value;
-}
-
-void ytDataTouchDrag(const WidgetCursor &widgetCursor, int16_t id, TouchDrag *touchDrag) {
-    Value value = Value(touchDrag, VALUE_TYPE_POINTER);
-    DATA_OPERATION_FUNCTION(id, DATA_OPERATION_YT_DATA_TOUCH_DRAG, widgetCursor, value);
 }
 
 int getTextCursorPosition(const WidgetCursor &widgetCursor, int16_t id) {

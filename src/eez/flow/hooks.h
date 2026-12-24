@@ -14,6 +14,7 @@
 #include <stdlib.h>
 
 #include <eez/flow/private.h>
+#include <eez/flow/yt_history.h>
 
 #if defined(EEZ_FOR_LVGL)
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
@@ -88,16 +89,16 @@ extern void (*setModuleFieldHook)(uint32_t moduleFieldId, const Value &sourceVal
 // assets with that index runs, as for the main assets).
 extern bool (*executeExternalNativeActionHook)(FlowState *flowState, int nativeActionIndex, const Value &inputValue);
 
-// YT history of a DIB field (YTChart widget traces): copies the count values
-// that end before endPosition (YT_HISTORY_NEWEST - up to the newest value) to
-// values, NAN where there is no value. position is the number of values since
-// the history start (the newest value is at position - 1) and period the
-// seconds per value. Returns false if the field has no YT history.
-static const uint32_t YT_HISTORY_NEWEST = 0xFFFFFFFF;
-extern bool (*getModuleFieldYtHistoryHook)(uint32_t moduleFieldId, uint32_t endPosition, float *values, uint32_t count, uint32_t &position, float &period);
+// YT history of a module field (the traces of the Chart widget): copies the
+// count values that end before endPosition (YT_HISTORY_NEWEST - up to the newest
+// value) to values, without a value (min NAN) where there is none. position is
+// the number of values since the history start (the newest value is at position
+// - 1) and period the seconds per value. Returns false if the field has no YT
+// history.
+extern bool (*getModuleFieldYtHistoryHook)(uint32_t moduleFieldId, uint32_t endPosition, YtHistoryValue *values, uint32_t count, uint32_t &position, float &period);
 
-// The trace a module shows of a trace field (ScopeChart widget traces): copies
-// up to maxPoints points of it to points (a min and a max for each point,
+// The trace a module shows of a trace field (the traces of the Chart widget):
+// copies up to maxPoints points of it to points (a min and a max for each point,
 // 1/1000 of a division, 0 in the middle, positive up, min > max: no value; see
 // "Traces" in bb3-protocol.h), points can be nullptr. numPoints is the number
 // of points of the trace (0: none), capture the number of the capture it is

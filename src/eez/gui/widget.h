@@ -45,7 +45,7 @@ namespace gui {
     WIDGET_TYPE(Reserved,      RESERVED,       13) \
     WIDGET_TYPE(BarGraph,      BAR_GRAPH,      14) \
     WIDGET_TYPE(UserWidget,    USER_WIDGET,    15) \
-    WIDGET_TYPE(YTGraph,       YT_GRAPH,       16) \
+    WIDGET_TYPE(Reserved16,    RESERVED_16,    16) \
     WIDGET_TYPE(UpDown,        UP_DOWN,        17) \
     WIDGET_TYPE(ListGraph,     LIST_GRAPH,     18) \
     WIDGET_TYPE(AppView,       APP_VIEW,       19) \
@@ -60,11 +60,10 @@ namespace gui {
 	WIDGET_TYPE(DropDownList,  DROP_DOWN_LIST, 28) \
     WIDGET_TYPE(LineChart,     LINE_CHART,     29) \
     WIDGET_TYPE(QRCode,        QR_CODE,        30) \
-    WIDGET_TYPE(YTChart,       YT_CHART,       31) \
+    WIDGET_TYPE(Chart,         CHART,          31) \
     WIDGET_TYPE(Checkbox,      CHECKBOX,       32) \
     WIDGET_TYPE(Radio,         RADIO,          33) \
     WIDGET_TYPE(Spacer,        SPACER,         34) \
-    WIDGET_TYPE(ScopeChart,    SCOPE_CHART,    35) \
 
 #define WIDGET_TYPE(NAME_PASCAL_CASE, NAME, ID) WIDGET_TYPE_##NAME = ID,
 enum WidgetTypes {

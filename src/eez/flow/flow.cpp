@@ -813,7 +813,7 @@ void dataOperation(int16_t dataId, DataOperationEnum operation, const WidgetCurs
 			} else {
 				setValue(flowDataId, widgetCursor, value);
 			}
-		} else if (operation == DATA_OPERATION_YT_DATA_GET_SIZE) {
+		} else if (operation == DATA_OPERATION_SCROLL_GET_SIZE) {
             Value arrayValue;
             getValue(flowDataId, operation, widgetCursor, arrayValue);
             if (isScrollbarState(arrayValue)) {
@@ -822,7 +822,7 @@ void dataOperation(int16_t dataId, DataOperationEnum operation, const WidgetCurs
                 // not supported, value stays undefined
                 value = Value();
             }
-        } else if (operation == DATA_OPERATION_YT_DATA_GET_PAGE_SIZE) {
+        } else if (operation == DATA_OPERATION_SCROLL_GET_PAGE_SIZE) {
             Value arrayValue;
             getValue(flowDataId, operation, widgetCursor, arrayValue);
             if (isScrollbarState(arrayValue)) {
@@ -830,7 +830,7 @@ void dataOperation(int16_t dataId, DataOperationEnum operation, const WidgetCurs
             } else {
                 value = 0;
             }
-        } else if (operation == DATA_OPERATION_YT_DATA_GET_POSITION_INCREMENT) {
+        } else if (operation == DATA_OPERATION_SCROLL_GET_POSITION_INCREMENT) {
             Value arrayValue;
             getValue(flowDataId, operation, widgetCursor, arrayValue);
             if (isScrollbarState(arrayValue)) {
@@ -838,7 +838,7 @@ void dataOperation(int16_t dataId, DataOperationEnum operation, const WidgetCurs
             } else {
                 value = 0;
             }
-        } else if (operation == DATA_OPERATION_YT_DATA_GET_POSITION) {
+        } else if (operation == DATA_OPERATION_SCROLL_GET_POSITION) {
             Value arrayValue;
             getValue(flowDataId, operation, widgetCursor, arrayValue);
             if (isScrollbarState(arrayValue)) {
@@ -846,7 +846,7 @@ void dataOperation(int16_t dataId, DataOperationEnum operation, const WidgetCurs
             } else {
                 value = 0;
             }
-        } else if (operation == DATA_OPERATION_YT_DATA_SET_POSITION) {
+        } else if (operation == DATA_OPERATION_SCROLL_SET_POSITION) {
             Value arrayValue;
             getValue(flowDataId, operation, widgetCursor, arrayValue);
             if (isScrollbarState(arrayValue)) {

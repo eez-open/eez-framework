@@ -25,7 +25,7 @@
 // - The size of a child on each axis is its own size, or the size of its
 //   content with WIDGET_FLAG_FIT_WIDTH / WIDGET_FLAG_FIT_HEIGHT (Text and
 //   DisplayData: the text in the font of the style with the padding and the
-//   borders; a row or column: its visible children). A hidden child takes no
+//   borders; a row or column: its visible children; a List: all its items). A hidden child takes no
 //   space.
 // - A child with WIDGET_FLAG_GROW starts at 0 on the main axis (as the CSS
 //   flex: 1): the free space of the main axis is shared by these children in

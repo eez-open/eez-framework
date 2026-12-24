@@ -59,6 +59,7 @@ export const GLOBALS = [
     variable("gui_grid_items", "array:integer", `[${range(60).join(", ")}]`),
     variable("gui_resize_items", "array:integer", `[${range(8).join(", ")}]`),
     variable("gui_fit_items", "array:integer", `[${range(3).join(", ")}]`),
+    variable("gui_content_items", "integer", null, { native: true }),
     // native, implemented in tests/gui/gui_app.cpp
     variable("gui_enabled", "boolean", null, { native: true }),
     variable("gui_switch", "boolean", null, { native: true }),
@@ -372,7 +373,33 @@ const LIST_PADDING = page("gui_list_padding", [
     }),
 ]);
 
+// Lists as big as their items: a column 200x400 at 0, 0 with a list of gui_content_items items
+// 100x40 with gaps of 10 and the padding of gui_list_padded, and a text 100x30 below it, and a
+// row 400x100 at 220, 0 with a horizontal list of the same number of items 30x50 and a text
+// 40x50.
+const LIST_CONTENT = page("gui_list_content", [
+    widget("ContainerWidget", "gui/list_content/column", 0, 0, 200, 400, "gui_list", {
+        layout: "vertical", gap: 0, widgets: [
+            widget("ListWidget", "gui/list_content/list", 0, 0, 120, 100, "gui_list_padded", {
+                data: "gui_content_items", fitToContent: "height",
+                listType: "vertical", gap: 10, itemWidget: resizeItem("gui/list_content/list_item", 100, 40),
+            }),
+            resizeItem("gui/list_content/below", 100, 30),
+        ],
+    }),
+    widget("ContainerWidget", "gui/list_content/row", 220, 0, 400, 100, "gui_list", {
+        layout: "horizontal", gap: 0, widgets: [
+            widget("ListWidget", "gui/list_content/horizontal", 0, 0, 200, 50, "gui_list", {
+                data: "gui_content_items", fitToContent: "width",
+                listType: "horizontal", gap: 0, itemWidget: resizeItem("gui/list_content/horizontal_item", 30, 50),
+            }),
+            resizeItem("gui/list_content/right", 40, 50),
+        ],
+    }),
+]);
+
 export const PAGES = [PAGE_A, PAGE_B, POPUP, POPUP2, DIALOG, TRANSPARENT, YES_NO, numericKeypad(), textKeypad(), LISTS,
-    SCROLL, SCROLL_WIDGETS, ROUNDED, LIGHT, SWITCH_ROWS, RESIZE, SCROLL_LIST, LIST_FIT, LIST_PADDING];
+    SCROLL, SCROLL_WIDGETS, ROUNDED, LIGHT, SWITCH_ROWS, RESIZE, SCROLL_LIST, LIST_FIT, LIST_PADDING,
+    LIST_CONTENT];
 
 export const USER_WIDGETS = [RESIZE_VIEW];

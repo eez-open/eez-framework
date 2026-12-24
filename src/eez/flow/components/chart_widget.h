@@ -15,32 +15,44 @@
 namespace eez {
 namespace flow {
 
-// Trace of the ScopeChart widget: the trace of a trace field of the module
-// (see getModuleTraceHook).
-struct ScopeChartTrace {
-    // index of the trace field in the module metadata
+// ChartTrace.type
+#define CHART_TRACE_TYPE_FIELD 0 // the YT history of the field (getModuleFieldYtHistoryHook)
+#define CHART_TRACE_TYPE_TRACE 1 // the trace of the trace field (getModuleTraceHook)
+
+// Trace of the Chart widget, of a module field.
+struct ChartTrace {
+    // index of the field in the module metadata (as DibModule.field)
     uint16_t fieldIndex;
     uint16_t color;
-    // expression, if the trace is drawn
+    // CHART_TRACE_TYPE_...
+    uint8_t type;
+    // CHART_TRACE_TYPE_FIELD: bit 0..7 of a bit field, drawn as a digital trace
+    // in a lane of its own, -1 for a value trace
+    int8_t bit;
+    uint16_t reserved;
+    // expressions, the y range of a value trace of CHART_TRACE_TYPE_FIELD and
+    // if the trace is drawn
+    AssetsPtr<uint8_t> min;
+    AssetsPtr<uint8_t> max;
     AssetsPtr<uint8_t> visible;
 };
 
-// ScopeChartMarker.side
-#define SCOPE_CHART_MARKER_SIDE_LEFT 0
-#define SCOPE_CHART_MARKER_SIDE_RIGHT 1
-#define SCOPE_CHART_MARKER_SIDE_TOP 2
-#define SCOPE_CHART_MARKER_SIDE_BOTTOM 3
+// ChartMarker.side
+#define CHART_MARKER_SIDE_LEFT 0
+#define CHART_MARKER_SIDE_RIGHT 1
+#define CHART_MARKER_SIDE_TOP 2
+#define CHART_MARKER_SIDE_BOTTOM 3
 
-// ScopeChartMarker.flags: a dashed line across the chart at the position
-#define SCOPE_CHART_MARKER_FLAG_LINE 1
+// ChartMarker.flags: a dashed line across the chart at the position
+#define CHART_MARKER_FLAG_LINE 1
 
-// Marker of the ScopeChart widget at an edge of the chart (e.g. the ground of
-// a channel at the left, the trigger level at the right, the trigger position
-// at the top).
-struct ScopeChartMarker {
-    // SCOPE_CHART_MARKER_SIDE_...
+// Marker of the Chart widget at an edge of the chart (e.g. the ground of a
+// channel at the left, the trigger level at the right, the trigger position at
+// the top).
+struct ChartMarker {
+    // CHART_MARKER_SIDE_...
     uint8_t side;
-    // SCOPE_CHART_MARKER_FLAG_...
+    // CHART_MARKER_FLAG_...
     uint8_t flags;
     uint16_t color;
     // text in the marker, e.g. "1" or "T"
@@ -52,9 +64,9 @@ struct ScopeChartMarker {
     AssetsPtr<uint8_t> visible;
 };
 
-struct ScopeChartWidgetComponent : public Component {
-    ListOfAssetsPtr<ScopeChartTrace> traces;
-    ListOfAssetsPtr<ScopeChartMarker> markers;
+struct ChartWidgetComponent : public Component {
+    ListOfAssetsPtr<ChartTrace> traces;
+    ListOfAssetsPtr<ChartMarker> markers;
 };
 
 } // flow

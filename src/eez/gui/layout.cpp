@@ -23,6 +23,7 @@
 #include <eez/gui/gui.h>
 #include <eez/gui/layout.h>
 #include <eez/gui/widgets/containers/container.h>
+#include <eez/gui/widgets/containers/list.h>
 #include <eez/gui/widgets/text.h>
 #include <eez/gui/widgets/display_data.h>
 #include <eez/gui/widgets/input.h>
@@ -88,6 +89,8 @@ static void getChildSize(WidgetCursor &cursor, const Widget *child, int &w, int 
     cursor.widget = child;
     if (isTextWidgetType(child->type)) {
         TextWidget_getContentSize(cursor, contentW, contentH);
+    } else if (child->type == WIDGET_TYPE_LIST) {
+        ListWidget_getContentSize(cursor, contentW, contentH);
     } else if (isRowOrColumn(child)) {
         getRowOrColumnContentSize(cursor, contentW, contentH);
     }

@@ -369,7 +369,7 @@ TEST("widgets/list: the data of a list is evaluated once per frame") {
     show(PAGE_ID_W_LIST_COUNT);
     int before = g_native.counterArrGets;
     harness::frame(5);
-    // COUNT only: YT_DATA_GET_SIZE is asked for a new state or after a change
+    // COUNT only: SCROLL_GET_SIZE is asked for a new state or after a change
     // (WP2: both evaluated the expression in every frame)
     CHECK(g_native.counterArrGets - before <= 5);
 }

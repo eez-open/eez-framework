@@ -83,6 +83,10 @@ int getListItemSize(const Widget *list, bool horizontal, int itemSize, int gap, 
         return itemSize;
     }
 
+    if (list->type == WIDGET_TYPE_LIST && (list->flags & (horizontal ? WIDGET_FLAG_FIT_WIDTH : WIDGET_FLAG_FIT_HEIGHT))) {
+        return itemSize;
+    }
+
     if (itemSize == designSize) {
         return size;
     }
@@ -155,7 +159,7 @@ static void addScrollRequest(const WidgetCursor &list, int position) {
 bool ScrollableWidgetState::updateScrollState(const WidgetCursor &widgetCursor, int16_t data, int visibleLines, bool hasPreviousState) {
     bool changed = false;
 
-    // The data is asked if it supports DATA_OPERATION_YT_DATA_GET_SIZE only
+    // The data is asked if it supports DATA_OPERATION_SCROLL_GET_SIZE only
     // for a new state or after a change (e.g. of the count), otherwise the
     // data (e.g. an expression) would be evaluated twice in every frame. If it
     // is supported, the size is needed in every frame anyway, and it also
@@ -163,7 +167,7 @@ bool ScrollableWidgetState::updateScrollState(const WidgetCursor &widgetCursor, 
     int size = 0;
     if (!hasPreviousState || !localPosition) {
         Value sizeValue;
-        DATA_OPERATION_FUNCTION(data, DATA_OPERATION_YT_DATA_GET_SIZE, widgetCursor, sizeValue);
+        DATA_OPERATION_FUNCTION(data, DATA_OPERATION_SCROLL_GET_SIZE, widgetCursor, sizeValue);
         localPosition = sizeValue.getType() == VALUE_TYPE_UNDEFINED;
         size = (int)sizeValue.getUInt32();
     }
@@ -199,10 +203,10 @@ bool ScrollableWidgetState::updateScrollState(const WidgetCursor &widgetCursor, 
             newStartPosition = maxPosition * itemsPerLine;
         }
     } else {
-        int pageSize = ytDataGetPageSize(widgetCursor, data);
+        int pageSize = scrollGetPageSize(widgetCursor, data);
         // last line can be only partially filled
         maxPosition = size > pageSize ? (size - pageSize + itemsPerLine - 1) / itemsPerLine : 0;
-        newStartPosition = ytDataGetPosition(widgetCursor, data);
+        newStartPosition = scrollGetPosition(widgetCursor, data);
     }
     touchScrollable = maxPosition > 0 && pitch > 0;
 
@@ -605,7 +609,7 @@ static void setTouchScroll(float scroll) {
             g_localPosition = position * ts.itemsPerLine;
             ts.list.appContext->getWidgetMemory().setScrollPosition(ts.pageInstanceId, ts.list, g_localPosition);
         } else {
-            ytDataSetPosition(ts.list, ts.list.widget->data, position * ts.itemsPerLine);
+            scrollSetPosition(ts.list, ts.list.widget->data, position * ts.itemsPerLine);
         }
     }
 
@@ -821,7 +825,7 @@ static void setListPosition(const WidgetCursor &list, int position) {
         addScrollRequest(list, position);
         list.appContext->getWidgetMemory().setScrollPosition(state->pageInstanceId, list, position);
     } else {
-        ytDataSetPosition(list, list.widget->data, position);
+        scrollSetPosition(list, list.widget->data, position);
     }
 }
 
@@ -830,7 +834,7 @@ static void setListPosition(const WidgetCursor &list, int position) {
 static int getListPosition(const WidgetCursor &list) {
     auto state = (ScrollableWidgetState *)list.currentState;
     if (!state->localPosition) {
-        return ytDataGetPosition(list, list.widget->data);
+        return scrollGetPosition(list, list.widget->data);
     }
     auto request = findScrollRequest(list);
     if (request) {

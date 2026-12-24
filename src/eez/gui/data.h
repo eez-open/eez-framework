@@ -80,35 +80,21 @@ enum DataOperationEnum {
     DATA_OPERATION_IS_BLINKING,
     DATA_OPERATION_IS_VALID_VALUE,
     DATA_OPERATION_SET,
-    DATA_OPERATION_YT_DATA_GET_REFRESH_COUNTER,
-    DATA_OPERATION_YT_DATA_GET_SIZE,
-    DATA_OPERATION_YT_DATA_GET_POSITION,
-    DATA_OPERATION_YT_DATA_SET_POSITION,
-    DATA_OPERATION_YT_DATA_GET_POSITION_INCREMENT,
-    DATA_OPERATION_YT_DATA_GET_PAGE_SIZE,
-    DATA_OPERATION_YT_DATA_GET_STYLE,
-    DATA_OPERATION_YT_DATA_GET_MIN,
-    DATA_OPERATION_YT_DATA_GET_MAX,
-    DATA_OPERATION_YT_DATA_GET_HORZ_DIVISIONS,
-    DATA_OPERATION_YT_DATA_GET_VERT_DIVISIONS,
-    DATA_OPERATION_YT_DATA_GET_DIV,
-    DATA_OPERATION_YT_DATA_GET_OFFSET,
-    DATA_OPERATION_YT_DATA_VALUE_IS_VISIBLE,
-    DATA_OPERATION_YT_DATA_GET_SHOW_LABELS,
-    DATA_OPERATION_YT_DATA_GET_SELECTED_VALUE_INDEX,
-    DATA_OPERATION_YT_DATA_GET_LABEL,
-    DATA_OPERATION_YT_DATA_GET_GET_VALUE_FUNC,
-    DATA_OPERATION_YT_DATA_GET_GRAPH_UPDATE_METHOD,
-    DATA_OPERATION_YT_DATA_GET_PERIOD,
-	DATA_OPERATION_YT_DATA_GET_BOOKMARKS,
-    DATA_OPERATION_YT_DATA_IS_CURSOR_VISIBLE,
-    DATA_OPERATION_YT_DATA_GET_CURSOR_OFFSET,
-    DATA_OPERATION_YT_DATA_GET_CURSOR_X_VALUE,
-    DATA_OPERATION_YT_DATA_TOUCH_DRAG,
+    DATA_OPERATION_SCROLL_GET_SIZE,
+    DATA_OPERATION_SCROLL_GET_POSITION,
+    DATA_OPERATION_SCROLL_SET_POSITION,
+    DATA_OPERATION_SCROLL_GET_POSITION_INCREMENT,
+    DATA_OPERATION_SCROLL_GET_PAGE_SIZE,
     DATA_OPERATION_GET_CANVAS_REFRESH_STATE,
     DATA_OPERATION_GET_TEXT_CURSOR_POSITION,
     DATA_OPERATION_GET_X_SCROLL,
-    DATA_OPERATION_YT_DATA_GET_COLOR
+    // The value is the number of the encoder detents (int32). Data that changes its
+    // value by them itself (e.g. a time, that doesn't fit in a float, or a value with
+    // steps of its own) returns true, otherwise the value is changed as a number.
+    DATA_OPERATION_ENCODER_INCREMENT,
+    // The value is to be edited (a tap on the field). Data that has an editor of its own
+    // opens it and returns true, otherwise it is edited on a keypad.
+    DATA_OPERATION_EDIT
 };
 
 int count(const WidgetCursor &widgetCursor, int16_t id);
@@ -140,6 +126,10 @@ void getLabel(const WidgetCursor &widgetCursor, int16_t id, char *text, int coun
 void getEncoderStepValues(const WidgetCursor &widgetCursor, int16_t id, StepValues &stepValues);
 void setEncoderMode(const WidgetCursor &widgetCursor, int16_t id, EncoderMode encoderMode);
 
+// false if the data doesn't do it itself (DATA_OPERATION_ENCODER_INCREMENT, DATA_OPERATION_EDIT)
+bool incrementByEncoder(const WidgetCursor &widgetCursor, int16_t id, int counter);
+bool openEditor(const WidgetCursor &widgetCursor, int16_t id);
+
 Value get(const WidgetCursor &widgetCursor, int16_t id);
 // undefined for a valid value, else the error message (a string value)
 Value isValidValue(const WidgetCursor &widgetCursor, int16_t id, Value value);
@@ -157,48 +147,11 @@ Value getEditValue(const WidgetCursor &widgetCursor, int16_t id);
 
 Value getBitmapImage(const WidgetCursor &widgetCursor, int16_t id);
 
-uint32_t ytDataGetRefreshCounter(const WidgetCursor &widgetCursor, int16_t id);
-uint32_t ytDataGetSize(const WidgetCursor &widgetCursor, int16_t id);
-uint32_t ytDataGetPosition(const WidgetCursor &widgetCursor, int16_t id);
-void ytDataSetPosition(const WidgetCursor &widgetCursor, int16_t id, uint32_t newPosition);
-uint32_t ytDataGetPositionIncrement(const WidgetCursor &widgetCursor, int16_t id);
-uint32_t ytDataGetPageSize(const WidgetCursor &widgetCursor, int16_t id);
-const Style *ytDataGetStyle(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex);
-// The color index of the value: the one the data gives
-// (DATA_OPERATION_YT_DATA_GET_COLOR, a VALUE_TYPE_UINT16, e.g. a runtime
-// color, see display::setRuntimeColor), else the color of the style of the
-// value (ytDataGetStyle).
-uint16_t ytDataGetColor(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex, const Style *style);
-Value ytDataGetMin(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex);
-Value ytDataGetMax(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex);
-int ytDataGetVertDivisions(const WidgetCursor &widgetCursor, int16_t id);
-int ytDataGetHorzDivisions(const WidgetCursor &widgetCursor, int16_t id);
-float ytDataGetDiv(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex);
-float ytDataGetOffset(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex);
-bool ytDataDataValueIsVisible(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex);
-bool ytDataGetShowLabels(const WidgetCursor &widgetCursor, int16_t id);
-int8_t ytDataGetSelectedValueIndex(const WidgetCursor &widgetCursor, int16_t id);
-struct YtDataGetLabelParams {
-    uint8_t valueIndex;
-    char *text;
-    int count;
-};
-void ytDataGetLabel(const WidgetCursor &widgetCursor, int16_t id, uint8_t valueIndex, char *text, int count);
-Value::YtDataGetValueFunctionPointer ytDataGetGetValueFunc(const WidgetCursor &widgetCursor, int16_t id);
-uint8_t ytDataGetGraphUpdateMethod(const WidgetCursor &widgetCursor, int16_t id);
-float ytDataGetPeriod(const WidgetCursor &widgetCursor, int16_t id);
-uint8_t *ytDataGetBookmarks(const WidgetCursor &widgetCursor, int16_t id);
-bool ytDataIsCursorVisible(const WidgetCursor &widgetCursor, int16_t id);
-uint32_t ytDataGetCursorOffset(const WidgetCursor &widgetCursor, int16_t id);
-Value ytDataGetCursorXValue(const WidgetCursor &widgetCursor, int16_t id);
-
-struct TouchDrag {
-	const WidgetCursor &widgetCursor;
-    EventType type;
-    int x;
-    int y;
-};
-void ytDataTouchDrag(const WidgetCursor &widgetCursor, int16_t id, TouchDrag *touchDrag);
+uint32_t scrollGetSize(const WidgetCursor &widgetCursor, int16_t id);
+uint32_t scrollGetPosition(const WidgetCursor &widgetCursor, int16_t id);
+void scrollSetPosition(const WidgetCursor &widgetCursor, int16_t id, uint32_t newPosition);
+uint32_t scrollGetPositionIncrement(const WidgetCursor &widgetCursor, int16_t id);
+uint32_t scrollGetPageSize(const WidgetCursor &widgetCursor, int16_t id);
 
 int getTextCursorPosition(const WidgetCursor &widgetCursor, int16_t id);
 int getXScroll(const WidgetCursor &widgetCursor);

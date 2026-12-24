@@ -28,10 +28,10 @@ namespace gui {
 // a line is one row (if items flow in rows, it scrolls vertically) or one
 // column (if items flow in columns, it scrolls horizontally).
 //
-// If widget data supports DATA_OPERATION_YT_DATA_GET_SIZE, _GET_PAGE_SIZE,
+// If widget data supports DATA_OPERATION_SCROLL_GET_SIZE, _GET_PAGE_SIZE,
 // _GET_POSITION and _SET_POSITION (same as for the ScrollBar widget), the
 // widget is scrollable when size > page size and the position (in items) is
-// kept in the data. Otherwise (YT_DATA_GET_SIZE returns undefined value), the
+// kept in the data. Otherwise (SCROLL_GET_SIZE returns undefined value), the
 // widget is scrollable when its lines don't fit inside it and the position is
 // kept in the widget state. The widget is dragged with a finger, keeps moving
 // after a flick, and comes to rest aligned to a line. If the line is exactly
@@ -60,8 +60,9 @@ void getScrollPaddingBox(const Widget *widget, int &x, int &y, int &w, int &h);
 // kept, the pitch is scaled). A list that stretches in that dimension (pinned
 // to both edges, or growing in a row or column) shows more or fewer items
 // instead: its item keeps its size. An item as large as the list in the design
-// always follows the list. A List doesn't use it along the list with
-// LIST_WIDGET_FIT_ITEMS_ALL and with _SINGLE not at all.
+// always follows the list. The item of a List that has the size of its items in
+// that dimension (WIDGET_FLAG_FIT_WIDTH, _HEIGHT) keeps its size. A List doesn't
+// use it along the list with LIST_WIDGET_FIT_ITEMS_ALL and with _SINGLE not at all.
 int getListItemSize(const Widget *list, bool horizontal, int itemSize, int gap, int size);
 
 struct ScrollableWidgetState : public WidgetState {
@@ -70,7 +71,7 @@ struct ScrollableWidgetState : public WidgetState {
     int pixelOffset;
     int renderedPixelOffset = 0;
     bool touchScrollable;
-    // widget data doesn't support DATA_OPERATION_YT_DATA_GET_SIZE, ..., so
+    // widget data doesn't support DATA_OPERATION_SCROLL_GET_SIZE, ..., so
     // startPosition is not taken from the data but kept here (set by touch
     // scroll). Touch scroll also keeps it for the page on the stack (see
     // WIDGET_MEMORY_SCROLL_POSITION), from where a new state takes it.

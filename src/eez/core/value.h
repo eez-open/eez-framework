@@ -45,6 +45,8 @@ namespace gui {
 #define VALUE_OPTIONS_PERSISTENT (1 << 1)
 
 #define STRING_OPTIONS_FILE_ELLIPSIS (1 << 1)
+// a text that doesn't fit in the widget is drawn in a smaller font, as a number is
+#define STRING_OPTIONS_SMALLER_FONT (1 << 2)
 
 #define FLOAT_OPTIONS_LESS_THEN (1 << 1)
 #define FLOAT_OPTIONS_FIXED_DECIMALS (1 << 2)
@@ -238,13 +240,6 @@ struct Value {
 
     Value(void *value, ValueType type_)
         : type(type_), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED), pVoidValue(value)
-    {
-    }
-
-    typedef float (*YtDataGetValueFunctionPointer)(uint32_t rowIndex, uint8_t columnIndex, float *max);
-
-    Value(YtDataGetValueFunctionPointer ytDataGetValueFunctionPointer)
-        : type(VALUE_TYPE_YT_DATA_GET_VALUE_FUNCTION_POINTER), unit(UNIT_UNKNOWN), options(0), dstValueType(VALUE_TYPE_UNDEFINED), pVoidValue((void *)ytDataGetValueFunctionPointer)
     {
     }
 
@@ -615,10 +610,6 @@ struct Value {
 
     void *getVoidPointer() const {
         return pVoidValue;
-    }
-
-    YtDataGetValueFunctionPointer getYtDataGetValueFunctionPointer() const {
-        return (YtDataGetValueFunctionPointer)pVoidValue;
     }
 
     uint8_t getFirstUInt8() const {

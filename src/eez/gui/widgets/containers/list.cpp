@@ -65,6 +65,27 @@ static bool isFitAllItems(const ListWidget *widget, int count) {
     return widget->fitItems == LIST_WIDGET_FIT_ITEMS_ALL && count > 0;
 }
 
+void ListWidget_getContentSize(WidgetCursor &widgetCursor, int &w, int &h) {
+    auto widget = (const ListWidget *)widgetCursor.widget;
+    if (widget->fitItems == LIST_WIDGET_FIT_ITEMS_SINGLE) {
+        return;
+    }
+    auto itemWidget = static_cast<const Widget *>(widget->itemWidget);
+    int count = eez::gui::count(widgetCursor, widget->data);
+    int gaps = count > 1 ? (count - 1) * widget->gap : 0;
+    bool isVertical = widget->listType == LIST_TYPE_VERTICAL;
+
+    // the border and the padding
+    int x = 0;
+    int y = 0;
+    int contentW = widget->width;
+    int contentH = widget->height;
+    getScrollContentBox(widget, x, y, contentW, contentH);
+
+    w = (isVertical ? itemWidget->width : count * itemWidget->width + gaps) + widget->width - contentW;
+    h = (isVertical ? count * itemWidget->height + gaps : itemWidget->height) + widget->height - contentH;
+}
+
 bool ListWidgetState::updateState() {
     WIDGET_STATE_START(ListWidget);
 

@@ -40,6 +40,7 @@ bool g_enabled = true;
 bool g_switch;
 bool g_switchReadOnly;
 bool g_switch2;
+int g_contentItems = 3;
 int g_choice;
 bool g_check;
 std::function<void(DataOperationEnum operation, Value &value)> g_nameData;
@@ -232,6 +233,12 @@ void data_gui_switch(DataOperationEnum operation, const WidgetCursor &, Value &v
         if (!g_switchReadOnly) {
             g_switch = value.getInt() != 0;
         }
+    }
+}
+
+void data_gui_content_items(DataOperationEnum operation, const WidgetCursor &, Value &value) {
+    if (operation == DATA_OPERATION_COUNT) {
+        value = gui_test::g_contentItems;
     }
 }
 
