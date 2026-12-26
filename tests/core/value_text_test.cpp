@@ -111,6 +111,15 @@ TEST("core/value text: float with 6 significant digits") {
     CHECK_EQ(text(Value(123456.0f, UNIT_NONE)), "123456");
 }
 
+TEST("core/value text: an exponent has no decimals to add or remove") {
+    // (it was "1e+06.0 V" and "1.5e+1")
+    CHECK_EQ(text(Value(1e6f, UNIT_VOLT)), "1e+06 V");
+    CHECK_EQ(text(Value(-1e6f, UNIT_VOLT)), "-1e+06 V");
+    CHECK_EQ(text(Value(1.5e10f, UNIT_NONE)), "1.5e+10");
+    CHECK_EQ(text(doubleWithUnit(1e6, UNIT_VOLT)), "1e+06 V");
+    CHECK_EQ(text(Value(1.5e-10, VALUE_TYPE_DOUBLE)), "1.5e-10");
+}
+
 TEST("core/value text: float text is cut to the buffer") {
     char buffer[5];
     Value(1.5f, UNIT_VOLT).toText(buffer, sizeof(buffer));

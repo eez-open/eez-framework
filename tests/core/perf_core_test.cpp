@@ -438,7 +438,7 @@ Unit scanFindDerivedUnit(float value, Unit unit) {
 
 Unit scanGetSmallerUnit(Unit unit, float min, float precision) {
     float factor = getUnitFactor(unit);
-    if (precision <= factor || min <= factor) {
+    if (precision <= factor || isnan(min) || min <= factor) {
         float smaller = FACTORS[0];
         for (int k = NUM_FACTORS - 1; k > 0; k--) {
             if (FACTORS[k] < factor) {
@@ -453,7 +453,7 @@ Unit scanGetSmallerUnit(Unit unit, float min, float precision) {
 
 Unit scanGetBiggestUnit(Unit unit, float max) {
     for (int k = NUM_FACTORS - 1; k >= 0; k--) {
-        if (max >= FACTORS[k]) {
+        if (isnan(max) || max >= FACTORS[k]) {
             Unit result = scanDerivedUnit(unit, FACTORS[k]);
             if (result != UNIT_UNKNOWN) {
                 return result;
@@ -465,7 +465,7 @@ Unit scanGetBiggestUnit(Unit unit, float max) {
 
 Unit scanGetSmallestUnit(Unit unit, float min, float precision) {
     for (int k = 0; k < NUM_FACTORS; k++) {
-        if (precision <= FACTORS[k] || min <= FACTORS[k]) {
+        if (precision <= FACTORS[k] || isnan(min) || min <= FACTORS[k]) {
             Unit result = scanDerivedUnit(unit, FACTORS[k]);
             if (result != UNIT_UNKNOWN) {
                 return result;

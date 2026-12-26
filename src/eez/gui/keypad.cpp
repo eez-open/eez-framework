@@ -394,7 +394,7 @@ void NumericKeypad::init(
         m_options.flags.dotButtonEnabled = true;
     }
 
-    m_options.editValueUnit = m_options.flags.unitChangeEnabled ? findDerivedUnit(m_startValue.getFloat(), m_startValue.getUnit()) : m_startValue.getUnit();
+    m_options.editValueUnit = m_options.flags.unitChangeEnabled ? findDerivedUnit(fabsf(m_startValue.getFloat()), m_startValue.getUnit()) : m_startValue.getUnit();
 
     m_minChars = 0;
     m_maxChars = 16;

@@ -339,9 +339,11 @@ static int getSmallerFactorIndex(float factor) {
 	return 0;
 }
 
+// In these three a min or max that is NAN is no limit.
+
 Unit getSmallerUnit(Unit unit, float min, float precision) {
 	float factor = getUnitFactor(unit);
-	if (precision <= factor || min <= factor) {
+	if (precision <= factor || !(min > factor)) {
 		return getDerivedUnit(unit, getSmallerFactorIndex(factor));
 	}
 	return UNIT_UNKNOWN;
@@ -349,7 +351,7 @@ Unit getSmallerUnit(Unit unit, float min, float precision) {
 
 Unit getBiggestUnit(Unit unit, float max) {
 	for (int factorIndex = NUM_FACTORS - 1; factorIndex >= 0; factorIndex--) {
-		if (max >= FACTORS[factorIndex]) {
+		if (!(max < FACTORS[factorIndex])) {
 			auto result = getDerivedUnit(unit, factorIndex);
 			if (result != UNIT_UNKNOWN) {
 				return result;
@@ -362,7 +364,7 @@ Unit getBiggestUnit(Unit unit, float max) {
 Unit getSmallestUnit(Unit unit, float min, float precision) {
 	for (int factorIndex = 0; factorIndex < NUM_FACTORS; factorIndex++) {
 		float factor = FACTORS[factorIndex];
-		if (precision <= factor || min <= factor) {
+		if (precision <= factor || !(min > factor)) {
 			auto result = getDerivedUnit(unit, factorIndex);
 			if (result != UNIT_UNKNOWN) {
 				return result;

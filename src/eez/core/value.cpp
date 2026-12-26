@@ -241,6 +241,9 @@ static void FLOAT_value_to_text(const Value &value, char *text, int count) {
                 stringAppendFloat(text, count, floatValue);
             }
 
+            // 1e+06 stays as it is, its last zeros are not decimals
+            bool hasExponent = strchr(text, 'e') != nullptr;
+
             int n = (int)strlen(text);
 
             int decimalPointIndex;
@@ -250,7 +253,9 @@ static void FLOAT_value_to_text(const Value &value, char *text, int count) {
                 }
             }
 
-            if (decimalPointIndex == n) {
+            if (hasExponent) {
+                // nothing to add or remove
+            } else if (decimalPointIndex == n) {
                 if (appendDotZero) {
                     // 1 => 1.0
                     stringAppendString(text, count, ".0");
@@ -342,6 +347,9 @@ static void DOUBLE_value_to_text(const Value &value, char *text, int count) {
                 stringAppendDouble(text, count, doubleValue);
             }
 
+            // 1e+06 stays as it is, its last zeros are not decimals
+            bool hasExponent = strchr(text, 'e') != nullptr;
+
             int n = (int)strlen(text);
 
             int decimalPointIndex;
@@ -351,7 +359,9 @@ static void DOUBLE_value_to_text(const Value &value, char *text, int count) {
                 }
             }
 
-            if (decimalPointIndex == n) {
+            if (hasExponent) {
+                // nothing to add or remove
+            } else if (decimalPointIndex == n) {
                 if (appendDotZero) {
                     // 1 => 1.0
                     stringAppendString(text, count, ".0");

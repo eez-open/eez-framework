@@ -2,6 +2,7 @@
  * eez-framework tests: core/unit (names, base units, factors, derived units)
  */
 
+#include <math.h>
 #include <string.h>
 
 #include <eez/conf-internal.h>
@@ -130,6 +131,8 @@ TEST("core/unit: getSmallerUnit") {
     CHECK_EQ(getSmallerUnit(UNIT_MILLI_AMPER, 0.0f, 1e-6f), UNIT_MICRO_AMPER);
     CHECK_EQ(getSmallerUnit(UNIT_VOLT, 5.0f, 5.0f), UNIT_UNKNOWN);
     CHECK_EQ(getSmallerUnit(UNIT_MILLI_VOLT, 0.0f, 1e-6f), UNIT_UNKNOWN);
+    // no limit
+    CHECK_EQ(getSmallerUnit(UNIT_VOLT, NAN, 5.0f), UNIT_MILLI_VOLT);
 }
 
 TEST("core/unit: getBiggestUnit") {
@@ -138,6 +141,9 @@ TEST("core/unit: getBiggestUnit") {
     CHECK_EQ(getBiggestUnit(UNIT_VOLT, 10.0f), UNIT_VOLT);
     CHECK_EQ(getBiggestUnit(UNIT_VOLT, 0.5f), UNIT_MILLI_VOLT);
     CHECK_EQ(getBiggestUnit(UNIT_UNKNOWN, 10.0f), UNIT_UNKNOWN);
+    // no limit
+    CHECK_EQ(getBiggestUnit(UNIT_MILLI_VOLT, NAN), UNIT_VOLT);
+    CHECK_EQ(getBiggestUnit(UNIT_MILLI_VOLT, INFINITY), UNIT_VOLT);
 }
 
 TEST("core/unit: getSmallestUnit") {
@@ -145,4 +151,6 @@ TEST("core/unit: getSmallestUnit") {
     CHECK_EQ(getSmallestUnit(UNIT_AMPER, 1.0f, 1e-6f), UNIT_MICRO_AMPER);
     CHECK_EQ(getSmallestUnit(UNIT_OHM, 1000.0f, 1000.0f), UNIT_KOHM);
     CHECK_EQ(getSmallestUnit(UNIT_PERCENT, 0.5f, 0.5f), UNIT_PERCENT);
+    // no limit
+    CHECK_EQ(getSmallestUnit(UNIT_VOLT, NAN, 5.0f), UNIT_MILLI_VOLT);
 }

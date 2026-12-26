@@ -245,6 +245,24 @@ TEST("gui/keypad: the edit unit of a small start value is the derived unit") {
     CHECK_NEAR(g_okValue, 0.02, 1e-6);
 }
 
+TEST("gui/keypad: the edit unit of a negative start value is the one of its text") {
+    startNumeric(Value(-5.0f, UNIT_VOLT), signedOptions());
+    CHECK_EQ(keypadText(), std::string("-5.0 V"));
+    typeNumeric("3");
+    CHECK_EQ(keypadText(), std::string("3 V"));
+}
+
+TEST("gui/keypad: the unit key goes there and back without a max") {
+    NumericKeypadOptions options;
+    options.min = -INFINITY;
+    startNumeric(Value(5.0f, UNIT_VOLT), options);
+    typeNumeric("3");
+    tapNumericKey("unit");
+    CHECK_EQ(keypadText(), std::string("3 mV"));
+    tapNumericKey("unit");
+    CHECK_EQ(keypadText(), std::string("3 V"));
+}
+
 TEST("gui/keypad: a value above max shows an error and is not returned") {
     startNumeric(Value(5.0f, UNIT_VOLT), voltOptions());
     typeNumeric("50");
