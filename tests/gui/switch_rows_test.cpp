@@ -76,7 +76,7 @@ TEST("gui/switch rows: the state text is Off, then On in the checked state of it
     CHECK_EQ(count(500, ROW1_Y, TRACK_X - 1, ROW1_Y + 69, BOOKMARK), 0);
     tap(200, ROW1_Y + 35);
     CHECK(g_switch);
-    // after the animation of the knob (150 ms)
+    // after the animation of the knob
     harness::frame(2);
     CHECK(count(500, ROW1_Y, TRACK_X - 1, ROW1_Y + 69, BOOKMARK) > 0);
     CHECK_EQ(count(500, ROW1_Y, TRACK_X - 1, ROW1_Y + 69, ERROR), 0);

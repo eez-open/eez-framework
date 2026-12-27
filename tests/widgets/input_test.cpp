@@ -498,6 +498,80 @@ TEST("widgets/switch: a tap toggles it, the animation ends") {
     CHECK_EQ(diffWithFullRedraw(), 0);
 }
 
+namespace {
+
+// the left edge of the knob, in the middle row of the switch
+int knobX() {
+    int x = SW[0];
+    while (x < SW[0] + SW[2] && rgb(x, SW[1] + 20) != WHITE) {
+        x++;
+    }
+    return x;
+}
+
+// the track at its two ends, where the knob never is
+uint32_t trackLeft() { return rgb(SW[0] + 3, SW[1] + 20); }
+uint32_t trackRight() { return rgb(SW[0] + 96, SW[1] + 20); }
+
+} // namespace
+
+TEST("widgets/switch: the whole track fades into the other color while the knob slides") {
+    sliderRange();
+    set(V_INT, intValue(0));
+    show(PAGE_ID_W_SWITCH);
+    int offX = knobX();
+    press(CENTER(SW));
+    harness::release();
+    int between = 0;
+    int x = offX;
+    for (int i = 0; i < 20; i++) {
+        harness::frame();
+        CHECK_EQ(trackLeft(), trackRight());
+        CHECK(knobX() >= x);
+        x = knobX();
+        if (trackLeft() != GRAY && trackLeft() != GREEN) {
+            between++;
+            CHECK(x > offX);
+        }
+    }
+    CHECK(between >= 5);
+    CHECK_EQ(trackLeft(), GREEN);
+    CHECK(x > offX + 50);
+}
+
+TEST("widgets/switch: touched again during the animation the knob goes back from where it is") {
+    sliderRange();
+    set(V_INT, intValue(0));
+    show(PAGE_ID_W_SWITCH);
+    // a second touch right after the page is shown is ignored
+    harness::advance(400);
+    int offX = knobX();
+    press(CENTER(SW));
+    harness::release();
+    int x = offX;
+    int maxX = offX;
+    auto frames = [&](int n) {
+        for (int i = 0; i < n; i++) {
+            harness::frame();
+            // no jump
+            CHECK(abs(knobX() - x) <= 20);
+            x = knobX();
+            maxX = MAX(maxX, x);
+        }
+    };
+    frames(3);
+    harness::touch(CENTER(SW));
+    frames(2);
+    harness::release();
+    frames(20);
+    CHECK_EQ(get(V_INT).getInt(), 0);
+    CHECK_EQ(x, offX);
+    CHECK_EQ(trackLeft(), GRAY);
+    // it turned before the other end
+    CHECK(maxX > offX + 10);
+    CHECK(maxX < offX + 59);
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // Slider: inside the padding x 12 .. 307, knob 36 px, its center from 30 to 289
 

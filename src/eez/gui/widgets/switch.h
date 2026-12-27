@@ -22,7 +22,8 @@ namespace gui {
 // row: the label at the left (from the left padding of the style), the state
 // text and the track at the right, the track in the height of the box without
 // the top and bottom padding and two times as wide; else the track is the
-// whole box without the padding. The whole widget toggles the data.
+// whole box without the padding. The whole widget toggles the data: the knob
+// slides to the other end and the track fades into the other color with it.
 struct SwitchWidget : public Widget {
     // the text left of the track (a flow expression, 0: none)
     int16_t label;
@@ -42,7 +43,13 @@ struct SwitchWidgetState : public WidgetState {
 	Value data;
 	Value label;
 
+	// the animation after a touch: when it started (0: no animation) and the
+	// position of the knob then
 	uint32_t changeStartTime = 0;
+	float changeStartPosition = 0;
+
+	// the position of the knob now, from 0 (off) to 1 (on)
+	float getKnobPosition(bool on);
 
     bool updateState() override;
     void render() override;

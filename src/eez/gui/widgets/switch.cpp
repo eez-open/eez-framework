@@ -18,7 +18,7 @@
 #include <eez/gui/gui.h>
 #include <eez/gui/widgets/switch.h>
 
-static const uint32_t ANIMATION_DURATION = 150;
+static const uint32_t ANIMATION_DURATION = 200;
 static const size_t MAX_TEXT_LEN = 128;
 
 namespace eez {
@@ -45,6 +45,19 @@ bool SwitchWidgetState::updateState() {
     WIDGET_STATE_END()
 }
 
+float SwitchWidgetState::getKnobPosition(bool on) {
+    float end = on ? 1.0f : 0.0f;
+    if (changeStartTime == 0) {
+        return end;
+    }
+    uint32_t elapsed = millis() - changeStartTime;
+    if (elapsed >= ANIMATION_DURATION) {
+        return end;
+    }
+    // fast at the start, slow at the end
+    return remapOutCubic((float)elapsed, 0, changeStartPosition, (float)ANIMATION_DURATION, end);
+}
+
 void SwitchWidgetState::render() {
     const WidgetCursor &widgetCursor = g_widgetCursor;
     auto widget = (const SwitchWidget *)widgetCursor.widget;
@@ -67,18 +80,7 @@ void SwitchWidgetState::render() {
 
     auto on = data.getInt() ? true : false;
 
-	float t;
-	if (changeStartTime) {
-		t = 1.0f * (millis() - changeStartTime) / ANIMATION_DURATION;
-		if (t > 1.0f) {
-			t = 1.0f;
-		}
-		if (!on) {
-			t = 1.0f - t;
-		}
-	} else {
-		t = on ? 1.0f : 0;
-	}
+	float t = getKnobPosition(on);
 
     auto x = widgetCursor.x + style->paddingLeft;
 	auto y = widgetCursor.y + style->paddingTop;
@@ -135,29 +137,14 @@ void SwitchWidgetState::render() {
         }
     }
 
-    // the on part: the background of the checked state style (without a
-    // checked state style the same as the off part, the knob shows the state)
+    // the track: the background of the style when off, of the checked state
+    // style when on (without a checked state style the same, the knob shows the
+    // state), between them while the knob slides
     const Style *onStyle = getStateStyle(widgetStyle, STYLE_STATE_FLAG(STYLE_STATE_CHECKED) | disabledState);
 
     display::setColor(style->borderColor);
-
-    // the columns left of pos are the on part (all of them when on, none
-    // when off)
-    int pos = x + (int)roundf(t * w);
-
-	display::setBackColor(style->backgroundColor);
-    display::fillRoundedRect(
-		x, y, x + w - 1, y + h - 1,
-		style->borderSizeLeft, h, true, true,
-        pos, y, x + w - 1, y + h - 1
-	);
-
-	display::setBackColor(onStyle->backgroundColor);
-	display::fillRoundedRect(
-		x, y, x + w - 1, y + h - 1,
-		style->borderSizeLeft, h, true, true,
-		x, y, pos - 1, y + h - 1
-	);
+    display::setBackColorBetween(style->backgroundColor, onStyle->backgroundColor, (uint8_t)roundf(t * 255));
+    display::fillRoundedRect(x, y, x + w - 1, y + h - 1, style->borderSizeLeft, h, true, true);
 
     // draw knob: the same gap to the edge of the track on all sides
     int inset = 3 + style->borderSizeLeft;
@@ -193,6 +180,9 @@ void SwitchWidgetState::onTouch(const WidgetCursor &widgetCursor, Event &touchEv
         // executed
         auto widget = widgetCursor.widget;
         bool on = get(widgetCursor, widget->data).getInt() ? true : false;
+        // touched again before the end of the animation: back from where the
+        // knob is
+        float position = getKnobPosition(on);
         set(widgetCursor, widget->data, on ? 0 : 1);
         bool changed = (get(widgetCursor, widget->data).getInt() ? true : false) != on;
 
@@ -203,6 +193,7 @@ void SwitchWidgetState::onTouch(const WidgetCursor &widgetCursor, Event &touchEv
         }
 
 		if (changed) {
+			changeStartPosition = position;
 			changeStartTime = millis();
 			if (changeStartTime == 0) {
 				changeStartTime = 1;

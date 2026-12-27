@@ -788,6 +788,21 @@ void setBackColor(uint8_t r, uint8_t g, uint8_t b) {
     g_bc = RGB_TO_COLOR(r, g, b);
 }
 
+void setBackColorBetween(uint16_t colorIndex1, uint16_t colorIndex2, uint8_t position) {
+    Color color1 = getColorFromIndex(colorIndex1);
+    Color color2 = getColorFromIndex(colorIndex2);
+#if DISPLAY_BPP == 16
+    uint32_t color = blendColorOpaque(
+        COLOR_TO_R(color2) | (COLOR_TO_G(color2) << 8) | (COLOR_TO_B(color2) << 16),
+        COLOR_TO_R(color1) | (COLOR_TO_G(color1) << 8) | (COLOR_TO_B(color1) << 16),
+        position
+    );
+    g_bc = RGB_TO_COLOR(color & 0xFF, (color >> 8) & 0xFF, (color >> 16) & 0xFF);
+#else
+    g_bc = mixColors(color2, COLOR_TO_A(color2) * position, color1, COLOR_TO_A(color1) * (255 - position));
+#endif
+}
+
 uint8_t setOpacity(uint8_t opacity) {
     uint8_t savedOpacity = g_opacity;
     g_opacity = opacity;

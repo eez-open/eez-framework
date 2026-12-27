@@ -165,6 +165,10 @@ void setBackColor(uint16_t colorIndex);
 // set background color by value
 void setBackColor(uint8_t r, uint8_t g, uint8_t b);
 
+// set background color to the color between two colors by index: position 0 is
+// colorIndex1, 255 is colorIndex2 (the alpha of the colors is mixed too)
+void setBackColorBetween(uint16_t colorIndex1, uint16_t colorIndex2, uint8_t position);
+
 uint8_t setOpacity(uint8_t opacity);
 uint8_t getOpacity();
 
