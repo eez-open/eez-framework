@@ -23,6 +23,7 @@
 #include <eez/gui/data.h>
 
 #include <eez/gui/widgets/input.h>
+#include <eez/gui/widgets/text.h>
 
 #include <eez/flow/private.h>
 
@@ -35,10 +36,54 @@ static const size_t MAX_TEXT_LEN = 128;
 // per component), because the same Input widget can be rendered several times
 // inside a List or Grid with different parameters for each item.
 
-Unit getInputWidgetUnit(const gui::WidgetCursor &widgetCursor) {
+int getInputWidgetNumRanges(const gui::WidgetCursor &widgetCursor) {
 	auto widget = (const InputWidget*)widgetCursor.widget;
+	if (!widget->ranges || !(widget->flags & INPUT_WIDGET_TYPE_NUMBER)) {
+		return 0;
+	}
+	Value ranges = get(widgetCursor, widget->ranges);
+	return ranges.isArray() ? (int)ranges.getArray()->arraySize : 0;
+}
 
-	auto unitValue = get(widgetCursor, widget->unit);
+// the element of the array, undefined if it has no such element
+static Value getArrayElement(const Value &arrayValue, int index) {
+	auto array = arrayValue.getArray();
+	return index >= 0 && index < (int)array->arraySize ? array->values[index] : Value();
+}
+
+Value getInputWidgetRangeName(const gui::WidgetCursor &widgetCursor, int range) {
+	auto widget = (const InputWidget*)widgetCursor.widget;
+	Value ranges = get(widgetCursor, widget->ranges);
+	return ranges.isArray() ? getArrayElement(ranges, range) : Value();
+}
+
+int getInputWidgetRange(const gui::WidgetCursor &widgetCursor) {
+	auto widget = (const InputWidget*)widgetCursor.widget;
+	int numRanges = getInputWidgetNumRanges(widgetCursor);
+	if (numRanges == 0) {
+		return -1;
+	}
+	int err;
+	int range = get(widgetCursor, widget->range).toInt32(&err);
+	return !err && range >= 0 && range < numRanges ? range : -1;
+}
+
+void setInputWidgetRange(const gui::WidgetCursor &widgetCursor, int range) {
+	auto widget = (const InputWidget*)widgetCursor.widget;
+	set(widgetCursor, widget->range, Value(range));
+}
+
+// a parameter of the number: its value, or its element for the range
+static Value getInputWidgetParam(const gui::WidgetCursor &widgetCursor, int16_t param, int range) {
+	auto value = get(widgetCursor, param);
+	if (value.isArray()) {
+		return getArrayElement(value, range == INPUT_WIDGET_SELECTED_RANGE ? getInputWidgetRange(widgetCursor) : range);
+	}
+	return value;
+}
+
+Unit getInputWidgetUnit(const gui::WidgetCursor &widgetCursor, int range) {
+	auto unitValue = getInputWidgetParam(widgetCursor, ((const InputWidget*)widgetCursor.widget)->unit, range);
 	if (unitValue.isString()) {
 		return getUnitFromName(unitValue.getString());
 	} else {
@@ -46,9 +91,9 @@ Unit getInputWidgetUnit(const gui::WidgetCursor &widgetCursor) {
 	}
 }
 
-static Value getInputWidgetNumberParam(const gui::WidgetCursor &widgetCursor, int16_t param) {
-	auto unit = getInputWidgetUnit(widgetCursor);
-	auto value = get(widgetCursor, param);
+static Value getInputWidgetNumberParam(const gui::WidgetCursor &widgetCursor, int16_t param, int range) {
+	auto unit = getInputWidgetUnit(widgetCursor, range);
+	auto value = getInputWidgetParam(widgetCursor, param, range);
 	return Value(value.toFloat() * getUnitFactor(unit), getBaseUnit(unit));
 }
 
@@ -57,20 +102,20 @@ bool getInputWidgetIsPassword(const gui::WidgetCursor &widgetCursor) {
 	return (widget->flags & INPUT_WIDGET_PASSWORD_FLAG) != 0;
 }
 
-Value getInputWidgetMin(const gui::WidgetCursor &widgetCursor) {
-	return getInputWidgetNumberParam(widgetCursor, ((const InputWidget*)widgetCursor.widget)->min);
+Value getInputWidgetMin(const gui::WidgetCursor &widgetCursor, int range) {
+	return getInputWidgetNumberParam(widgetCursor, ((const InputWidget*)widgetCursor.widget)->min, range);
 }
 
-Value getInputWidgetMax(const gui::WidgetCursor &widgetCursor) {
-	return getInputWidgetNumberParam(widgetCursor, ((const InputWidget*)widgetCursor.widget)->max);
+Value getInputWidgetMax(const gui::WidgetCursor &widgetCursor, int range) {
+	return getInputWidgetNumberParam(widgetCursor, ((const InputWidget*)widgetCursor.widget)->max, range);
 }
 
-Value getInputWidgetDefaultValue(const gui::WidgetCursor &widgetCursor) {
-	return getInputWidgetNumberParam(widgetCursor, ((const InputWidget*)widgetCursor.widget)->defaultValue);
+Value getInputWidgetDefaultValue(const gui::WidgetCursor &widgetCursor, int range) {
+	return getInputWidgetNumberParam(widgetCursor, ((const InputWidget*)widgetCursor.widget)->defaultValue, range);
 }
 
-Value getInputWidgetPrecision(const gui::WidgetCursor &widgetCursor) {
-	return getInputWidgetNumberParam(widgetCursor, ((const InputWidget*)widgetCursor.widget)->precision);
+Value getInputWidgetPrecision(const gui::WidgetCursor &widgetCursor, int range) {
+	return getInputWidgetNumberParam(widgetCursor, ((const InputWidget*)widgetCursor.widget)->precision, range);
 }
 
 Unit getInputWidgetDisplayUnit(const gui::WidgetCursor &widgetCursor) {
@@ -132,8 +177,8 @@ Value getInputWidgetShownValue(const gui::WidgetCursor &widgetCursor, const Valu
 	return getValueInUnit(data, unit, precision);
 }
 
-Value getInputWidgetInfo(const gui::WidgetCursor &widgetCursor) {
-	return get(widgetCursor, ((const InputWidget*)widgetCursor.widget)->info);
+Value getInputWidgetInfo(const gui::WidgetCursor &widgetCursor, int range) {
+	return getInputWidgetParam(widgetCursor, ((const InputWidget*)widgetCursor.widget)->info, range);
 }
 
 // set while InputWidgetState::updateState reads the data: the string is
@@ -200,6 +245,9 @@ bool InputWidgetState::updateState() {
 	if (widget->label) {
 		WIDGET_STATE(label, get(widgetCursor, widget->label));
 	}
+	if (widget->ranges) {
+		WIDGET_STATE(rangeName, getInputWidgetRangeName(widgetCursor, getInputWidgetRange(widgetCursor)));
+	}
 	if (widget->icon) {
 		WIDGET_STATE(icon, get(widgetCursor, widget->icon));
 	}
@@ -218,18 +266,29 @@ static bool usesValueParts(const InputWidget *widget) {
 // the texts of the parts drawValueParts draws, next to the text of the value
 struct ValuePartsTexts {
 	char label[MAX_TEXT_LEN + 1];
+	char rangeName[32];
 	// an icon: one character, with a font tag at most
 	char icon[32];
 	char trailingIcon[32];
 };
 
-// The parts drawValueParts draws (usesValueParts): the label, the text of the
-// value, the icons.
-static void getValueParts(const InputWidget *widget, const char *text, const Value &label, const Value &icon, const Value &trailingIcon, ValuePartsTexts &texts, ValueParts &parts) {
-	parts.value = text;
+// The parts drawValueParts draws (usesValueParts): the label with the name of
+// the range, the text of the value (it can be split into the number and the
+// unit), the icons.
+static void getValueParts(const InputWidget *widget, char *text, bool isNumber, const Value &label, const Value &rangeName, const Value &icon, const Value &trailingIcon, ValuePartsTexts &texts, ValueParts &parts) {
+	parts.unitInLabelFont = (widget->flags & INPUT_WIDGET_SMALL_UNIT_FLAG) != 0;
+	if (isNumber && parts.unitInLabelFont) {
+		splitValueAndUnit(text, parts.value, parts.valueLength, parts.unit, parts.unitLength);
+	} else {
+		parts.value = text;
+	}
 	if (widget->label) {
 		label.toText(texts.label, sizeof(texts.label));
 		parts.label = texts.label;
+	}
+	if (rangeName.getType() != VALUE_TYPE_UNDEFINED) {
+		rangeName.toText(texts.rangeName, sizeof(texts.rangeName));
+		parts.labelNote = texts.rangeName;
 	}
 	parts.labelStyle = widget->labelStyle ? getStyle(widget->labelStyle) : nullptr;
 	parts.labelLeft = (widget->flags & INPUT_WIDGET_LABEL_LEFT_FLAG) != 0;
@@ -251,11 +310,12 @@ int InputWidget_getBaseline(const WidgetCursor &widgetCursor, int h) {
 	const Style *style = getStyle(overrideStyle(widgetCursor, widget->style));
 
 	if (usesValueParts(widget)) {
-		// the value and the icons don't move the baseline
+		// the value, the name of the range and the icons don't move the baseline
 		ValuePartsTexts texts;
 		Value label = widget->label ? get(widgetCursor, widget->label) : Value();
 		ValueParts parts;
-		getValueParts(widget, "", label, Value(), Value(), texts, parts);
+		char text[1] = { 0 };
+		getValueParts(widget, text, false, label, Value(), Value(), Value(), texts, parts);
 		return getValuePartsBaseline(parts, style, h);
 	}
 
@@ -278,9 +338,11 @@ void InputWidgetState::render() {
 	uint16_t overrideBackgroundColor = style->backgroundColor;
 
 	char text[MAX_TEXT_LEN + 1];
+	bool isNumber = false;
 	if (widget->flags & INPUT_WIDGET_TYPE_NUMBER) {
 		shownData.toText(text, sizeof(text));
 		if (shownData.isFloat() || shownData.isDouble()) {
+			isNumber = true;
 			// the decimals in groups of three
 			display::groupDecimals(text, sizeof(text));
 		}
@@ -305,7 +367,7 @@ void InputWidgetState::render() {
 	if (usesValueParts(widget)) {
 		ValuePartsTexts texts;
 		ValueParts parts;
-		getValueParts(widget, text, label, icon, trailingIcon, texts, parts);
+		getValueParts(widget, text, isNumber, label, rangeName, icon, trailingIcon, texts, parts);
 
 		// the label and the icons in the states of the widget too
 		unsigned otherStates = getDisabledStateFlag(flags.disabled);
@@ -319,7 +381,8 @@ void InputWidgetState::render() {
 			parts.trailingIconStyle = getWidgetStateStyle(parts.trailingIconStyle, flags.active, flags.focused, otherStates).style;
 		}
 
-		if (flags.focused && parts.label) {
+		// (a label with the name of a range has no room for it)
+		if (flags.focused && parts.label && !parts.labelNote) {
 			parts.labelIcon = widgetCursor.appContext->getFocusIcon(widgetCursor, parts.labelIconStyle);
 		}
 

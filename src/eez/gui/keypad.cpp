@@ -342,6 +342,11 @@ NumericKeypadOptions::NumericKeypadOptions() {
     editValueUnit = UNIT_UNKNOWN;
 
     encoderPrecision = 0.01f;
+
+    numRanges = 0;
+    range = -1;
+    getRange = nullptr;
+    setRange = nullptr;
 }
 
 void NumericKeypadOptions::enableMaxButton() {
@@ -390,11 +395,14 @@ void NumericKeypad::init(
 
     m_options = options;
 
+    m_initialValue = value;
+    m_initialRange = options.range;
+
     if (value.getType() == VALUE_TYPE_IP_ADDRESS) {
         m_options.flags.dotButtonEnabled = true;
     }
 
-    m_options.editValueUnit = m_options.flags.unitChangeEnabled ? findDerivedUnit(fabsf(m_startValue.getFloat()), m_startValue.getUnit()) : m_startValue.getUnit();
+    initEditUnit();
 
     m_minChars = 0;
     m_maxChars = 16;
@@ -406,6 +414,20 @@ void NumericKeypad::init(
         m_cursorPosition = (int)strlen(m_keypadText);
         m_state = BEFORE_DOT;
     }
+}
+
+void NumericKeypad::initEditUnit() {
+    Unit unit = m_startValue.getUnit();
+    if (m_options.flags.unitChangeEnabled) {
+        float value = fabsf(m_startValue.getFloat());
+        if (value == 0 && m_options.max > 0 && m_options.max < 1.0f) {
+            // 0 has no unit of its own: the one of the biggest value, so 0 A with
+            // the max. 24 mA is edited in mA
+            value = m_options.max;
+        }
+        unit = findDerivedUnit(value, unit);
+    }
+    m_options.editValueUnit = unit;
 }
 
 bool NumericKeypad::isEditing() {
@@ -809,8 +831,8 @@ void NumericKeypad::ok() {
         } else if (m_startValue.getType() == VALUE_TYPE_TIME_ZONE) {
             m_okFloatCallback(m_startValue.getInt() / 100.0f);
         } else {
-            m_okFloatCallback(m_startValue.isFloat() ? m_startValue.getFloat()
-                                                     : m_startValue.getInt());
+            setValue(m_startValue.isFloat() ? m_startValue.getFloat()
+                                            : m_startValue.getInt());
         }
 
         return;
@@ -850,7 +872,7 @@ void NumericKeypad::ok() {
                 value = m_options.max;
             }
 
-            m_okFloatCallback((float)value);
+            setValue(value);
 
             return;
         }
@@ -867,16 +889,55 @@ void NumericKeypad::cancel() {
     }
 }
 
+void NumericKeypad::setValue(float value) {
+    if (isRangeChanged()) {
+        m_options.setRange(m_options.range);
+    }
+    m_okFloatCallback(value);
+}
+
 void NumericKeypad::setMaxValue() {
-    m_okFloatCallback(m_options.max);
+    setValue(m_options.max);
 }
 
 void NumericKeypad::setMinValue() {
-    m_okFloatCallback(m_options.min);
+    setValue(m_options.min);
 }
 
 void NumericKeypad::setDefValue() {
-    m_okFloatCallback(m_options.def);
+    setValue(m_options.def);
+}
+
+void NumericKeypad::selectRange(int range) {
+    if (range < 0 || range >= m_options.numRanges || range == m_options.range) {
+        return;
+    }
+
+    NumericKeypadRange keypadRange;
+    m_options.getRange(range, keypadRange);
+
+    m_options.range = range;
+    m_options.min = keypadRange.min;
+    m_options.max = keypadRange.max;
+    m_options.def = keypadRange.def;
+    m_options.encoderPrecision = keypadRange.precision;
+
+    bool isUnitChanged = keypadRange.unit != m_startValue.getUnit();
+    float value = keypadRange.unit == m_initialValue.getUnit() ? m_initialValue.toFloat() : 0;
+    m_startValue = Value(clamp(value, m_options.min, m_options.max), keypadRange.unit);
+
+    onLimitsChanged();
+
+    if (m_state == START || isUnitChanged) {
+        initEditUnit();
+    }
+}
+
+bool NumericKeypad::isRangeChanged() {
+    return m_options.range != m_initialRange;
+}
+
+void NumericKeypad::onLimitsChanged() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1023,6 +1084,36 @@ void data_keypad_unit_enabled(DataOperationEnum operation, const WidgetCursor &w
     }
 }
 
+// the number of the ranges, their names and the selected one
+void data_keypad_ranges(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value) {
+    if (operation == DATA_OPERATION_COUNT || operation == DATA_OPERATION_GET) {
+        NumericKeypad *keypad = getActiveNumericKeypad();
+        if (keypad) {
+            value = keypad->m_options.numRanges;
+        }
+    }
+}
+
+void data_keypad_range_name(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value) {
+    if (operation == DATA_OPERATION_GET) {
+        NumericKeypad *keypad = getActiveNumericKeypad();
+        if (keypad && widgetCursor.cursor >= 0 && widgetCursor.cursor < keypad->m_options.numRanges) {
+            NumericKeypadRange keypadRange;
+            keypad->m_options.getRange(widgetCursor.cursor, keypadRange);
+            value = keypadRange.name;
+        }
+    }
+}
+
+void data_keypad_range(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value) {
+    if (operation == DATA_OPERATION_GET) {
+        NumericKeypad *keypad = getActiveNumericKeypad();
+        if (keypad) {
+            value = keypad->m_options.range;
+        }
+    }
+}
+
 void data_keypad_ok_enabled(DataOperationEnum operation, const WidgetCursor &widgetCursor, Value &value) {
     if (operation == DATA_OPERATION_GET) {
         Keypad *keypad = getActiveKeypad();
@@ -1086,6 +1177,13 @@ void action_keypad_sign() {
 
 void action_keypad_unit() {
     getActiveKeypad()->unit();
+}
+
+void action_keypad_range() {
+    NumericKeypad *keypad = getActiveNumericKeypad();
+    if (keypad) {
+        keypad->selectRange(getFoundWidgetAtDown().cursor);
+    }
 }
 
 void action_keypad_option1() {

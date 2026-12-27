@@ -168,10 +168,18 @@ struct ValueParts {
     // (of the label if not set), centered in a square of the height of the
     // font, the square centered on the line of the label. The left and right
     // padding of its style is the room around the square. The label moves
-    // right by it; drawn only with a label. The widgets set it only to draw,
+    // right by it; drawn only with a label, and with the label at the left only
+    // where the value has room next to them. The widgets set it only to draw,
     // their size doesn't change with it.
     const char *labelIcon = nullptr;
     const Style *labelIconStyle = nullptr;
+    // A second text of the label (the range of an output, see the Input
+    // widget): in the font of the label and the color of the value. With the
+    // label above the value it is at the right end of the line of the label,
+    // which is cut before it. With the label at the left it is under the label,
+    // the two lines centered on the digits of the value, or after the label
+    // when the content box is too low for two lines.
+    const char *labelNote = nullptr;
     const char *value = nullptr;
     int valueLength = -1;
     // after the value, on its baseline, in unitStyle: its font and color, its
@@ -180,6 +188,11 @@ struct ValueParts {
     const char *unit = nullptr;
     int unitLength = 0;
     const Style *unitStyle = nullptr;
+    // Without unitStyle: the unit in the font of the label and the color of the
+    // value, the gap after the value is the width of a space of that font. The
+    // value and the unit are aligned as one text, the unit is not in the right
+    // padding.
+    bool unitInLabelFont = false;
     // The opacity of the value and the unit while they blink (see
     // BlinkOpacity), 255: no blink. For a row (isValuePartsRow), where the
     // label, the icons and the background don't blink with the value; a

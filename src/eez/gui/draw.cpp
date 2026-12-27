@@ -764,6 +764,8 @@ static int alignContentX(const Style *style, int x1, int x2, int width) {
     return x < x1 ? x1 : x;
 }
 
+static const char *DIGITS = "0123456789";
+
 // The sizes drawValueParts, measureValueParts and getValuePartsBaseline place
 // the parts with.
 struct ValuePartsGeometry {
@@ -776,13 +778,20 @@ struct ValuePartsGeometry {
     int labelPaddingRight = 0;
     int labelPaddingBottom = 0;
     int labelWidth = 0;
-    // with the padding and the label icon, 0 without a label
+    // getLabelBlockWidth, 0 without a label
     int labelBlockWidth = 0;
     // the label icon: the width of its square with the padding of its style
     // (0 without the icon), the x of its text in it
     font::Font labelIconFont;
     int labelIconX = 0;
     int labelIconBlockWidth = 0;
+    // the second text of the label and the gap before it on the line of the
+    // label (0 without it)
+    int labelNoteWidth = 0;
+    int labelNoteGap = 0;
+    // from the line of the label to the line of the second text under it (0: on
+    // one line), then labelTop is the top of the two lines
+    int labelNotePitch = 0;
     int labelHeight = 0;
     // the tops of the label (with its padding) and of the value line in the block
     int labelTop = 0;
@@ -853,7 +862,7 @@ static void drawIcon(const char *icon, const Style *iconStyle, font::Font &font,
 // units are (as drawIntegerUnitAndFraction). The unit is moved left with the
 // value when it doesn't fit in the padding.
 static bool isUnitInRightPadding(const ValueParts &parts, const Style *style) {
-    return hasUnit(parts) && styleIsHorzAlignRight(style);
+    return hasUnit(parts) && !parts.unitInLabelFont && styleIsHorzAlignRight(style);
 }
 
 // the room of the right padding a unit can take: none with a trailing icon,
@@ -862,7 +871,23 @@ static int getUnitPaddingRoom(const ValueParts &parts, const Style *style) {
     return hasIcon(parts.trailingIcon) ? 0 : style->paddingRight;
 }
 
-static bool getValuePartsGeometry(const ValueParts &parts, const Style *style, ValuePartsGeometry &g) {
+// The room between the two lines of a label at the left, and above and below
+// them.
+static int getLabelNoteLineGap(int digitsHeight) {
+    return MAX((digitsHeight + 2) / 3, 2);
+}
+static const int LABEL_NOTE_MARGIN = 1;
+
+// the label with its padding, icon and second text
+static int getLabelBlockWidth(const ValuePartsGeometry &g) {
+    int labelWidth = g.labelIconBlockWidth + g.labelWidth;
+    int textsWidth = g.labelNotePitch ? MAX(labelWidth, g.labelNoteWidth) : labelWidth + g.labelNoteGap + g.labelNoteWidth;
+    return g.labelPaddingLeft + textsWidth + g.labelPaddingRight;
+}
+
+// contentHeight: the height of the content box, -1 if it is not known (the size
+// is measured)
+static bool getValuePartsGeometry(const ValueParts &parts, const Style *style, int contentHeight, ValuePartsGeometry &g) {
     g.valueFont = styleGetFont(style);
     if (!g.valueFont) {
         return false;
@@ -885,6 +910,19 @@ static bool getValuePartsGeometry(const ValueParts &parts, const Style *style, V
         // (on the line of the label: it doesn't change the heights)
         int labelIconHeight = 0;
         getIconGeometry(parts.labelIcon, parts.labelIconStyle, g.labelFont, g.labelIconFont, g.labelIconX, g.labelIconBlockWidth, labelIconHeight);
+
+        if (parts.labelNote && *parts.labelNote) {
+            g.labelNoteWidth = display::measureStr(parts.labelNote, -1, g.labelFont, 0);
+            g.labelNoteGap = display::measureStr(" ", 1, g.labelFont, 0);
+            if (parts.labelLeft) {
+                g.labelNoteGap *= 2;
+                int digitsHeight = display::measureStrInkAbove(DIGITS, -1, g.labelFont);
+                int pitch = digitsHeight + getLabelNoteLineGap(digitsHeight);
+                if (digitsHeight > 0 && pitch + digitsHeight + 2 * LABEL_NOTE_MARGIN <= contentHeight) {
+                    g.labelNotePitch = pitch;
+                }
+            }
+        }
     }
 
     // the value and the unit on one baseline
@@ -895,11 +933,11 @@ static bool getValuePartsGeometry(const ValueParts &parts, const Style *style, V
     g.lineAscent = g.valueFont.getAscent();
     int lineDescent = g.valueFont.getHeight() - g.valueFont.getAscent();
     if (hasUnit(parts)) {
-        g.unitFont = parts.unitStyle ? styleGetFont(parts.unitStyle) : g.valueFont;
+        g.unitFont = parts.unitStyle ? styleGetFont(parts.unitStyle) : parts.unitInLabelFont ? g.labelFont : g.valueFont;
         if (!g.unitFont) {
             g.unitFont = g.valueFont;
         }
-        g.unitGap = parts.unitStyle ? parts.unitStyle->paddingLeft : display::measureStr(" ", 1, g.valueFont, 0);
+        g.unitGap = parts.unitStyle ? parts.unitStyle->paddingLeft : display::measureStr(" ", 1, g.unitFont, 0);
         g.unitWidth64 = display::measureStrExact(parts.unit, parts.unitLength, g.unitFont);
         g.unitWidth = (g.unitWidth64 + 32) >> 6;
         g.lineAscent = MAX(g.lineAscent, g.unitFont.getAscent());
@@ -908,7 +946,7 @@ static bool getValuePartsGeometry(const ValueParts &parts, const Style *style, V
     g.lineHeight = g.lineAscent + lineDescent;
 
     if (parts.label) {
-        g.labelBlockWidth = g.labelPaddingLeft + g.labelIconBlockWidth + g.labelWidth + g.labelPaddingRight;
+        g.labelBlockWidth = getLabelBlockWidth(g);
     }
     int lineBlockWidth = g.valueWidth + g.unitGap + g.unitWidth;
     if (isUnitInRightPadding(parts, style)) {
@@ -920,6 +958,15 @@ static bool getValuePartsGeometry(const ValueParts &parts, const Style *style, V
         g.blockHeight = MAX(g.labelHeight, g.lineHeight);
         g.labelTop = (g.blockHeight - g.labelHeight) / 2;
         g.lineTop = (g.blockHeight - g.lineHeight) / 2;
+        if (g.labelNotePitch) {
+            // the middle of the two lines at the middle of the digits of the
+            // value; the height of the block, so the place of the value,
+            // doesn't change with the second line
+            int digitsMiddle = g.lineTop + g.lineAscent - display::measureStrInkAbove(DIGITS, -1, g.valueFont) / 2;
+            int labelDigitsHeight = display::measureStrInkAbove(DIGITS, -1, g.labelFont);
+            int labelBaseline = digitsMiddle - (g.labelNotePitch + labelDigitsHeight) / 2 + labelDigitsHeight;
+            g.labelTop = labelBaseline - g.labelFont.getAscent() - g.labelPaddingTop;
+        }
     } else {
         g.blockWidth = MAX(g.labelBlockWidth, lineBlockWidth);
         g.lineTop = g.labelHeight;
@@ -929,7 +976,7 @@ static bool getValuePartsGeometry(const ValueParts &parts, const Style *style, V
             // for taller glyphs, which would be an empty band between the
             // label and the value. Measured on the digits, not on the value,
             // so the value line doesn't move with the text it shows.
-            int digitsTop = display::measureStrInkAbove("0123456789", -1, g.valueFont);
+            int digitsTop = display::measureStrInkAbove(DIGITS, -1, g.valueFont);
             if (digitsTop > 0) {
                 g.lineTop -= g.lineAscent - digitsTop;
             }
@@ -967,7 +1014,7 @@ void drawValueParts(
     drawBorderAndBackground(x1, y1, x2, y2, style, backgroundColor);
 
     ValuePartsGeometry g;
-    if (!getValuePartsGeometry(parts, style, g)) {
+    if (!getValuePartsGeometry(parts, style, y2 - y1 + 1 - style->paddingTop - style->paddingBottom, g)) {
         return;
     }
 
@@ -992,16 +1039,48 @@ void drawValueParts(
         blockY = y1;
     }
 
+    // a unit in the right padding needs room only for what doesn't fit in the
+    // padding (as in getValuePartsGeometry)
+    int unitRoom = g.unitGap + g.unitWidth;
+    if (isUnitInRightPadding(parts, style)) {
+        unitRoom = MAX(unitRoom - getUnitPaddingRoom(parts, style), 0);
+    }
+
+    // the label icon only where the value and the unit have room next to it
+    if (g.labelIconBlockWidth && parts.labelLeft && g.labelBlockWidth + g.valueWidth + unitRoom > contentX2 - contentX1 + 1) {
+        g.labelIconBlockWidth = 0;
+        g.labelBlockWidth = getLabelBlockWidth(g);
+    }
+
     // while the colors of the widget are swapped the label and the unit are in
     // its (swapped) color too
     if (parts.label) {
         const Style *labelStyle = parts.labelStyle ? parts.labelStyle : style;
         uint16_t labelColor = parts.labelStyle && !swapped ? parts.labelStyle->color : color;
+        int labelX2 = contentX2 - g.labelPaddingRight;
+        int labelY = blockY + g.labelTop + g.labelPaddingTop;
+        int labelClipX2 = x2;
+        if (g.labelNoteWidth) {
+            int labelNoteX;
+            if (!parts.labelLeft) {
+                labelNoteX = labelX2 - g.labelNoteWidth;
+                labelX2 = labelNoteX - 1 - g.labelNoteGap;
+                labelClipX2 = labelX2;
+            } else {
+                labelNoteX = contentX1 + g.labelPaddingLeft;
+                if (!g.labelNotePitch) {
+                    labelNoteX += g.labelIconBlockWidth + g.labelWidth + g.labelNoteGap;
+                }
+            }
+            if (color != TRANSPARENT_COLOR_INDEX) {
+                display::setColor(color);
+                display::drawStr(parts.labelNote, -1, labelNoteX, labelY + g.labelNotePitch, x1, y1, x2, y2, g.labelFont, -1);
+            }
+        }
         // the label icon and the label are placed together
         int labelX = parts.labelLeft
             ? contentX1 + g.labelPaddingLeft
-            : alignContentX(labelStyle, contentX1 + g.labelPaddingLeft, contentX2 - g.labelPaddingRight, g.labelIconBlockWidth + g.labelWidth);
-        int labelY = blockY + g.labelTop + g.labelPaddingTop;
+            : alignContentX(labelStyle, contentX1 + g.labelPaddingLeft, labelX2, g.labelIconBlockWidth + g.labelWidth);
         if (g.labelIconBlockWidth) {
             // in the color of the label if its style doesn't set one
             drawIcon(parts.labelIcon, parts.labelIconStyle, g.labelIconFont, labelX + g.labelIconX, labelY, labelY + g.labelFont.getHeight() - 1, x1, y1, x2, y2, labelColor, swapped);
@@ -1009,7 +1088,7 @@ void drawValueParts(
         }
         if (labelColor != TRANSPARENT_COLOR_INDEX) {
             display::setColor(labelColor);
-            display::drawStr(parts.label, -1, labelX, labelY, x1, y1, x2, y2, g.labelFont, -1);
+            display::drawStr(parts.label, -1, labelX, labelY, x1, y1, labelClipX2, y2, g.labelFont, -1);
         }
     }
 
@@ -1023,12 +1102,6 @@ void drawValueParts(
     font::Font valueFont = g.valueFont;
     int valueWidth = g.valueWidth;
     int valueWidth64 = g.valueWidth64;
-    // a unit in the right padding needs room only for what doesn't fit in the
-    // padding (as in getValuePartsGeometry)
-    int unitRoom = g.unitGap + g.unitWidth;
-    if (isUnitInRightPadding(parts, style)) {
-        unitRoom = MAX(unitRoom - getUnitPaddingRoom(parts, style), 0);
-    }
     if (useSmallerFontIfDoesNotFit && parts.value) {
         while (valueWidth + unitRoom > valueX2 - valueX1 + 1 && g_hooks.styleGetSmallerFont(valueFont)) {
             valueWidth64 = display::measureStrExact(parts.value, parts.valueLength, valueFont);
@@ -1111,7 +1184,7 @@ void drawValueParts(
 
 bool measureValueParts(const ValueParts &parts, const Style *style, int &w, int &h) {
     ValuePartsGeometry g;
-    if (!getValuePartsGeometry(parts, style, g)) {
+    if (!getValuePartsGeometry(parts, style, -1, g)) {
         return false;
     }
     int left, top, right, bottom;
@@ -1123,7 +1196,7 @@ bool measureValueParts(const ValueParts &parts, const Style *style, int &w, int 
 
 int getValuePartsBaseline(const ValueParts &parts, const Style *style, int h) {
     ValuePartsGeometry g;
-    if (!getValuePartsGeometry(parts, style, g)) {
+    if (!getValuePartsGeometry(parts, style, -1, g)) {
         return -1;
     }
     // as drawValueParts places the block in a box at y = 0

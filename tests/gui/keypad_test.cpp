@@ -78,6 +78,40 @@ static void startNumeric(const Value &value, NumericKeypadOptions options, bool 
     REQUIRE(getActiveNumericKeypad() == &g_numericKeypad);
 }
 
+// The ranges of an output: 0-5 V, +-10 V and 4-20 mA. g_setRange is the range
+// the keypad has set (-1: none), before the value.
+static int g_setRange = -1;
+static int g_okCountAtSetRange = -1;
+
+static void getOutputRange(int range, NumericKeypadRange &keypadRange) {
+    static const NumericKeypadRange RANGES[] = {
+        { Value("0-5 V"), Value("Voltage"), 0, 5, NAN, UNIT_VOLT, 0.001f },
+        { Value("+-10 V"), Value("Voltage"), -10, 10, NAN, UNIT_VOLT, 0.001f },
+        { Value("4-20 mA"), Value("Current"), 0.004f, 0.020f, NAN, UNIT_AMPER, 0.00001f }
+    };
+    keypadRange = RANGES[range];
+}
+
+static void setOutputRange(int range) {
+    g_setRange = range;
+    g_okCountAtSetRange = g_okCount;
+}
+
+static NumericKeypadOptions outputOptions(int range) {
+    NumericKeypadOptions options;
+    options.numRanges = 3;
+    options.range = range;
+    options.getRange = getOutputRange;
+    options.setRange = setOutputRange;
+    NumericKeypadRange keypadRange;
+    getOutputRange(range, keypadRange);
+    options.min = keypadRange.min;
+    options.max = keypadRange.max;
+    options.encoderPrecision = keypadRange.precision;
+    options.flags.signButtonEnabled = true;
+    return options;
+}
+
 static std::string numericText() {
     char text[64];
     g_numericKeypad.getText(text, sizeof(text));
@@ -109,6 +143,87 @@ TEST("gui/keypad: OK of the numeric keypad returns the typed value") {
     CHECK_EQ(g_okCount, 1);
     CHECK_EQ(g_okValue, 12.0f);
     CHECK_EQ(activePageId(), (int)PAGE_ID_MAIN);
+}
+
+TEST("gui/keypad: a range is set with the value, before it") {
+    startNumeric(Value(4.0f, UNIT_VOLT), outputOptions(0));
+    g_numericKeypad.selectRange(1);
+    CHECK_EQ(g_setRange, -1);
+    CHECK_EQ(g_numericKeypad.m_options.min, -10.0f);
+    CHECK_EQ(g_numericKeypad.m_options.max, 10.0f);
+    CHECK_EQ(keypadText(), std::string("4.0 V"));
+    typeNumeric("8");
+    tapNumericKey("ok");
+    CHECK_EQ(g_setRange, 1);
+    CHECK_EQ(g_okCountAtSetRange, 0);
+    CHECK_EQ(g_okCount, 1);
+    CHECK_EQ(g_okValue, 8.0f);
+}
+
+TEST("gui/keypad: the start value is the closest value in the selected range") {
+    startNumeric(Value(-7.0f, UNIT_VOLT), outputOptions(1));
+    g_numericKeypad.selectRange(0);
+    CHECK_EQ(numericText(), std::string("0.0 V"));
+    // the initial value again in its range
+    g_numericKeypad.selectRange(1);
+    CHECK_EQ(numericText(), std::string("-7.0 V"));
+    CHECK(!g_numericKeypad.isRangeChanged());
+    tapNumericKey("ok");
+    CHECK_EQ(g_setRange, -1);
+    CHECK_EQ(g_okValue, -7.0f);
+}
+
+TEST("gui/keypad: a range of another quantity changes the unit") {
+    startNumeric(Value(5.0f, UNIT_VOLT), outputOptions(0));
+    typeNumeric("12");
+    g_numericKeypad.selectRange(2);
+    CHECK_EQ(numericText(), std::string("12 mA"));
+    tapNumericKey("ok");
+    CHECK_EQ(g_setRange, 2);
+    CHECK_NEAR(g_okValue, 0.012f, 1e-7f);
+}
+
+TEST("gui/keypad: OK of a range of another quantity sets its value closest to 0") {
+    startNumeric(Value(5.0f, UNIT_VOLT), outputOptions(0));
+    g_numericKeypad.selectRange(2);
+    CHECK_EQ(numericText(), std::string("4.0 mA"));
+    tapNumericKey("ok");
+    CHECK_EQ(g_setRange, 2);
+    CHECK_NEAR(g_okValue, 0.004f, 1e-9f);
+}
+
+TEST("gui/keypad: a value typed for another range is checked with the limits of the selected one") {
+    startNumeric(Value(0.0f, UNIT_VOLT), outputOptions(1));
+    typeNumeric("8");
+    g_numericKeypad.selectRange(0);
+    tapNumericKey("ok");
+    CHECK_EQ(g_okCount, 0);
+    CHECK_EQ(g_setRange, -1);
+}
+
+TEST("gui/keypad: cancel doesn't set the selected range") {
+    startNumeric(Value(4.0f, UNIT_VOLT), outputOptions(0), true);
+    g_numericKeypad.selectRange(1);
+    tapNumericKey("cancel");
+    CHECK_EQ(g_cancelCount, 1);
+    CHECK_EQ(g_setRange, -1);
+}
+
+TEST("gui/keypad: max sets the selected range too") {
+    startNumeric(Value(4.0f, UNIT_VOLT), outputOptions(0));
+    g_numericKeypad.selectRange(1);
+    g_numericKeypad.setMaxValue();
+    CHECK_EQ(g_setRange, 1);
+    CHECK_EQ(g_okValue, 10.0f);
+}
+
+TEST("gui/keypad: 0 A with a max. below 1 A is edited in mA") {
+    NumericKeypadOptions options;
+    options.min = 0;
+    options.max = 0.024f;
+    startNumeric(Value(0.0f, UNIT_AMPER), options);
+    typeNumeric("12");
+    CHECK_EQ(numericText(), std::string("12 mA"));
 }
 
 TEST("gui/keypad: OK before typing returns the start value") {

@@ -793,7 +793,8 @@ void dataOperation(int16_t dataId, DataOperationEnum operation, const WidgetCurs
 				value = getBaseUnit(getInputWidgetUnit(widgetCursor));
 			}
 		} else if (operation == DATA_OPERATION_SET) {
-			if (component->type == WIDGET_TYPE_INPUT) {
+			// (another data item of the Input is its range, setInputWidgetRange)
+			if (component->type == WIDGET_TYPE_INPUT && dataId == widgetCursor.widget->data) {
 				auto inputWidget = (InputWidget *)widgetCursor.widget;
 				if (inputWidget->flags & INPUT_WIDGET_TYPE_NUMBER) {
 					if (value.isInt32()) {

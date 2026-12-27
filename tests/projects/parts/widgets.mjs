@@ -475,6 +475,31 @@ PAGES.push(addPage("w_input", [
     }),
 ]));
 
+// Input with ranges: w_int is the selected one, the parameters of the number
+// are arrays with a value for each range. The second one is the same without
+// ranges (0 instead of an array of names) and with one value for each parameter.
+const RANGE_INPUT = {
+    data: "w_c", inputType: "number", info: '""', defaultValue: "0", label: '"AO"', smallUnit: true,
+};
+PAGES.push(addPage("w_input_ranges", [
+    w("InputEmbeddedWidget", "input/ranges", 10, 10, 200, 70, "w_txt", {
+        ...RANGE_INPUT, ranges: '["5 V", "10 V", "20 mA"]', range: "w_int",
+        min: "[0, -10, 4]", max: "[5, 10, 20]", precision: "[0.01, 0.1, 0.001]", unit: '["V", "V", "mA"]',
+    }),
+    w("InputEmbeddedWidget", "input/no_ranges", 10, 110, 200, 70, "w_txt", {
+        ...RANGE_INPUT, ranges: "0", range: "w_int",
+        min: "0", max: "5", precision: "0.01", unit: '"V"',
+    }),
+    // the label at the left: high enough for the name of the range under it,
+    // too low for it, without ranges
+    ...[["left", 210, 60, '["5 V", "10 V"]'], ["left_low", 290, 24, '["5 V", "10 V"]'], ["left_no_ranges", 330, 60, "0"]].map(([name, top, height, ranges]) =>
+        w("InputEmbeddedWidget", `input/${name}`, 10, top, 300, height, "w_txt", {
+            ...RANGE_INPUT, labelPosition: "left", ranges, range: "w_int", style: { useStyle: "w_txt", alignHorizontal: "right" },
+            min: "0", max: "5", precision: "0.01", unit: '"V"',
+        })
+    ),
+]));
+
 // Roller: native data (counted writes) and flow data
 PAGES.push(addPage("w_roller", [
     w("RollerWidget", "roller/native", 10, 10, 120, 200, "w_dim", {

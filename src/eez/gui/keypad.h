@@ -107,6 +107,20 @@ enum {
     NUMERIC_KEYPAD_OPTION_USER = NUMERIC_KEYPAD_OPTION_ACTION_DEF + 1
 };
 
+// A range of the edited value (e.g. of an analog output): its name on the
+// keypad and the parameters of a value in it (see NumericKeypadOptions).
+struct NumericKeypadRange {
+    Value name;
+    // what the value is in this range (Voltage, Current)
+    Value info;
+    float min = NAN;
+    float max = NAN;
+    float def = NAN;
+    // the base unit of the value
+    Unit unit = UNIT_UNKNOWN;
+    float precision = NAN;
+};
+
 struct NumericKeypadOptions {
     NumericKeypadOptions();
 
@@ -139,6 +153,16 @@ struct NumericKeypadOptions {
     const char *option3ButtonText;
 
     float encoderPrecision;
+
+    // The ranges of the value that can be selected on the keypad (0: it has
+    // none), the selected one (-1: none of them) and the callback that gives a
+    // range. A range selected on the keypad is set together with the value (ok,
+    // max, min and def): setRange is called right before the ok callback of the
+    // value, only if the range is changed.
+    int numRanges;
+    int range;
+    void (*getRange)(int range, NumericKeypadRange &keypadRange);
+    void (*setRange)(int range);
 
 	void enableMaxButton();
 	void enableMinButton();
@@ -193,6 +217,12 @@ public:
     void setMinValue();
     void setDefValue();
 
+    // The keypad takes the limits, the unit and the precision of the range. The
+    // start value becomes the closest value in the range, or the one closest to
+    // 0 when the range is of another quantity. The typed text stays.
+    void selectRange(int range);
+    bool isRangeChanged();
+
 	bool isSmallUnitAllowed(Unit unit);
 	virtual bool isMicroAmperAllowed();
 	virtual bool isAmperAllowed();
@@ -211,10 +241,22 @@ public:
 
 protected:
     Value m_startValue;
+    // The value and the selected range the keypad is started with. m_startValue
+    // is the value in the range selected now (m_options.range).
+    Value m_initialValue;
+    int m_initialRange;
     NumericKeypadState m_state;
     void (*m_okFloatCallback)(float);
     void (*m_okUint32Callback)(uint32_t);
     void (*m_cancelCallback)();
+
+    // the unit the start value is edited in
+    void initEditUnit();
+
+    // sets the range if it is changed, then the value
+    void setValue(float value);
+    // the limits are changed (selectRange), e.g. to choose the keys for them
+    virtual void onLimitsChanged();
 
     void appendEditUnit(char *text, size_t maxTextLength);
     double getValue();

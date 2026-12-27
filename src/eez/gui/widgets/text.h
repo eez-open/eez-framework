@@ -127,6 +127,11 @@ inline bool isTextWidgetType(uint16_t type) {
     return type == WIDGET_TYPE_TEXT || type == WIDGET_TYPE_DISPLAY_DATA || type == WIDGET_TYPE_BUTTON;
 }
 
+// Splits the text of a number with a unit ("12.451 V", the decimals can be in
+// groups, see display::groupDecimals) into the number and the unit, both without
+// the spaces around them.
+void splitValueAndUnit(char *text, const char *&value, int &valueLength, const char *&unit, int &unitLength);
+
 // the size of a widget with a fixed text in the font of its style with the
 // padding and the borders
 void TextWidget_autoSize(TextWidget& widget);

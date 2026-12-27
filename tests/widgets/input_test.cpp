@@ -10,6 +10,7 @@
 
 #include <eez/flow/flow.h>
 #include <eez/flow/flow_defs_v3.h>
+#include <eez/gui/widgets/input.h>
 
 using namespace eez;
 using namespace eez::gui;
@@ -374,6 +375,185 @@ TEST("widgets/input: native data gives the min, max, precision and default of it
     getEncoderStepValues(cursor, input->data, stepValues);
     CHECK_EQ(stepValues.encoderSettings.range, 5.0f);
     CHECK_EQ(stepValues.encoderSettings.step, 1.0f);
+}
+
+// w_input_ranges: the same Input with ranges and without them, 200x70
+const int IN_RANGES[] = { 10, 10, 200, 70 };
+const int IN_NO_RANGES[] = { 10, 110, 200, 70 };
+
+TEST("widgets/input: min, max, precision and unit of the selected range") {
+    set(V_INT, intValue(1));
+    set(V_C, Value(2.5f, VALUE_TYPE_FLOAT));
+    show(PAGE_ID_W_INPUT_RANGES);
+    auto input = pageWidget(PAGE_ID_W_INPUT_RANGES, 0);
+    REQUIRE(input->type == WIDGET_TYPE_INPUT);
+    auto cursor = cursorOf(input);
+    CHECK_EQ(getInputWidgetNumRanges(cursor), 3);
+    CHECK_EQ(getInputWidgetRange(cursor), 1);
+    CHECK_STR(getInputWidgetRangeName(cursor, 2).getString(), "20 mA");
+    CHECK_EQ(getMin(cursor, input->data).toFloat(), -10.0f);
+    CHECK_EQ(getMax(cursor, input->data).toFloat(), 10.0f);
+    CHECK_NEAR(getPrecision(cursor, input->data).toFloat(), 0.1f, 1e-6f);
+    CHECK_EQ((int)getInputWidgetUnit(cursor), (int)UNIT_VOLT);
+
+    // another range than the selected one: its values are in its unit
+    CHECK_NEAR(getInputWidgetMin(cursor, 2).toFloat(), 0.004f, 1e-7f);
+    CHECK_NEAR(getInputWidgetMax(cursor, 2).toFloat(), 0.020f, 1e-7f);
+    CHECK_EQ((int)getInputWidgetMax(cursor, 2).getUnit(), (int)UNIT_AMPER);
+    CHECK_EQ((int)getInputWidgetUnit(cursor, 2), (int)UNIT_MILLI_AMPER);
+
+    // a selected range that isn't one of them
+    set(V_INT, intValue(3));
+    CHECK_EQ(getInputWidgetRange(cursor), -1);
+    set(V_INT, intValue(-1));
+    CHECK_EQ(getInputWidgetRange(cursor), -1);
+
+    // without ranges
+    auto noRanges = cursorOf(pageWidget(PAGE_ID_W_INPUT_RANGES, 1));
+    CHECK_EQ(getInputWidgetNumRanges(noRanges), 0);
+    CHECK_EQ(getInputWidgetRange(noRanges), -1);
+    CHECK_EQ(getInputWidgetMax(noRanges).toFloat(), 5.0f);
+    CHECK_EQ(harness::flowErrors().size(), (size_t)0);
+}
+
+TEST("widgets/input: setting the range doesn't change the value") {
+    set(V_INT, intValue(0));
+    set(V_C, Value(2.5f, VALUE_TYPE_FLOAT));
+    show(PAGE_ID_W_INPUT_RANGES);
+    auto cursor = cursorOf(pageWidget(PAGE_ID_W_INPUT_RANGES, 0));
+    setInputWidgetRange(cursor, 1);
+    CHECK_EQ(getInputWidgetRange(cursor), 1);
+    CHECK_EQ(get(cursor, cursor.widget->data).toFloat(), 2.5f);
+    // the value is rounded to the precision of the new range
+    set(cursor, cursor.widget->data, Value(-3.14f, UNIT_VOLT));
+    CHECK_NEAR(get(cursor, cursor.widget->data).toFloat(), -3.1f, 1e-6f);
+}
+
+TEST("widgets/input: the name of the range is at the right end of the line of the label") {
+    set(V_INT, intValue(0));
+    set(V_C, Value(2.5f, VALUE_TYPE_FLOAT));
+    show(PAGE_ID_W_INPUT_RANGES);
+    harness::frame(2);
+
+    // the same value and unit, only the line of the label differs: its right
+    // end is empty without a range
+    const int *a = IN_RANGES;
+    const int *b = IN_NO_RANGES;
+    CHECK(count(a[0] + 150, a[1], 50, 30, YELLOW) > 0);
+    CHECK_EQ(count(b[0] + 150, b[1], 50, 30, YELLOW), 0);
+    CHECK_EQ(diffBlocks(a[0], a[1] + 40, b[0], b[1] + 40, 200, 30), 0);
+
+    CHECK_EQ(framesWithDrawing(3), 0);
+    auto shown = block(RECT(IN_RANGES));
+    set(V_INT, intValue(1));
+    harness::frame(2);
+    CHECK(diffBlock(shown, RECT(IN_RANGES)) > 0);
+}
+
+// the bounds of the yellow pixels in the box: the texts in the color of the value
+static void yellowBounds(int x, int y, int w, int h, int &left, int &top, int &right, int &bottom) {
+    left = w;
+    top = h;
+    right = bottom = -1;
+    for (int j = 0; j < h; j++) {
+        for (int i = 0; i < w; i++) {
+            if (count(x + i, y + j, 1, 1, YELLOW)) {
+                left = MIN(left, i);
+                top = MIN(top, j);
+                right = MAX(right, i);
+                bottom = MAX(bottom, j);
+            }
+        }
+    }
+}
+
+TEST("widgets/input: the name of the range is under a label at the left, or after it in a low widget") {
+    set(V_INT, intValue(0));
+    set(V_C, Value(2.5f, VALUE_TYPE_FLOAT));
+    show(PAGE_ID_W_INPUT_RANGES);
+    harness::frame(2);
+
+    // The box, 300 px wide: the value is at its right end (the right half is the
+    // same with and without ranges, also its y), the label and the name in the
+    // left half.
+    const int X = 10;
+    const int TWO_LINES = 210;
+    const int ONE_LINE = 290;
+    const int NO_RANGES = 330;
+    CHECK_EQ(diffBlocks(X + 150, TWO_LINES, X + 150, NO_RANGES, 150, 60), 0);
+
+    int labelLeft, labelTop, labelRight, labelBottom;
+    yellowBounds(X, NO_RANGES, 150, 60, labelLeft, labelTop, labelRight, labelBottom);
+    REQUIRE(labelRight > labelLeft);
+
+    // two lines: from the left of the label, higher than the label alone, its
+    // middle where the middle of the label was
+    int left, top, right, bottom;
+    yellowBounds(X, TWO_LINES, 150, 60, left, top, right, bottom);
+    CHECK_NEAR(left, labelLeft, 2);
+    CHECK(top < labelTop);
+    CHECK(bottom > labelBottom);
+    CHECK_NEAR(top + bottom, labelTop + labelBottom, 4);
+
+    // one line: the name is after the label
+    yellowBounds(X, ONE_LINE, 150, 24, left, top, right, bottom);
+    CHECK_EQ(left, labelLeft);
+    CHECK_EQ(bottom - top, labelBottom - labelTop);
+    CHECK(right > labelRight + 10);
+}
+
+TEST("widgets/input: no focus icon in the line of the label with the name of the range") {
+    set(V_INT, intValue(0));
+    set(V_C, Value(2.5f, VALUE_TYPE_FLOAT));
+    show(PAGE_ID_W_INPUT_RANGES);
+
+    static int numIcons;
+    static int focusY;
+    numIcons = 0;
+    harness::g_appContextOverrides.getFocusIcon = [](const WidgetCursor &, const Style *&iconStyle) -> const char * {
+        numIcons++;
+        iconStyle = nullptr;
+        return "#";
+    };
+    harness::g_appContextOverrides.isFocusWidget = [](const WidgetCursor &widgetCursor) { return widgetCursor.y == focusY; };
+
+    focusY = IN_RANGES[1];
+    harness::frame(2);
+    CHECK_EQ(numIcons, 0);
+    focusY = IN_NO_RANGES[1];
+    harness::frame(2);
+    CHECK(numIcons > 0);
+}
+
+TEST("widgets/input: no focus icon next to a label at the left when the value has no room next to it") {
+    set(V_INT, intValue(0));
+    set(V_C, Value(2.5f, VALUE_TYPE_FLOAT));
+    show(PAGE_ID_W_INPUT_RANGES);
+
+    // the input without ranges, 300 px wide
+    const int LEFT_NO_RANGES[] = { 10, 330, 300, 60 };
+    static const char *icon;
+    static int focusY;
+    harness::g_appContextOverrides.getFocusIcon = [](const WidgetCursor &, const Style *&iconStyle) -> const char * {
+        iconStyle = nullptr;
+        return icon;
+    };
+    harness::g_appContextOverrides.isFocusWidget = [](const WidgetCursor &widgetCursor) { return widgetCursor.y == focusY; };
+    auto focused = [&](const char *text) {
+        focusY = -1;
+        harness::frame(2);
+        icon = text;
+        focusY = LEFT_NO_RANGES[1];
+        harness::frame(2);
+        return block(RECT(LEFT_NO_RANGES));
+    };
+
+    auto noIcon = focused(nullptr);
+    focused("#");
+    CHECK(diffBlock(noIcon, RECT(LEFT_NO_RANGES)) > 0);
+    // the label and the value as without the icon, the value isn't in a smaller font
+    focused("########################");
+    CHECK_EQ(diffBlock(noIcon, RECT(LEFT_NO_RANGES)), 0);
 }
 
 TEST("widgets/input: native data has no min and max in a widget that isn't an Input") {

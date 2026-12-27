@@ -119,6 +119,16 @@ static void trimText(const char *&text, int &length) {
     }
 }
 
+void splitValueAndUnit(char *text, const char *&value, int &valueLength, const char *&unit, int &unitLength) {
+    int i = findStartOfUnit(text, 0);
+    value = text;
+    valueLength = i;
+    trimText(value, valueLength);
+    unit = text + i;
+    unitLength = (int)strlen(unit);
+    trimText(unit, unitLength);
+}
+
 // The color of the text: the overrideStyleColor hook, then the color the data
 // gives (DATA_OPERATION_GET_COLOR).
 static uint16_t getTextColor(const WidgetCursor &widgetCursor, const TextWidget *widget, bool hasData, const Style *style) {
@@ -269,24 +279,17 @@ static void getValueParts(const TextWidget *widget, const Value &data, const Val
     char *labelText = texts.label;
     if (widget->displayOption == DISPLAY_OPTION_VALUE_AND_UNIT) {
         getDataText(data, text, TEXT_BUFFER_SIZE);
-        const char *value = text;
-        int valueLength = (int)strlen(text);
         // a value that is not a number has no unit
         if (
             data.getType() == VALUE_TYPE_FLOAT ||
             (data.isString() && isNumberText(text))
         ) {
-            int k = findStartOfUnit(text, 0);
-            const char *unit = text + k;
-            int unitLength = (int)strlen(unit);
-            trimText(unit, unitLength);
-            parts.unit = unit;
-            parts.unitLength = unitLength;
-            valueLength = k;
+            splitValueAndUnit(text, parts.value, parts.valueLength, parts.unit, parts.unitLength);
+        } else {
+            parts.value = text;
+            parts.valueLength = (int)strlen(text);
+            trimText(parts.value, parts.valueLength);
         }
-        trimText(value, valueLength);
-        parts.value = value;
-        parts.valueLength = valueLength;
     } else {
         char *start;
         int length;

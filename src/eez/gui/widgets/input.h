@@ -17,11 +17,14 @@ namespace gui {
 
 struct InputWidget : public Widget {
 	uint16_t flags;
+	// min, max, precision, unit, info and defaultValue: one value, or an array
+	// with a value for each of the ranges
 	int16_t min;
 	int16_t max;
     int16_t precision;
 	int16_t unit;
-	uint16_t componentIndex;
+	// the selected range: an index of ranges (used only with ranges)
+	int16_t range;
 	int16_t info;
 	int16_t defaultValue;
 	// a number Input is shown in this unit (a string such as "mA", 0 if not
@@ -40,7 +43,12 @@ struct InputWidget : public Widget {
 	int16_t iconStyle;
 	int16_t trailingIcon;
 	int16_t trailingIconStyle;
-	int16_t reserved1;
+	// The ranges of a number: an array of their names, not an array or an empty
+	// one: the Input has no ranges (e.g. one of the Inputs of a List), 0 if not
+	// set. The name of the selected range is shown with the label
+	// (ValueParts::labelNote), there is no focus icon then. The keypad selects
+	// the range together with the value.
+	int16_t ranges;
 };
 
 struct InputWidgetState : public WidgetState {
@@ -50,6 +58,8 @@ struct InputWidgetState : public WidgetState {
 	// also with the display unit and the precision
 	Value shownData;
 	Value label;
+	// the name of the selected range
+	Value rangeName;
 	Value icon;
 	Value trailingIcon;
 	// style after overrideStyle and the text color after the
@@ -68,17 +78,33 @@ static const uint16_t INPUT_WIDGET_TYPE_NUMBER = 0x0002;
 static const uint16_t INPUT_WIDGET_PASSWORD_FLAG = 0x0100;
 // the label is left of the value (ValueParts::labelLeft)
 static const uint16_t INPUT_WIDGET_LABEL_LEFT_FLAG = 0x0200;
+// a number with a label: the unit in the font of the label
+// (ValueParts::unitInLabelFont)
+static const uint16_t INPUT_WIDGET_SMALL_UNIT_FLAG = 0x0400;
 
 bool getInputWidgetIsPassword(const gui::WidgetCursor &widgetCursor);
 
-Value getInputWidgetMin(const gui::WidgetCursor &widgetCursor);
-Value getInputWidgetMax(const gui::WidgetCursor &widgetCursor);
+// The ranges of a number Input: their count (0: it has no ranges), the name of
+// a range, the selected range (-1 if it isn't one of them).
+int getInputWidgetNumRanges(const gui::WidgetCursor &widgetCursor);
+Value getInputWidgetRangeName(const gui::WidgetCursor &widgetCursor, int range);
+int getInputWidgetRange(const gui::WidgetCursor &widgetCursor);
+// (the action of the Input is not executed)
+void setInputWidgetRange(const gui::WidgetCursor &widgetCursor, int range);
 
-Value getInputWidgetDefaultValue(const gui::WidgetCursor &widgetCursor);
+// The parameters of a number for the range of the Input (min, max, default
+// value, precision, unit and info can be arrays with a value for each range),
+// or for the selected one.
+static const int INPUT_WIDGET_SELECTED_RANGE = -1;
 
-Value getInputWidgetPrecision(const gui::WidgetCursor &widgetCursor);
+Value getInputWidgetMin(const gui::WidgetCursor &widgetCursor, int range = INPUT_WIDGET_SELECTED_RANGE);
+Value getInputWidgetMax(const gui::WidgetCursor &widgetCursor, int range = INPUT_WIDGET_SELECTED_RANGE);
 
-Unit getInputWidgetUnit(const gui::WidgetCursor &widgetCursor);
+Value getInputWidgetDefaultValue(const gui::WidgetCursor &widgetCursor, int range = INPUT_WIDGET_SELECTED_RANGE);
+
+Value getInputWidgetPrecision(const gui::WidgetCursor &widgetCursor, int range = INPUT_WIDGET_SELECTED_RANGE);
+
+Unit getInputWidgetUnit(const gui::WidgetCursor &widgetCursor, int range = INPUT_WIDGET_SELECTED_RANGE);
 
 // the display unit, or the unit when it is not set
 Unit getInputWidgetDisplayUnit(const gui::WidgetCursor &widgetCursor);
@@ -89,7 +115,7 @@ Unit getInputWidgetDisplayUnit(const gui::WidgetCursor &widgetCursor);
 // decimals.
 Value getInputWidgetShownValue(const gui::WidgetCursor &widgetCursor, const Value &data);
 
-Value getInputWidgetInfo(const gui::WidgetCursor &widgetCursor);
+Value getInputWidgetInfo(const gui::WidgetCursor &widgetCursor, int range = INPUT_WIDGET_SELECTED_RANGE);
 
 Value getInputWidgetData(const gui::WidgetCursor &widgetCursor, const Value &dataValue);
 
