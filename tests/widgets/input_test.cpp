@@ -680,6 +680,34 @@ TEST("widgets/ddl: with an icon only the icon is drawn, a tap opens the options"
     CHECK_EQ(get(V_INT).getInt(), 0);
 }
 
+TEST("widgets/ddl: the options are under the widget, the right edges aligned") {
+    set(V_A, stringArray({ "one", "two", "three" }));
+    set(V_INT, intValue(0));
+    show(PAGE_ID_W_DDL);
+    tap(CENTER(DL));
+    REQUIRE(harness::appContext()->getActivePageId() == (int)INTERNAL_PAGE_ID_SELECT_FROM_ENUM);
+    auto page = (InternalPage *)harness::appContext()->getActivePage();
+    CHECK_EQ(page->x + page->width, DL[0] + DL[2]);
+    CHECK_EQ(page->y, DL[1] + DL[3]);
+}
+
+TEST("widgets/ddl: the options of a narrow widget near the left edge are on the display") {
+    // wider than the space from the left edge to the right edge of the widget
+    set(V_A, stringArray({ "one", "a very long name of an option" }));
+    set(V_INT, intValue(0));
+    set(V_STR, str("X"));
+    show(PAGE_ID_W_DDL);
+    tap(CENTER(DL_ICON));
+    REQUIRE(harness::appContext()->getActivePageId() == (int)INTERNAL_PAGE_ID_SELECT_FROM_ENUM);
+    auto page = (InternalPage *)harness::appContext()->getActivePage();
+    REQUIRE(page->width > DL_ICON[0] + DL_ICON[2]);
+    // the margin at the edges of the display
+    CHECK_EQ(page->x, 22);
+    tapPopupItem(1);
+    CHECK_EQ(harness::appContext()->getActivePageId(), (int)PAGE_ID_W_DDL);
+    CHECK_EQ(get(V_INT).getInt(), 1);
+}
+
 TEST("widgets/ddl: the options are closed before the data is set") {
     // a page that the data handler or the action opens stays open
     set(V_A, stringArray({ "one", "two", "three" }));

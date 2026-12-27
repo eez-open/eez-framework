@@ -308,11 +308,17 @@ void SelectFromEnumPage::findPagePosition() {
 
     const WidgetCursor &widgetCursorAtTouchDown = getFoundWidgetAtDown();
     if (widgetCursorAtTouchDown.widget) {
+        // under the widget, the right edges aligned, inside the margins
         x = widgetCursorAtTouchDown.x + widgetCursorAtTouchDown.w - width;
         int xMargin = MAX(MIN(22, (rect.w - width) / 2), 0);
         int right = rect.x + rect.w - xMargin;
         if (x + width > right) {
             x = right - width;
+        }
+        // (a narrow widget near the left edge)
+        int left = rect.x + xMargin;
+        if (x < left) {
+            x = left;
         }
 
         y = widgetCursorAtTouchDown.y + widgetCursorAtTouchDown.h;
