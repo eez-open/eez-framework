@@ -27,6 +27,8 @@
 #include <eez/gui/thread.h>
 #include <eez/gui/scrolling.h>
 
+#include <eez/platform/touch.h>
+
 #define CONF_GUI_LONG_TOUCH_TIMEOUT_MS 1000
 #define CONF_GUI_KEYPAD_FIRST_AUTO_REPEAT_DELAY_MS 300
 #define CONF_GUI_KEYPAD_NEXT_AUTO_REPEAT_DELAY_MS 50
@@ -132,9 +134,16 @@ static void onWidgetTouch(const WidgetCursor &widgetCursor, Event &touchEvent);
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void onTouchEvent(bool pressed, int x, int y, Event &lastEvent) {
+// the fingers are not where they were at the event
+static bool isMoved(const platform::touch::TouchState &state, const Event &event) {
+	return state.x != event.x || state.y != event.y || state.finger != event.finger ||
+		state.isSecondPressed != event.isSecondPressed ||
+		(state.isSecondPressed && (state.x2 != event.x2 || state.y2 != event.y2));
+}
+
+void onTouchEvent(const platform::touch::TouchState &state, Event &lastEvent) {
 	auto eventType = lastEvent.type;
-	if (pressed) {
+	if (state.isPressed) {
 		if (lastEvent.type == EVENT_TYPE_TOUCH_NONE || lastEvent.type == EVENT_TYPE_TOUCH_UP) {
 			eventType = EVENT_TYPE_TOUCH_DOWN;
 		} else {
@@ -150,10 +159,14 @@ void onTouchEvent(bool pressed, int x, int y, Event &lastEvent) {
 		}
 	}
 
-	if (eventType != lastEvent.type || x != lastEvent.x || y != lastEvent.y) {
+	if (eventType != lastEvent.type || isMoved(state, lastEvent)) {
 		lastEvent.type = eventType;
-		lastEvent.x = x;
-		lastEvent.y = y;
+		lastEvent.x = state.x;
+		lastEvent.y = state.y;
+		lastEvent.finger = state.finger;
+		lastEvent.isSecondPressed = state.isSecondPressed;
+		lastEvent.x2 = state.x2;
+		lastEvent.y2 = state.y2;
 		if (lastEvent.type != EVENT_TYPE_TOUCH_NONE) {
 			sendTouchEventToGuiThread(lastEvent);
 		}
@@ -168,6 +181,38 @@ void onTouchEvent(bool pressed, int x, int y, Event &lastEvent) {
 	}
 }
 
+static WidgetTouchKind getFoundWidgetTouchKind() {
+    return g_foundWidgetAtDown.currentState->getTouchKind();
+}
+
+// The touch goes on when the first finger is lifted and the second one stays.
+static bool isPinchTouch() {
+    return g_onTouchFunction == onWidgetTouch && g_foundWidgetAtDown && getFoundWidgetTouchKind() == WIDGET_TOUCH_KIND_PINCH;
+}
+
+// If the first finger is lifted and the second one stays, the event becomes the
+// touch up where the first one was lifted, except in a pinch touch. false: the
+// event is of the finger that stayed after that, it is not for any widget.
+static bool checkFinger(Event &touchEvent) {
+    static Event lastEvent;
+    static bool isEnded;
+
+    if (touchEvent.type == EVENT_TYPE_TOUCH_DOWN) {
+        isEnded = false;
+    } else if (isEnded) {
+        return false;
+    } else if (touchEvent.finger != lastEvent.finger && !isPinchTouch()) {
+        isEnded = true;
+        touchEvent.type = EVENT_TYPE_TOUCH_UP;
+        touchEvent.x = lastEvent.x;
+        touchEvent.y = lastEvent.y;
+        touchEvent.isSecondPressed = false;
+    }
+
+    lastEvent = touchEvent;
+    return true;
+}
+
 void processTouchEvent(Event &touchEvent) {
 	if (g_hooks.isEventHandlingDisabled()) {
 		return;
@@ -176,6 +221,10 @@ void processTouchEvent(Event &touchEvent) {
     if (touchEvent.type != EVENT_TYPE_TOUCH_NONE) {
         // finish the previous touch first
         processPostponedTouchEvents();
+
+        if (!checkFinger(touchEvent)) {
+            return;
+        }
     }
 
     static uint32_t m_lastAutoRepeatEventTimeMs;
@@ -283,7 +332,7 @@ static bool canTouchScrollCapture(bool atTouchDown) {
             return false;
         }
 
-        auto touchKind = g_foundWidgetAtDown.currentState->getTouchKind();
+        auto touchKind = getFoundWidgetTouchKind();
 
         // acts only at touch up (switch, drop down list, checkbox, ...)
         if (touchKind == WIDGET_TOUCH_KIND_CLICK) {
@@ -630,7 +679,8 @@ static void onWidgetTouch(const WidgetCursor &widgetCursor, Event &touchEvent) {
         return;
     }
 
-    if (widgetCursor.currentState->getTouchKind() != WIDGET_TOUCH_KIND_DRAG) {
+    auto touchKind = widgetCursor.currentState->getTouchKind();
+    if (touchKind != WIDGET_TOUCH_KIND_DRAG && touchKind != WIDGET_TOUCH_KIND_PINCH) {
         // press cancel, as for the buttons: outside, the widget isn't pressed
         // and gets no touch up, auto repeat or long touch
         if (touchEvent.type == EVENT_TYPE_TOUCH_MOVE || touchEvent.type == EVENT_TYPE_TOUCH_UP) {

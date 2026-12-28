@@ -12,6 +12,8 @@
 
 #include <stdint.h>
 
+#include <eez/platform/touch.h>
+
 namespace eez {
 namespace platform {
 namespace simulator {
@@ -21,6 +23,12 @@ extern int g_mouseY;
 extern bool g_mouseButton1IsPressed;
 
 void readEvents();
+
+// The touch by the mouse, or the simulated one that is played now. The mouse
+// button pressed with Shift is two fingers, to try the zoom of a chart: moved to
+// the right they go apart, to the left together, and what was at the mouse when
+// it was pressed stays there.
+void getTouch(touch::TouchState &state);
 
 bool isMiddleButtonPressed();
 
@@ -32,6 +40,15 @@ void simulateTouch(int x, int y, uint32_t durationMs);
 // before the next one starts; the duration counts from the first read of the
 // events that sees the touch (readEvents, the GUI thread).
 void simulateDrag(int x1, int y1, int x2, int y2, uint32_t durationMs);
+// from (x1, y1) to (x2, y2)
+struct SimulatedFinger {
+    int x1;
+    int y1;
+    int x2;
+    int y2;
+};
+// The same with two fingers, put down and lifted together, e.g. a pinch.
+void simulateTwoFingers(const SimulatedFinger &first, const SimulatedFinger &second, uint32_t durationMs);
 
 } // namespace simulator
 } // namespace platform

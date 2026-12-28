@@ -16,6 +16,7 @@
 #include <eez/core/keyboard.h>
 #include <eez/gui/gui.h>
 #include <eez/gui/keypad.h>
+#include <eez/platform/touch.h>
 
 #include "document.h"
 #include "harness.h"
@@ -221,20 +222,16 @@ int g_last_touch_x;
 int g_last_touch_y;
 int g_last_touch_pressed;
 
-static int g_touchX;
-static int g_touchY;
-static bool g_touchPressed;
+static eez::platform::touch::TouchState g_touchState;
 
-extern "C" void eez_custom_touch_measure_callback(int *x, int *y, int *pressed) {
+void eez::platform::touch::readTouchScreen(TouchState &state) {
     if (harness::g_onTouchRead) {
         harness::g_onTouchRead();
     }
-    *x = g_touchX;
-    *y = g_touchY;
-    *pressed = g_touchPressed ? 1 : 0;
-    g_last_touch_x = g_touchX;
-    g_last_touch_y = g_touchY;
-    g_last_touch_pressed = *pressed;
+    state = g_touchState;
+    g_last_touch_x = state.x;
+    g_last_touch_y = state.y;
+    g_last_touch_pressed = state.isPressed ? 1 : 0;
 }
 
 namespace harness {
@@ -242,13 +239,27 @@ namespace harness {
 void (*g_onTouchRead)();
 
 void touch(int x, int y) {
-    g_touchX = x;
-    g_touchY = y;
-    g_touchPressed = true;
+    g_touchState.x = x;
+    g_touchState.y = y;
+    g_touchState.isPressed = true;
+    g_touchState.isSecondPressed = false;
+}
+
+void touchTwo(int x, int y, int x2, int y2) {
+    touch(x, y);
+    g_touchState.isSecondPressed = true;
+    g_touchState.x2 = x2;
+    g_touchState.y2 = y2;
+}
+
+void releaseFirst() {
+    touch(g_touchState.x2, g_touchState.y2);
+    g_touchState.finger++;
 }
 
 void release() {
-    g_touchPressed = false;
+    g_touchState.isPressed = false;
+    g_touchState.isSecondPressed = false;
 }
 
 void registerKeypadPage(int pageId, bool numeric) {

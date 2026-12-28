@@ -40,16 +40,57 @@ int g_mouseX;
 int g_mouseY;
 bool g_mouseButton1IsPressed;
 
+// The last press of the mouse button was with Shift, at this position. The first
+// finger stays there and the second one is below it, so also the middle between
+// them stays at the same x.
+static bool g_isMousePinch;
+static int g_mousePinchX;
+static int g_mousePinchY;
+// the distance between the fingers at the press, in pixels
+static const float MOUSE_PINCH_DISTANCE = 400;
+// moved so far to the right the distance is doubled, to the left it is halved
+static const float MOUSE_PINCH_DOUBLE_DISTANCE = 100;
+
+// the second finger of the simulated touch
+static bool g_isSecondTouchPressed;
+static int g_secondTouchX;
+static int g_secondTouchY;
+
+static void startMousePress(int x, int y, bool withShift) {
+    g_mousePinchX = x;
+    g_mousePinchY = y;
+    g_isMousePinch = withShift;
+}
+
+void getTouch(touch::TouchState &state) {
+    state = {};
+    state.isPressed = g_mouseButton1IsPressed;
+    if (g_isMousePinch) {
+        float doublings = (g_mouseX - g_mousePinchX) / MOUSE_PINCH_DOUBLE_DISTANCE;
+        doublings = doublings < -10 ? -10 : doublings > 10 ? 10 : doublings;
+        state.x = g_mousePinchX;
+        state.y = g_mousePinchY;
+        state.isSecondPressed = g_mouseButton1IsPressed;
+        state.x2 = g_mousePinchX;
+        state.y2 = g_mousePinchY + (int)roundf(MOUSE_PINCH_DISTANCE * powf(2, doublings));
+    } else {
+        state.x = g_mouseX;
+        state.y = g_mouseY;
+        state.isSecondPressed = g_mouseButton1IsPressed && g_isSecondTouchPressed;
+        state.x2 = g_secondTouchX;
+        state.y2 = g_secondTouchY;
+    }
+}
+
 // The simulated touches: simulateDrag (any thread, e.g. the SCPI thread) puts
 // them in the queue, readEvents (the GUI thread) plays them one after the
 // other. The duration of a touch counts from the read that starts it, not from
 // simulateDrag: when the GUI thread reads the events late, the press is still
 // seen, it is pressed in that read and released in a later one.
 struct SimulatedTouch {
-    int x1;
-    int y1;
-    int x2;
-    int y2;
+    SimulatedFinger first;
+    bool hasSecond;
+    SimulatedFinger second;
     uint32_t durationMs;
 };
 
@@ -63,13 +104,21 @@ void simulateTouch(int x, int y, uint32_t durationMs) {
     simulateDrag(x, y, x, y, durationMs);
 }
 
-void simulateDrag(int x1, int y1, int x2, int y2, uint32_t durationMs) {
+static void queueTouch(const SimulatedTouch &touch) {
     std::lock_guard<std::mutex> lock(g_queuedTouchesMutex);
     // when the queue is full, the last touch is replaced
     if (g_numQueuedTouches < MAX_QUEUED_TOUCHES) {
         g_numQueuedTouches++;
     }
-    g_queuedTouches[(g_firstQueuedTouch + g_numQueuedTouches - 1) % MAX_QUEUED_TOUCHES] = { x1, y1, x2, y2, durationMs };
+    g_queuedTouches[(g_firstQueuedTouch + g_numQueuedTouches - 1) % MAX_QUEUED_TOUCHES] = touch;
+}
+
+void simulateDrag(int x1, int y1, int x2, int y2, uint32_t durationMs) {
+    queueTouch({ { x1, y1, x2, y2 }, false, {}, durationMs });
+}
+
+void simulateTwoFingers(const SimulatedFinger &first, const SimulatedFinger &second, uint32_t durationMs) {
+    queueTouch({ first, true, second, durationMs });
 }
 
 #if EEZ_USE_SDL && !defined(__EMSCRIPTEN__)
@@ -93,12 +142,20 @@ static bool startQueuedTouch() {
     return true;
 }
 
+// t: 0 at the start, 1 at the end
+static void moveFinger(const SimulatedFinger &finger, float t, int &x, int &y) {
+    x = finger.x1 + (int)((finger.x2 - finger.x1) * t);
+    y = finger.y1 + (int)((finger.y2 - finger.y1) * t);
+}
+
 #endif
 
 void readEvents() {
 #if EEZ_USE_SDL && !defined(__EMSCRIPTEN__)
     int yMouseWheel = 0;
     bool mouseButton2IsUp = false;
+    bool isMousePressStarted = false;
+    bool isMousePressWithShift = false;
 
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
@@ -106,6 +163,8 @@ void readEvents() {
             if (event.button.button == 1) {
                 if (event.type == SDL_MOUSEBUTTONDOWN) {
                     g_mouseButton1IsPressed = true;
+                    isMousePressStarted = true;
+                    isMousePressWithShift = (SDL_GetModState() & KMOD_SHIFT) != 0;
                 } else if (event.type == SDL_MOUSEBUTTONUP) {
                     g_mouseButton1IsPressed = false;
                 }
@@ -135,6 +194,9 @@ void readEvents() {
     }
 
     SDL_GetMouseState(&g_mouseX, &g_mouseY);
+    if (isMousePressStarted) {
+        startMousePress(g_mouseX, g_mouseY, isMousePressWithShift);
+    }
 
     // simulated touch: pressed for its duration from the read that starts it
     // (moving from the start to the end point), then released
@@ -143,9 +205,11 @@ void readEvents() {
         const SimulatedTouch &touch = g_simulatedTouch;
         uint32_t elapsed = millis() - g_simulatedTouchStart;
         float t = touch.durationMs > 0 && elapsed < touch.durationMs ? (float)elapsed / touch.durationMs : 1.0f;
-        g_mouseX = touch.x1 + (int)((touch.x2 - touch.x1) * t);
-        g_mouseY = touch.y1 + (int)((touch.y2 - touch.y1) * t);
+        moveFinger(touch.first, t, g_mouseX, g_mouseY);
+        moveFinger(touch.second, t, g_secondTouchX, g_secondTouchY);
         g_mouseButton1IsPressed = started || elapsed < touch.durationMs;
+        g_isSecondTouchPressed = touch.hasSecond && g_mouseButton1IsPressed;
+        g_isMousePinch = false;
         if (!g_mouseButton1IsPressed) {
             g_simulatedTouchActive = false;
         }
@@ -179,12 +243,24 @@ bool isMiddleButtonPressed() {
 
 #if defined(__EMSCRIPTEN__)
 
-EM_PORT_API(void) onPointerEvent(int x, int y, int pressed) {
+static void onPointer(int x, int y, bool pressed, bool withShift) {
     using namespace eez::platform::simulator;
 
+    if (pressed && !g_mouseButton1IsPressed) {
+        startMousePress(x, y, withShift);
+    }
     g_mouseX = x;
     g_mouseY = y;
     g_mouseButton1IsPressed = pressed;
+}
+
+EM_PORT_API(void) onPointerEvent(int x, int y, int pressed) {
+    onPointer(x, y, pressed != 0, false);
+}
+
+// The pointer that was pressed with Shift (getTouch).
+EM_PORT_API(void) onShiftPointerEvent(int x, int y, int pressed) {
+    onPointer(x, y, pressed != 0, true);
 }
 
 EM_PORT_API(void) onMouseWheelEvent(double yMouseWheel, int clicked) {

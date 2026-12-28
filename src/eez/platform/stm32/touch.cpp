@@ -244,16 +244,17 @@ static void testTimeoutEvent(uint32_t &timeout, Event timeoutEvent) {
     }
 }
 
-void read(bool &isPressed, int &x, int &y) {
+void read(TouchState &state) {
     touchMeasure();
 
     stateTransition(g_lastZ1Data > CONF_TOUCH_Z1_THRESHOLD ? EVENT_PRESSED : EVENT_NOT_PRESSED);
 
     testTimeoutEvent(g_debounceTimeout, EVENT_DEBOUNCE_TIMEOUT);
 
-    isPressed = g_state == STATE_PRESSED;
-    x = g_lastXData;
-    y = g_lastYData;
+    state = {};
+    state.isPressed = g_state == STATE_PRESSED;
+    state.x = g_lastXData;
+    state.y = g_lastYData;
 }
 
 } // namespace touch

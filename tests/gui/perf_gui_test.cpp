@@ -406,7 +406,7 @@ TEST("perf/gui: touch events sent from another thread go through the GUI queue")
     showPageA();
     bool processedOnTheOtherThread = true;
     std::thread thread([&processedOnTheOtherThread]() {
-        Event event;
+        Event event = {};
         event.type = EVENT_TYPE_TOUCH_DOWN;
         event.x = A_BTN1_X;
         event.y = A_BTN1_Y;

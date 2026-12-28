@@ -56,6 +56,10 @@ int presentedFrameCount();
 
 // touch screen state, read by the touch pipeline in the next frames
 void touch(int x, int y);
+// two fingers, touch lifts the second one
+void touchTwo(int x, int y, int x2, int y2);
+// lifts the first one of two fingers, the second one stays
+void releaseFirst();
 void release();
 // called when the touch pipeline reads the touch screen: in a frame after the
 // screen is updated and before the touch is processed (nullptr: no call)

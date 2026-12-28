@@ -6,6 +6,8 @@
 
 #include <thread>
 
+#include <SDL.h>
+
 #include "gui_test.h"
 
 #include <eez/platform/touch.h>
@@ -119,6 +121,106 @@ TEST("gui/event: simulated taps sent at once are played one after the other") {
     harness::frame(30);
     CHECK_EQ(g_actions.clickA, 2);
     CHECK_EQ(g_actions.clickB, 1);
+}
+
+TEST("gui/event: a second finger changes nothing for a button") {
+    showPageA();
+    press(A_BTN1_X, A_BTN1_Y);
+    harness::touchTwo(A_BTN1_X, A_BTN1_Y, A_BTN2_X, A_BTN2_Y);
+    harness::frame(3);
+    CHECK(g_activeWidget.widget != nullptr);
+    // the second finger is lifted
+    moveTo(A_BTN1_X, A_BTN1_Y);
+    CHECK_EQ(g_actions.clickA, 0);
+    releaseTouch();
+    CHECK_EQ(g_actions.clickA, 1);
+    CHECK_EQ(g_actions.clickB, 0);
+}
+
+TEST("gui/event: the touch of a button ends when the first finger is lifted, the one that stays is not used") {
+    showPageA();
+    press(A_BTN1_X, A_BTN1_Y);
+    harness::touchTwo(A_BTN1_X, A_BTN1_Y, A_BTN2_X, A_BTN2_Y);
+    harness::frame(3);
+    harness::releaseFirst();
+    harness::frame(4);
+    CHECK_EQ(g_actions.clickA, 1);
+    CHECK(g_activeWidget.widget == nullptr);
+    moveTo(A_BTN1_X, A_BTN1_Y);
+    moveTo(A_BTN2_X, A_BTN2_Y);
+    releaseTouch();
+    CHECK_EQ(g_actions.clickA, 1);
+    CHECK_EQ(g_actions.clickB, 0);
+    // the next touch is a new one
+    harness::advance(400);
+    tap(A_BTN2_X, A_BTN2_Y);
+    CHECK_EQ(g_actions.clickB, 1);
+}
+
+// the mouse of SDL, in the pixels of the window
+static void mouseButton(bool pressed) {
+    SDL_Event event = {};
+    event.type = pressed ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP;
+    event.button.button = SDL_BUTTON_LEFT;
+    SDL_PushEvent(&event);
+}
+
+static eez::platform::touch::TouchState readMouse(int x, int y) {
+    SDL_WarpMouseInWindow(SDL_GetWindowFromID(1), x, y);
+    eez::platform::touch::TouchState state;
+    eez::platform::touch::read(state);
+    return state;
+}
+
+TEST("platform/touch: the mouse pressed with Shift is two fingers, the first one stays") {
+    SDL_SetModState(KMOD_LSHIFT);
+    mouseButton(true);
+    auto state = readMouse(100, 50);
+    CHECK(state.isPressed && state.isSecondPressed);
+    CHECK_EQ(state.x, 100);
+    CHECK_EQ(state.y, 50);
+    CHECK_EQ(state.x2, 100);
+    CHECK_EQ(state.y2, 450);
+    // Shift is only needed at the press
+    SDL_SetModState(KMOD_NONE);
+    // apart, also when the mouse goes up or down
+    state = readMouse(200, 90);
+    CHECK_EQ(state.x, 100);
+    CHECK_EQ(state.y, 50);
+    CHECK_EQ(state.x2, 100);
+    CHECK_EQ(state.y2, 850);
+    // together
+    state = readMouse(0, 50);
+    CHECK_EQ(state.y2, 250);
+    CHECK_EQ(state.finger, 0);
+    // lifted where the first finger is
+    mouseButton(false);
+    state = readMouse(150, 50);
+    CHECK(!state.isPressed && !state.isSecondPressed);
+    CHECK_EQ(state.x, 100);
+    CHECK_EQ(state.y, 50);
+}
+
+TEST("platform/touch: the mouse without Shift is one finger, also after a press with it") {
+    SDL_SetModState(KMOD_RSHIFT);
+    mouseButton(true);
+    CHECK(readMouse(100, 50).isSecondPressed);
+    mouseButton(false);
+    readMouse(100, 50);
+    SDL_SetModState(KMOD_NONE);
+    mouseButton(true);
+    auto state = readMouse(120, 60);
+    CHECK(state.isPressed && !state.isSecondPressed);
+    CHECK_EQ(state.x, 120);
+    // Shift pressed later changes nothing
+    SDL_SetModState(KMOD_LSHIFT);
+    state = readMouse(140, 70);
+    CHECK(state.isPressed && !state.isSecondPressed);
+    CHECK_EQ(state.x, 140);
+    CHECK_EQ(state.y, 70);
+    SDL_SetModState(KMOD_NONE);
+    mouseButton(false);
+    CHECK(!readMouse(140, 70).isPressed);
 }
 
 TEST("gui/event: release outside of the pressed button executes no action") {

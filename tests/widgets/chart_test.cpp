@@ -479,6 +479,30 @@ struct TestSource : chart::Source {
     void onTouch(const WidgetCursor &, EventType type, int x, int y) override {
         touches += std::to_string(type) + ":" + std::to_string(x) + "," + std::to_string(y) + " ";
     }
+
+    void startPinch(float x) override {
+        addPinch("start", x, 1);
+    }
+
+    void pinch(float x, float scale) override {
+        addPinch("pinch", x, scale);
+    }
+
+    void endPinch(int x) override {
+        addPinch("end", (float)x, 1);
+    }
+
+    void addPinch(const char *name, float x, float scale) {
+        char text[64];
+        snprintf(text, sizeof(text), "%s:%g*%.3g ", name, x, scale);
+        touches += text;
+    }
+
+    std::string takeTouches() {
+        std::string result;
+        result.swap(touches);
+        return result;
+    }
 };
 
 } // namespace
@@ -526,4 +550,83 @@ TEST("widgets/chart: the scene of a source is drawn again only when it changes")
     event.type = EVENT_TYPE_TOUCH_UP;
     chart.state->onTouch(widgetCursor, event);
     CHECK_EQ(source.touches, std::to_string(EVENT_TYPE_TOUCH_DOWN) + ":5,7 " + std::to_string(EVENT_TYPE_TOUCH_UP) + ":5,7 ");
+}
+
+namespace {
+
+// touches on a chart at 10, 20 with a source
+struct PinchChart {
+    ModuleChart chart;
+    TestSource source;
+    WidgetCursor widgetCursor;
+    Event event = {};
+
+    PinchChart() {
+        chart.m->widget.axis = CHART_AXIS_SOURCE;
+        chart.m->widget.data = DATA_ID_W_REF;
+        g_native.refPointer = &source;
+        chart.update();
+        widgetCursor.x = 10;
+        widgetCursor.y = 20;
+    }
+
+    // in the pixels of the chart
+    std::string touch(EventType type, int x, int y) {
+        event.type = type;
+        event.x = 10 + x;
+        event.y = 20 + y;
+        event.isSecondPressed = false;
+        chart.state->onTouch(widgetCursor, event);
+        return source.takeTouches();
+    }
+
+    std::string move(int x, int y, int x2, int y2) {
+        event.type = EVENT_TYPE_TOUCH_MOVE;
+        event.x = 10 + x;
+        event.y = 20 + y;
+        event.isSecondPressed = true;
+        event.x2 = 10 + x2;
+        event.y2 = 20 + y2;
+        chart.state->onTouch(widgetCursor, event);
+        return source.takeTouches();
+    }
+};
+
+} // namespace
+
+TEST("widgets/chart: two fingers zoom a source around the middle between them") {
+    PinchChart c;
+    CHECK_EQ(c.chart.state->getTouchKind(), WIDGET_TOUCH_KIND_PINCH);
+    CHECK_EQ(c.touch(EVENT_TYPE_TOUCH_DOWN, 100, 50), "1:100,50 ");
+    CHECK_EQ(c.move(100, 50, 200, 50), "start:150*1 ");
+    // fingers that only touch it don't zoom
+    CHECK_EQ(c.move(98, 50, 203, 50), "");
+    // the zoom starts where the threshold is passed
+    CHECK_EQ(c.move(95, 50, 205, 50), "pinch:150*1 ");
+    CHECK_EQ(c.move(40, 50, 260, 50), "pinch:150*2 ");
+    CHECK_EQ(c.move(60, 50, 280, 50), "pinch:170*2 ");
+    CHECK_EQ(c.move(115, 50, 170, 50), "pinch:142.5*0.5 ");
+    // a second finger lifted: the first one goes on
+    CHECK_EQ(c.touch(EVENT_TYPE_TOUCH_MOVE, 115, 50), "end:115*1 2:115,50 ");
+    CHECK_EQ(c.touch(EVENT_TYPE_TOUCH_MOVE, 130, 50), "2:130,50 ");
+    CHECK_EQ(c.touch(EVENT_TYPE_TOUCH_UP, 130, 50), "3:130,50 ");
+}
+
+TEST("widgets/chart: a pinch in any direction, without a jump of near fingers, and one after another in a touch") {
+    PinchChart c;
+    c.touch(EVENT_TYPE_TOUCH_DOWN, 100, 50);
+    CHECK_EQ(c.move(100, 50, 100, 150), "start:100*1 ");
+    CHECK_EQ(c.move(100, 50, 100, 160), "pinch:100*1 ");
+    CHECK_EQ(c.move(100, 0, 100, 220), "pinch:100*2 ");
+    // nearer than 40 px is as 40 px
+    CHECK_EQ(c.move(100, 50, 100, 60), c.move(100, 50, 100, 90));
+    CHECK_EQ(c.touch(EVENT_TYPE_TOUCH_MOVE, 100, 50), "end:100*1 2:100,50 ");
+    CHECK_EQ(c.move(100, 50, 110, 50), "start:105*1 ");
+    CHECK_EQ(c.move(100, 50, 150, 50), "pinch:105*1 ");
+    CHECK_EQ(c.move(100, 50, 200, 50), "pinch:130*2 ");
+    // both lifted at once
+    CHECK_EQ(c.touch(EVENT_TYPE_TOUCH_UP, 100, 50), "end:100*1 3:100,50 ");
+    // the next touch has nothing of it
+    CHECK_EQ(c.touch(EVENT_TYPE_TOUCH_DOWN, 20, 30), "1:20,30 ");
+    CHECK_EQ(c.touch(EVENT_TYPE_TOUCH_UP, 20, 30), "3:20,30 ");
 }

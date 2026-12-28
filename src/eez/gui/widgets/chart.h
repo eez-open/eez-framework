@@ -30,7 +30,7 @@ namespace gui {
 //
 // Or the application makes everything the chart shows (CHART_AXIS_SOURCE): the
 // data item of the widget returns a chart::Source (chart_scene.h), and the
-// touches go to it.
+// touches go to it, also the zoom by two fingers.
 //
 // Style: background color is the background of the chart, border color is the
 // grid, color the cursor of the scan mode, the font is the font of the marker
@@ -107,6 +107,7 @@ struct ChartWidgetState : public WidgetState {
 
     bool hasOnTouch() override;
     void onTouch(const WidgetCursor &widgetCursor, Event &touchEvent) override;
+    WidgetTouchKind getTouchKind() override;
 };
 
 } // gui

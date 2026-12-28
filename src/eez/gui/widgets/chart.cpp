@@ -39,6 +39,12 @@
 // the scan mode: empty columns after the cursor
 #define BLANK_COLUMNS_AFTER_CURSOR 10
 
+// Two fingers that move less, in pixels, don't zoom.
+#define PINCH_THRESHOLD 8
+// Fingers that are nearer to each other are taken as so far, in pixels: a small
+// move there would be a big zoom.
+#define MIN_PINCH_DISTANCE 40.0f
+
 namespace eez {
 namespace gui {
 
@@ -440,17 +446,69 @@ void ChartWidgetState::render() {
     }
 }
 
+////////////////////////////////////////////////////////////////////////////////
+
+// The zoom of a chart::Source by two fingers. There is only one touch at a time.
+struct Pinch {
+    enum { NONE, STARTED, ZOOMING } phase;
+    // of the start, of ZOOMING where it passed the threshold
+    float distance;
+    float x;
+    // how far the middle had moved then
+    float skipped;
+};
+static Pinch g_pinch;
+
+static void onPinchMove(chart::Source &source, float x, float distance) {
+    auto &pinch = g_pinch;
+    distance = distance < MIN_PINCH_DISTANCE ? MIN_PINCH_DISTANCE : distance;
+    if (pinch.phase == Pinch::NONE) {
+        pinch = { Pinch::STARTED, distance, x, 0 };
+        source.startPinch(x);
+        return;
+    }
+    if (pinch.phase == Pinch::STARTED) {
+        if (fabsf(distance - pinch.distance) < PINCH_THRESHOLD && fabsf(x - pinch.x) < PINCH_THRESHOLD) {
+            return;
+        }
+        // from here, the chart doesn't jump by the threshold
+        pinch = { Pinch::ZOOMING, distance, x, x - pinch.x };
+    }
+    source.pinch(x - pinch.skipped, distance / pinch.distance);
+}
+
 bool ChartWidgetState::hasOnTouch() {
     return source != nullptr;
 }
 
+WidgetTouchKind ChartWidgetState::getTouchKind() {
+    return WIDGET_TOUCH_KIND_PINCH;
+}
+
 void ChartWidgetState::onTouch(const WidgetCursor &widgetCursor, Event &touchEvent) {
     if (
-        source &&
-        (touchEvent.type == EVENT_TYPE_TOUCH_DOWN || touchEvent.type == EVENT_TYPE_TOUCH_MOVE || touchEvent.type == EVENT_TYPE_TOUCH_UP)
+        !source ||
+        (touchEvent.type != EVENT_TYPE_TOUCH_DOWN && touchEvent.type != EVENT_TYPE_TOUCH_MOVE && touchEvent.type != EVENT_TYPE_TOUCH_UP)
     ) {
-        source->onTouch(widgetCursor, touchEvent.type, touchEvent.x - widgetCursor.x, touchEvent.y - widgetCursor.y);
+        return;
     }
+
+    int x = touchEvent.x - widgetCursor.x;
+    int y = touchEvent.y - widgetCursor.y;
+
+    if (touchEvent.type == EVENT_TYPE_TOUCH_DOWN) {
+        g_pinch.phase = Pinch::NONE;
+    } else if (touchEvent.type == EVENT_TYPE_TOUCH_MOVE && touchEvent.isSecondPressed) {
+        int dx = touchEvent.x2 - touchEvent.x;
+        int dy = touchEvent.y2 - touchEvent.y;
+        onPinchMove(*source, x + dx / 2.0f, hypotf((float)dx, (float)dy));
+        return;
+    } else if (g_pinch.phase != Pinch::NONE) {
+        g_pinch.phase = Pinch::NONE;
+        source->endPinch(x);
+    }
+
+    source->onTouch(widgetCursor, touchEvent.type, x, y);
 }
 
 } // namespace gui

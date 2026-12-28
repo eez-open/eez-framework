@@ -39,10 +39,8 @@ namespace platform {
 namespace touch {
 
 #if defined(EEZ_PLATFORM_CM5_RASPI)
-// the touch screen was pressed at the last read, at this position
-static bool g_touchWasPressed;
-static int g_lastPressedTouchX;
-static int g_lastPressedTouchY;
+// the touch screen at the last read
+static TouchState g_lastTouchScreenState;
 #endif
 
 // the injected touch (inject): the states not read yet, the state read last
@@ -76,7 +74,7 @@ void inject(bool pressed, int x, int y) {
 }
 
 // the injected touch while it is pressed and its release, false otherwise
-static bool readInjected(bool &isPressed, int &x, int &y) {
+static bool readInjected(TouchState &touchState) {
     std::lock_guard<std::mutex> lock(g_injectedMutex);
     if (g_numInjectedStates > 0) {
         InjectedState state = g_injectedStates[g_injectedFirst];
@@ -92,61 +90,50 @@ static bool readInjected(bool &isPressed, int &x, int &y) {
         return false;
     }
     g_injectedReleasePending = false;
-    isPressed = g_injected.pressed;
-    x = g_injected.x;
-    y = g_injected.y;
+    touchState.isPressed = g_injected.pressed;
+    touchState.x = g_injected.x;
+    touchState.y = g_injected.y;
     return true;
 }
 
-void read(bool &isPressed, int &x, int &y) {
+void read(TouchState &state) {
     readEvents();
+
+    state = {};
 
     using namespace eez::gui;
 
 #if defined(EEZ_PLATFORM_CM5_RASPI)
     // the touch screen, else the mouse
-    int touchX = 0, touchY = 0, touchPressed = 0;
-    eez_custom_touch_measure_callback(&touchX, &touchY, &touchPressed);
-    if (touchPressed) {
-        g_touchWasPressed = true;
-        g_lastPressedTouchX = touchX;
-        g_lastPressedTouchY = touchY;
-
-        isPressed = true;
-        x = touchX;
-        y = touchY;
+    TouchState touchScreenState = {};
+    readTouchScreen(touchScreenState);
+    if (touchScreenState.isPressed) {
+        g_lastTouchScreenState = touchScreenState;
+        state = touchScreenState;
         return;
     }
 
-    if (g_touchWasPressed) {
+    if (g_lastTouchScreenState.isPressed) {
         // the release is where the finger was lifted: the last pressed position
-        g_touchWasPressed = false;
-
-        isPressed = false;
-        x = g_lastPressedTouchX;
-        y = g_lastPressedTouchY;
+        g_lastTouchScreenState.isPressed = false;
+        g_lastTouchScreenState.isSecondPressed = false;
+        state = g_lastTouchScreenState;
         return;
     }
 #endif
 
     // the injected touch, else the mouse
-    if (readInjected(isPressed, x, y)) {
+    if (readInjected(state)) {
         return;
     }
 
 #if OPTION_MOUSE
     if (mouse::isMouseEnabled()) {
         mouse::onMouseEvent(g_mouseButton1IsPressed, g_mouseX, g_mouseY);
-
-        isPressed = false;
-        x = 0;
-        y = 0;
     }
     else {
 #endif
-		isPressed = g_mouseButton1IsPressed;
-        x = g_mouseX;
-        y = g_mouseY;
+        getTouch(state);
 #if OPTION_MOUSE
 	}
 #endif

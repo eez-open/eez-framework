@@ -41,27 +41,25 @@ static bool g_filteredPressed = false;
 ////////////////////////////////////////////////////////////////////////////////
 
 void tick() {
-	bool pressed;
-	int x;
-	int y;
-	platform::touch::read(pressed, x, y);
+	platform::touch::TouchState state;
+	platform::touch::read(state);
 
 #if defined(EEZ_PLATFORM_STM32) && !defined(EEZ_PLATFORM_STM32F469I_DISCO) && !defined(EEZ_CUSTOM_TOUCH_MEASURE_CALLBACK)
-	g_calibratedPressed = pressed;
-	g_calibratedX = x;
-	g_calibratedY = y;
+	g_calibratedPressed = state.isPressed;
+	g_calibratedX = state.x;
+	g_calibratedY = state.y;
 	transform(g_calibratedX, g_calibratedY);
 
 	g_filteredX = g_calibratedX;
 	g_filteredY = g_calibratedY;
 	g_filteredPressed = filter(g_calibratedPressed, g_filteredX, g_filteredY);
 
-	pressed = g_filteredPressed;
-	x = g_filteredX;
-	y = g_filteredY;
+	state.isPressed = g_filteredPressed;
+	state.x = g_filteredX;
+	state.y = g_filteredY;
 #endif
 
-	onTouchEvent(pressed, x, y, g_lastEvent);
+	onTouchEvent(state, g_lastEvent);
 }
 
 Event &getLastEvent() {

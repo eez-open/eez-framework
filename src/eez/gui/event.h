@@ -11,6 +11,13 @@
 #pragma once
 
 namespace eez {
+
+namespace platform {
+namespace touch {
+struct TouchState;
+}
+}
+
 namespace gui {
 
 class AppContext;
@@ -31,9 +38,14 @@ struct Event {
     EventType type;
     int x;
     int y;
+    // as in platform::touch::TouchState
+    uint8_t finger;
+    bool isSecondPressed;
+    int x2;
+    int y2;
 };
 
-void onTouchEvent(bool pressed, int x, int y, Event &lastEvent);
+void onTouchEvent(const platform::touch::TouchState &state, Event &lastEvent);
 void processTouchEvent(Event &event);
 // Called once per GUI tick, sends touch events postponed until the next tick.
 void processPostponedTouchEvents();

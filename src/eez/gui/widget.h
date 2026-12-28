@@ -220,6 +220,10 @@ enum WidgetTouchKind {
     // follows the finger (slider, scroll bar, roller, ...): the widget keeps
     // the whole touch, a list doesn't take it over
     WIDGET_TOUCH_KIND_DRAG,
+    // The same with one finger or two (chart). When one of the two is lifted the
+    // touch goes on with the other one; for the other kinds it ends when the
+    // first finger is lifted.
+    WIDGET_TOUCH_KIND_PINCH,
     // acts at touch up, as a button: only if the finger is still on the widget
     // (press cancel), and a list can take over the touch until then
     WIDGET_TOUCH_KIND_CLICK,

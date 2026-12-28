@@ -160,8 +160,18 @@ public:
     // revision changes with every change of the scene.
     virtual const Scene &getScene(int width, int height, uint32_t &revision) = 0;
 
-    // The touch down, move and up on the chart, in its pixels.
+    // The touch down, move and up of one finger on the chart, in its pixels.
     virtual void onTouch(const WidgetCursor &widgetCursor, EventType type, int x, int y) = 0;
+
+    // The zoom by two fingers, after the touch down of the first one: x is the
+    // middle between them.
+    virtual void startPinch(float x) = 0;
+    // What was at the x of startPinch is at x now, and everything is so many
+    // times wider than it was then.
+    virtual void pinch(float x, float scale) = 0;
+    // One of the fingers is lifted, onTouch is of the other one from now on. It is
+    // at x and can move the chart. Its touch up is not a tap.
+    virtual void endPinch(int x) = 0;
 };
 
 // The scene without the texts, then the texts, on the display with the chart at

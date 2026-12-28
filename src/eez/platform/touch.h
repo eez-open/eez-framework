@@ -10,11 +10,28 @@
 
 #pragma once
 
+#include <stdint.h>
+
 namespace eez {
 namespace platform {
 namespace touch {
 
-void read(bool &isPressed, int &x, int &y);
+// What is on the touch screen.
+struct TouchState {
+    bool isPressed;
+    // the first finger, or where it was lifted
+    int x;
+    int y;
+    // The number of the finger at x, y. When the first finger is lifted while the
+    // second one stays, the second one becomes the first one: another number.
+    uint8_t finger;
+    // a second finger, only while isPressed
+    bool isSecondPressed;
+    int x2;
+    int y2;
+};
+
+void read(TouchState &state);
 
 #if defined(EEZ_PLATFORM_SIMULATOR) || defined(__EMSCRIPTEN__) || defined(EEZ_PLATFORM_CM5_RASPI)
 // A touch from elsewhere than the touch screen and the mouse, e.g. a remote
@@ -25,7 +42,10 @@ void read(bool &isPressed, int &x, int &y);
 void inject(bool pressed, int x, int y);
 #endif
 
-#if defined(EEZ_CUSTOM_TOUCH_MEASURE_CALLBACK)
+#if defined(EEZ_PLATFORM_CM5_RASPI)
+// The touch screen, the application has its driver.
+void readTouchScreen(TouchState &state);
+#elif defined(EEZ_CUSTOM_TOUCH_MEASURE_CALLBACK)
 extern "C" void eez_custom_touch_measure_callback(int *x, int *y, int *pressed);
 #endif
 
