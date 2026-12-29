@@ -48,6 +48,8 @@ static const float LABEL_RADIUS = 4;
 static const int TEXT_MARGIN = 6;
 static const int TITLE_GAP = 6;
 static const int TITLES_GAP = 16;
+// at least, between two texts in one row
+static const int TEXTS_DISTANCE = 4;
 // of the labels of two levels, in the heights of the font
 static const float MIN_LABEL_DISTANCE = 0.8f;
 static const int CURSOR_LABELS_GAP = 2;
@@ -239,6 +241,17 @@ struct PlacedText {
     uint16_t color;
 };
 
+// The first of the texts that a text at (x, y) would be over, nullptr: there is none.
+static const PlacedText *findTextAt(const std::vector<PlacedText> &texts, int x, int y, int width, int fontHeight) {
+    for (const auto &text : texts) {
+        bool isBeside = x + width + TEXTS_DISTANCE <= text.x || text.x + text.width + TEXTS_DISTANCE <= x;
+        if (!isBeside && y + fontHeight > text.y && text.y + fontHeight > y) {
+            return &text;
+        }
+    }
+    return nullptr;
+}
+
 // The labels of the levels, at the right edge of the lane. In a low lane there is no room
 // for all of them: the first and the last one stay.
 static void placeLevels(const Scene &scene, const Layout &layout, const Style *style, font::Font &font, int width, std::vector<PlacedText> &texts) {
@@ -311,17 +324,43 @@ static void placeTitles(const Scene &scene, const Layout &layout, const Style *s
     }
 }
 
-// The labels of the dashed lines, at the left above the line.
-static void placeLines(const Scene &scene, const Layout &layout, font::Font &font, std::vector<PlacedText> &texts) {
+// The labels of the dashed lines, at the left above the line. If another text is there the
+// label is below the line, or beside the text if there is no room below. Of two near lines
+// the upper one has its label above and the lower one below.
+static void placeLines(const Scene &scene, const Layout &layout, font::Font &font, int width, std::vector<PlacedText> &texts) {
     int fontHeight = font.getHeight();
     for (size_t i = 0; i < scene.lanes.size(); i++) {
         const auto &place = layout.lanes[i];
         Scale scale = getLaneScale(scene.lanes[i], place.height);
+        std::vector<std::pair<int, const Scene::Line *>> lines;
         for (const auto &line : scene.lanes[i].lines) {
             float y = scale.getY(line.value);
             if (!line.label.empty() && y >= 0 && y < (float)place.height) {
-                int textY = std::max((int)y - fontHeight, 0);
-                texts.push_back({ &line.label, TEXT_MARGIN, place.top + textY, getTextWidth(line.label, font), line.color });
+                lines.push_back({ (int)y, &line });
+            }
+        }
+        std::stable_sort(lines.begin(), lines.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+
+        for (const auto &item : lines) {
+            int lineY = item.first;
+            const Scene::Line &line = *item.second;
+            int textWidth = getTextWidth(line.label, font);
+            int lowest = std::max(place.height - fontHeight, 0);
+            // the one nearer to the left edge
+            int labelX = width;
+            int labelY = 0;
+            for (int row : { std::max(lineY - fontHeight, 0), std::min(lineY + 1, lowest) }) {
+                int x = TEXT_MARGIN;
+                while (const PlacedText *text = findTextAt(texts, x, place.top + row, textWidth, fontHeight)) {
+                    x = text->x + text->width + TITLES_GAP;
+                }
+                if (x < labelX) {
+                    labelX = x;
+                    labelY = place.top + row;
+                }
+            }
+            if (labelX + textWidth <= width) {
+                texts.push_back({ &line.label, labelX, labelY, textWidth, line.color });
             }
         }
     }
@@ -329,7 +368,6 @@ static void placeLines(const Scene &scene, const Layout &layout, font::Font &fon
 
 // The labels of the marks where there is no other text.
 static void placeMarks(const Scene &scene, const Layout &layout, font::Font &font, int width, std::vector<PlacedText> &texts) {
-    static const int DISTANCE = 4;
     int fontHeight = font.getHeight();
     for (size_t i = 0; i < scene.lanes.size(); i++) {
         const auto &place = layout.lanes[i];
@@ -342,12 +380,8 @@ static void placeMarks(const Scene &scene, const Layout &layout, font::Font &fon
             int textWidth = getTextWidth(mark.label, font);
             int x = pixel - textWidth / 2;
             int y = place.top + (int)(scale.getY(mark.value) - MARK_RADIUS) - MARK_LABEL_GAP - fontHeight;
-            bool isFree = x >= 0 && x + textWidth <= width && y >= place.top && y + fontHeight <= place.top + place.height;
-            for (const auto &text : texts) {
-                bool isBeside = x + textWidth + DISTANCE <= text.x || text.x + text.width + DISTANCE <= x;
-                isFree = isFree && (isBeside || y + fontHeight <= text.y || text.y + fontHeight <= y);
-            }
-            if (isFree) {
+            bool isInLane = x >= 0 && x + textWidth <= width && y >= place.top && y + fontHeight <= place.top + place.height;
+            if (isInLane && !findTextAt(texts, x, y, textWidth, fontHeight)) {
                 texts.push_back({ &mark.label, x, y, textWidth, mark.color });
             }
         }
@@ -358,7 +392,7 @@ static std::vector<PlacedText> placeTexts(const Scene &scene, const Layout &layo
     std::vector<PlacedText> texts;
     placeLevels(scene, layout, style, font, width, texts);
     placeTitles(scene, layout, style, font, width, texts);
-    placeLines(scene, layout, font, texts);
+    placeLines(scene, layout, font, width, texts);
     placeMarks(scene, layout, font, width, texts);
     return texts;
 }

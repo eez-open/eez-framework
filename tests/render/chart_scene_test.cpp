@@ -6,6 +6,9 @@
 
 #include <math.h>
 
+#include <algorithm>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include <eez/gui/gui.h>
@@ -326,6 +329,146 @@ TEST("render/chart_scene: rings with their labels, dashed lines") {
         numPixels += canvas.pixels[row * SceneCanvas::W + x] == line ? 1 : 0;
     }
     CHECK(numPixels >= SceneCanvas::W / 2 - 3 && numPixels <= SceneCanvas::W / 2 + 3);
+}
+
+// the part of the canvas that is not the same, x1 is -1 if everything is
+struct Box {
+    int x1 = -1;
+    int y1 = -1;
+    int x2 = -1;
+    int y2 = -1;
+
+    Box(const SceneCanvas &a, const SceneCanvas &b) {
+        for (int i = 0; i < SceneCanvas::W * SceneCanvas::H; i++) {
+            if (a.pixels[i] == b.pixels[i]) {
+                continue;
+            }
+            int x = i % SceneCanvas::W;
+            int y = i / SceneCanvas::W;
+            x1 = x1 == -1 ? x : std::min(x1, x);
+            y1 = y1 == -1 ? y : y1;
+            x2 = std::max(x2, x);
+            y2 = y;
+        }
+    }
+    bool isOver(const Box &other) const {
+        return x1 <= other.x2 && other.x1 <= x2 && y1 <= other.y2 && other.y1 <= y2;
+    }
+};
+
+// A lane with dashed lines, the backgrounds of the texts are seen on a trace that fills it.
+struct LinesScene {
+    uint16_t traceColor = display::setRuntimeColor(1, 10, 200, 30);
+    uint16_t lineColor = display::setRuntimeColor(2, 200, 60, 20);
+    int fontHeight = styleGetFont(getStyle(1)).getHeight();
+    Scene scene;
+
+    LinesScene(int numLanes = 1) {
+        scene.hasHeader = false;
+        for (int i = 0; i < numLanes; i++) {
+            scene.lanes.push_back(makeLane());
+        }
+        auto &lane = scene.lanes[0];
+        lane.traces.emplace_back();
+        lane.traces[0].color = traceColor;
+        // (over the edges, so that it is also in the first and the last row)
+        for (int x = 0; x < SceneCanvas::W; x++) {
+            lane.traces[0].points.push_back({ (float)x, (float)(x + 1), -1, 2, 0.5f, false });
+        }
+    }
+    int getHeight() const {
+        return Layout(scene, SceneCanvas::H, fontHeight).lanes[0].height;
+    }
+    // a line in this row of the lane
+    void addLine(int row, const std::string &label) {
+        scene.lanes[0].lines.push_back({ 1 - ((float)row + 0.5f) / (float)getHeight(), label, lineColor });
+    }
+    Box getTitle() const {
+        Scene without = scene;
+        without.lanes[0].titles.clear();
+        without.lanes[0].lines.clear();
+        Scene with = scene;
+        with.lanes[0].lines.clear();
+        return Box(SceneCanvas(without), SceneCanvas(with));
+    }
+    // of the line, all the lines before it have their labels
+    Box getLabel(size_t index) const {
+        Scene without = scene;
+        without.lanes[0].lines[index].label = "";
+        return Box(SceneCanvas(without), SceneCanvas(scene));
+    }
+};
+
+TEST("render/chart_scene: the label of a dashed line is above it, below it where the title is") {
+    LinesScene test;
+    int height = test.fontHeight;
+    test.scene.lanes[0].titles = { { "12", "", test.traceColor } };
+    Box title = test.getTitle();
+    CHECK_EQ(title.y1, 0);
+
+    test.addLine(3 * height, "34");
+    Box label = test.getLabel(0);
+    CHECK_EQ(label.x1, title.x1);
+    CHECK_EQ(label.y1, 2 * height);
+    CHECK_EQ(label.y2, 3 * height - 1);
+
+    // the first row that has room above
+    for (int row : { 2 * height, 2 * height - 1, height, height / 2, 0 }) {
+        test.scene.lanes[0].lines.clear();
+        test.addLine(row, "34");
+        label = test.getLabel(0);
+        CHECK_EQ(label.x1 == title.x1, row >= height - 1);
+        CHECK_EQ(label.y1, row == 2 * height ? height : row >= height - 1 ? row + 1 : 0);
+        CHECK(!label.isOver(title));
+    }
+}
+
+TEST("render/chart_scene: the labels of two near dashed lines are above the upper and below the lower one") {
+    for (bool isUpperFirst : { true, false }) {
+        LinesScene test;
+        int upper = 3 * test.fontHeight;
+        int lower = upper + test.fontHeight / 2;
+        test.addLine(isUpperFirst ? upper : lower, "12");
+        test.addLine(isUpperFirst ? lower : upper, "34");
+        // (what is changed when the other one can move is not only the label)
+        LinesScene without = test;
+        without.scene.lanes[0].lines[0].label = "";
+        without.scene.lanes[0].lines[1].label = "";
+        Box labels(SceneCanvas(without.scene), SceneCanvas(test.scene));
+        CHECK_EQ(labels.y1, upper - test.fontHeight);
+        CHECK_EQ(labels.y2, lower + test.fontHeight);
+        CHECK(labels.x2 < SceneCanvas::W / 2);
+        // nothing between the two labels
+        SceneCanvas with(test.scene);
+        SceneCanvas none(without.scene);
+        for (int y = upper; y <= lower; y++) {
+            CHECK(with.pixels[y * SceneCanvas::W + labels.x1] == none.pixels[y * SceneCanvas::W + labels.x1]);
+        }
+    }
+}
+
+TEST("render/chart_scene: the label of a dashed line is beside the title in a low lane, left out without room") {
+    int numLanes = 1;
+    while (LinesScene(numLanes).getHeight() >= 2 * LinesScene().fontHeight) {
+        numLanes++;
+    }
+    LinesScene test(numLanes);
+    CHECK(test.getHeight() >= test.fontHeight);
+    test.scene.lanes[0].titles = { { "12", "", test.traceColor } };
+    test.addLine(test.getHeight() / 2, "34");
+    Box title = test.getTitle();
+    Box label = test.getLabel(0);
+    CHECK(label.x1 > title.x2);
+    CHECK(label.y2 < test.getHeight());
+
+    // a title over the whole width
+    font::Font font = styleGetFont(getStyle(1));
+    std::string wide;
+    while (display::measureStr((wide + "H").c_str(), -1, font) < SceneCanvas::W - 16) {
+        wide += "H";
+    }
+    test.scene.lanes[0].titles[0].name = wide;
+    CHECK_EQ(test.getLabel(0).x1, -1);
 }
 
 TEST("render/chart_scene: a label of a mark over another one is left out") {

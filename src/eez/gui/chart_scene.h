@@ -59,7 +59,8 @@ struct Scene {
         uint16_t color;
     };
 
-    // a dashed horizontal line, with its label at the left
+    // A dashed horizontal line, with its label at the left: above it, or where no other
+    // text is. Without such a place the label is left out.
     struct Line {
         float value;
         std::string label;
