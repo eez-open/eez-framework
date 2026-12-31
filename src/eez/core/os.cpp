@@ -80,6 +80,7 @@ uint32_t millis() {
 #endif
 }
 
+#if !defined(EEZ_FOR_LVGL)
 void sleepMs(uint32_t ms) {
 #if EEZ_EMSCRIPTEN_NO_THREADS
     (void)ms;
@@ -93,6 +94,7 @@ void sleepMs(uint32_t ms) {
     (void)ms;
 #endif
 }
+#endif
 
 #if EEZ_OPTION_THREADS && !defined(EEZ_PLATFORM_STM32) && !defined(EEZ_FOR_LVGL)
 

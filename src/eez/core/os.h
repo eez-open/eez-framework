@@ -188,8 +188,10 @@ enum TestResult {
 
 uint32_t millis();
 
+#if !defined(EEZ_FOR_LVGL)
 // Sleeps the calling thread (osDelay on STM32, nothing on Emscripten).
 void sleepMs(uint32_t ms);
+#endif
 
 #if EEZ_OPTION_THREADS
 extern std::atomic_bool g_shutdown;

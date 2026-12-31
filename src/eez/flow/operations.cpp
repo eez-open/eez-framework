@@ -3266,7 +3266,7 @@ static void do_OPERATION_TYPE_BB3_MODULE_CHECK_INDEX(EvalStack &stack) {
         return;
     }
 
-    stack.push(Value(index, VALUE_TYPE_INT32));
+    stack.push(Value((int)index, VALUE_TYPE_INT32));
 }
 
 EvalOperation g_evalOperations[] = {
